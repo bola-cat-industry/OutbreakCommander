@@ -41,7 +41,7 @@ namespace OutbreakCommander.Gameplay
         private GameObject _placementGhost;
         private Renderer _ghostRenderer;
         private LineRenderer _formationPreviewLine;
-        private LineRenderer _adjacencyPreviewLine;
+        private readonly List<LineRenderer> _adjacencyPreviewLines = new List<LineRenderer>(6);
 
         private readonly Dictionary<int, List<UnitActor>> _controlGroups = new Dictionary<int, List<UnitActor>>();
         private int _idleEngCycleIndex;
@@ -93,16 +93,24 @@ namespace OutbreakCommander.Gameplay
 
         private void CreateAdjacencyPreviewLine()
         {
-            var go = new GameObject("AdjacencyPreviewLine");
-            go.transform.SetParent(transform, false);
-            _adjacencyPreviewLine = go.AddComponent<LineRenderer>();
-            _adjacencyPreviewLine.positionCount = 2;
-            _adjacencyPreviewLine.startWidth = 0.55f;
-            _adjacencyPreviewLine.endWidth = 0.55f;
-            _adjacencyPreviewLine.sharedMaterial = MaterialLibrary.GetParticleMaterial("AdjLine", Palette.CivilianAccent);
-            _adjacencyPreviewLine.startColor = Palette.CivilianAccent;
-            _adjacencyPreviewLine.endColor = Palette.EnergyAccent;
-            _adjacencyPreviewLine.enabled = false;
+            for (int i = 0; i < 6; i++)
+            {
+                var go = new GameObject($"AdjacencyPreviewLine_{i}");
+                go.transform.SetParent(transform, false);
+                var lr = go.AddComponent<LineRenderer>();
+                lr.positionCount = 2;
+                lr.startWidth = 0.55f;
+                lr.endWidth = 0.55f;
+                lr.sharedMaterial = MaterialLibrary.GetParticleMaterial("AdjLine", Palette.CivilianAccent);
+                lr.enabled = false;
+                _adjacencyPreviewLines.Add(lr);
+            }
+        }
+
+        private void HideAdjacencyLines()
+        {
+            for (int i = 0; i < _adjacencyPreviewLines.Count; i++)
+                if (_adjacencyPreviewLines[i] != null) _adjacencyPreviewLines[i].enabled = false;
         }
 
         public void BeginBuildPlacement(UnitArchetype archetype)
@@ -148,7 +156,7 @@ namespace OutbreakCommander.Gameplay
             IsPatrolTargeting = false;
             _isBuildLineDragging = false;
             if (_placementGhost != null) _placementGhost.SetActive(false);
-            if (_adjacencyPreviewLine != null) _adjacencyPreviewLine.enabled = false;
+            HideAdjacencyLines();
             if (_formationPreviewLine != null) _formationPreviewLine.enabled = false;
         }
 
@@ -409,7 +417,7 @@ namespace OutbreakCommander.Gameplay
             {
                 if (_placementGhost != null) _placementGhost.SetActive(false);
                 if (_formationPreviewLine != null) _formationPreviewLine.enabled = false;
-                if (_adjacencyPreviewLine != null) _adjacencyPreviewLine.enabled = false;
+                HideAdjacencyLines();
                 IsBoxSelecting = false;
                 return;
             }
@@ -771,31 +779,61 @@ namespace OutbreakCommander.Gameplay
                 ? MaterialLibrary.GetUnlit("GhostValid", Palette.WithAlpha(Palette.CivilianAccent, 0.48f), transparent: true)
                 : MaterialLibrary.GetUnlit("GhostInvalid", Palette.WithAlpha(Palette.UiDanger, 0.52f), transparent: true);
 
-            // Adjacency Preview Line: show green bonus link when placing MassStorage next to MassExtractor!
-            if (_adjacencyPreviewLine != null)
+            // Multi-Link SupCom Adjacency Preview Lines (Green = Mass, Yellow = Energy, Cyan = Turret/Factory!)
+            HideAdjacencyLines();
+            if (valid && sim != null)
             {
-                bool showAdj = false;
-                if (valid && sim != null && PendingBuildArchetype.Value == UnitArchetype.MassStorage)
+                var arch = PendingBuildArchetype.Value;
+                int used = 0;
+                for (int i = 0; i < sim.Units.Count && used < _adjacencyPreviewLines.Count; i++)
                 {
-                    UnitActor nearestMex = null;
-                    float bestD = 15f;
-                    for (int i = 0; i < sim.Units.Count; i++)
+                    var u = sim.Units[i];
+                    if (u == null || !u.IsAlive || !u.Stats.IsBuilding) continue;
+                    float d = Vector2.Distance(new Vector2(u.transform.position.x, u.transform.position.z), new Vector2(snapPos.x, snapPos.z));
+                    if (d > 16f) continue;
+
+                    if (TryGetAdjacencyLinkColor(arch, u, out var linkCol))
                     {
-                        var u = sim.Units[i];
-                        if (u == null || !u.IsAlive || u.Archetype != UnitArchetype.AlloyExtractor) continue;
-                        float d = Vector2.Distance(new Vector2(u.transform.position.x, u.transform.position.z), new Vector2(snapPos.x, snapPos.z));
-                        if (d < bestD) { bestD = d; nearestMex = u; }
-                    }
-                    if (nearestMex != null)
-                    {
-                        showAdj = true;
-                        _adjacencyPreviewLine.enabled = true;
-                        _adjacencyPreviewLine.SetPosition(0, snapPos + Vector3.up * 2.0f);
-                        _adjacencyPreviewLine.SetPosition(1, nearestMex.transform.position + Vector3.up * 2.0f);
+                        var lr = _adjacencyPreviewLines[used++];
+                        lr.enabled = true;
+                        lr.startColor = linkCol;
+                        lr.endColor = linkCol;
+                        lr.SetPosition(0, snapPos + Vector3.up * 2.1f);
+                        lr.SetPosition(1, u.transform.position + Vector3.up * 2.1f);
                     }
                 }
-                if (!showAdj) _adjacencyPreviewLine.enabled = false;
             }
+        }
+
+        private static bool TryGetAdjacencyLinkColor(UnitArchetype placing, UnitActor neighbor, out Color col)
+        {
+            bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3;
+            bool placingFactory = placing == UnitArchetype.LandFactory || placing == UnitArchetype.AirFactory || placing == UnitArchetype.NavalShipyard;
+
+            // Mass Storage <-> Mass Extractor or Factory
+            if (placing == UnitArchetype.MassStorage && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.IsFactory))
+            { col = Palette.CivilianAccent; return true; }
+            if (placing == UnitArchetype.AlloyExtractor && (neighbor.Archetype == UnitArchetype.MassStorage || neighbor.IsFactory))
+            { col = Palette.CivilianAccent; return true; }
+
+            // Energy Storage <-> Power Generator or Factory/Shield
+            if (placing == UnitArchetype.EnergyStorage && (neighbor.IsPowerGenerator || neighbor.IsFactory || neighbor.Archetype == UnitArchetype.ShieldGenerator))
+            { col = Palette.EnergyAccent; return true; }
+            if (placingPower && (neighbor.Archetype == UnitArchetype.EnergyStorage || neighbor.IsFactory || neighbor.Archetype == UnitArchetype.ShieldGenerator || neighbor.Archetype == UnitArchetype.DefenseTurret))
+            { col = Palette.EnergyAccent; return true; }
+
+            // Factory <-> Power/Mass buildings
+            if (placingFactory && (neighbor.IsPowerGenerator || neighbor.Archetype == UnitArchetype.EnergyStorage))
+            { col = Palette.EnergyAccent; return true; }
+            if (placingFactory && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.Archetype == UnitArchetype.MassStorage))
+            { col = Palette.CivilianAccent; return true; }
+
+            // Turret / Shield <-> Power Generator
+            if ((placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.ShieldGenerator) && neighbor.IsPowerGenerator)
+            { col = Palette.PlayerPrimary; return true; }
+
+            col = Palette.CivilianAccent;
+            return false;
         }
 
         private void SelectSingleAt(Vector2 screenPos, bool additive)

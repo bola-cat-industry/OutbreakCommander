@@ -22,6 +22,7 @@ namespace OutbreakCommander.World
         public bool IsFallen => CiviliansAlive <= 0 && !IsEvacuated;
 
         public float EnergySupportPerSec => (IsFallen ? 0f : (IsEvacuated ? MaxCivilians * 0.08f : CiviliansAlive * 0.14f));
+        public float MassSupportPerSec => (IsFallen ? 0f : (IsEvacuated ? MaxCivilians * 0.005f : CiviliansAlive * 0.008f));
         public float ProductionSpeedBonus => (IsFallen ? 0f : 0.05f);
 
         private readonly List<Renderer> _beaconRenderers = new List<Renderer>();

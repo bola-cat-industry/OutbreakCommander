@@ -1145,13 +1145,26 @@ namespace OutbreakCommander.UI
             else if (ctrl.SelectedDistrict != null)
             {
                 var d = ctrl.SelectedDistrict;
-                _selectionInfoText.text = $"{d.DistrictName.ToUpper()}\nEinwohner: {d.CiviliansAlive}/{d.MaxCivilians} | Bonus: +{d.EnergySupportPerSec:0} E/s";
+                _selectionInfoText.text = $"{d.DistrictName.ToUpper()}\nEinwohner: {d.CiviliansAlive}/{d.MaxCivilians} | Bonus: +{d.EnergySupportPerSec:0} E/s · +{d.MassSupportPerSec:0.0} M/s";
             }
             else if (ctrl.SelectedUnits.Count == 1)
             {
                 var u = ctrl.SelectedUnits[0];
-                string extra = u.Archetype == UnitArchetype.AlloyExtractor ? $"\nERTRAG: +{u.EffectiveMassIncome:0.0} M/s (Adj: {u.AdjacentMassStorages}/4 Speicher)"
-                    : (u.Stats.CanBuild ? $"\nBUILD POWER: {u.EffectiveBuildPower:0} | TECH-STUFE: T{u.EffectiveBuilderTier}" : "");
+                string extra = "";
+                if (u.Archetype == UnitArchetype.AlloyExtractor)
+                    extra = $"\nERTRAG: +{u.EffectiveMassIncome:0.0} M/s (+{Mathf.Min(4, u.AdjacentMassStorages) * 12.5f:0.0}% ADJ · {u.AdjacentMassStorages}/4 Speicher)";
+                else if (u.IsPowerGenerator)
+                    extra = $"\nERTRAG: +{u.EffectiveEnergyIncome:0} E/s (+{Mathf.Min(4, u.AdjacentEnergyStorages) * 12.5f:0.0}% ADJ · {u.AdjacentEnergyStorages}/4 Speicher)";
+                else if (u.IsFactory)
+                {
+                    float eSav = (1f - u.EnergyDrainDiscount) * 100f;
+                    float mSav = (1f - u.MassDrainDiscount) * 100f;
+                    extra = $"\nADJ-RABATT: -{eSav:0.0}% Energie | -{mSav:0.0}% Masse";
+                }
+                else if (u.Archetype == UnitArchetype.DefenseTurret && u.FireRateAdjacencyBonus > 1.01f)
+                    extra = $"\nADJ-BONUS: +{(u.FireRateAdjacencyBonus - 1f) * 100f:0}% Feuerrate";
+                else if (u.Stats.CanBuild)
+                    extra = $"\nBUILD POWER: {u.EffectiveBuildPower:0} | TECH-STUFE: T{u.EffectiveBuilderTier}";
 
                 string vet = u.VeteranRank > 0 ? $" ★{u.VeteranRank}" : "";
                 _selectionInfoText.text = $"{u.Stats.DisplayName} (T{u.UpgradeTier}){vet}\nHP: {u.CurrentHp:0}/{u.MaxHp:0} | Schild: {u.CurrentShield:0}/{u.MaxShield:0}{extra}";

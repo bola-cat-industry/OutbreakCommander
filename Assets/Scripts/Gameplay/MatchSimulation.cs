@@ -48,6 +48,7 @@ namespace OutbreakCommander.Gameplay
         public UnitActor LocalCommander { get; private set; }
         public ZombieEvolutionManager EvolutionManager { get; private set; }
         public ZombieHordeManager HordeManager { get; private set; }
+        public CivilianCrowdManager CivilianCrowd { get; private set; }
 
         private int _nextUnitId = 1;
         private float _flowRefreshTimer;
@@ -70,10 +71,11 @@ namespace OutbreakCommander.Gameplay
             MapGrid = new MapGrid(250, 250, 4f, TerrainBuilder2120.WaterLevel);
         }
 
-        public void AttachZombieSystems(ZombieEvolutionManager evo, ZombieHordeManager horde)
+        public void AttachZombieSystems(ZombieEvolutionManager evo, ZombieHordeManager horde, CivilianCrowdManager crowd = null)
         {
             EvolutionManager = evo;
             HordeManager = horde;
+            CivilianCrowd = crowd;
             EvolutionManager.Initialize();
             EvolutionManager.EvolutionTriggered += OnEvolutionTriggered;
         }
@@ -90,6 +92,7 @@ namespace OutbreakCommander.Gameplay
             Districts.Add(district);
             district.CiviliansInfected += OnCiviliansInfected;
             district.DistrictEvacuated += OnDistrictEvacuated;
+            CivilianCrowd?.SpawnCitizensForDistrict(district, MapGrid, 14);
         }
 
         public void RegisterHive(OriginHive hive)
@@ -230,6 +233,7 @@ namespace OutbreakCommander.Gameplay
 
             EvolutionManager?.TickEvolution(dt);
             HordeManager?.TickHorde(dt, MapGrid, EvolutionManager, Hives, Units, Districts);
+            CivilianCrowd?.TickCitizens(dt, MapGrid, HordeManager?.ActiveZombies, Units, HordeManager, EvolutionManager);
 
             _flowRefreshTimer -= dt;
             if (_flowRefreshTimer <= 0f)
@@ -245,10 +249,12 @@ namespace OutbreakCommander.Gameplay
         {
             var eco = LocalEconomy;
             float civBonusEnergy = 0f;
+            float civBonusMass = 0f;
             float prodSpeedBonus = 0f;
             for (int i = 0; i < Districts.Count; i++)
             {
                 civBonusEnergy += Districts[i].EnergySupportPerSec * LocalFaction.CivilianBonusMultiplier;
+                civBonusMass += Districts[i].MassSupportPerSec * LocalFaction.CivilianBonusMultiplier;
                 prodSpeedBonus += Districts[i].ProductionSpeedBonus;
             }
 
@@ -266,7 +272,7 @@ namespace OutbreakCommander.Gameplay
             ComputeAdjacencyBonuses();
 
             float evoEnergyMult = EvolutionManager != null ? EvolutionManager.EnergyDampenMultiplier : 1f;
-            eco.BeginTick(0f, 0f, civBonusEnergy, energyStorages * 5000f, massStorages * 500f);
+            eco.BeginTick(0f, civBonusMass, civBonusEnergy, energyStorages * 5000f, massStorages * 500f);
 
             // 2. Register Incomes & Streaming Demands (Blueprints, Factory Production, Structure/ACU Upgrades)
             for (int i = 0; i < Units.Count; i++)
@@ -284,14 +290,18 @@ namespace OutbreakCommander.Gameplay
                     {
                         float bp = (u.IsFactory || u.Archetype == UnitArchetype.Commander ? u.EffectiveBuildPower : 10f) + GetAssistingBuildPower(u);
                         float fracPerSec = bp / Mathf.Max(1f, u.UpgradeWorkTotal);
-                        eco.RegisterDemand(u.UpgradeEnergyCost * fracPerSec * u.EnergyDrainDiscount, u.UpgradeMassCost * fracPerSec);
+                        eco.RegisterDemand(
+                            u.UpgradeEnergyCost * fracPerSec * u.EnergyDrainDiscount,
+                            u.UpgradeMassCost * fracPerSec * u.MassDrainDiscount);
                     }
                     else if (u.IsFactory && u.ProductionQueue.Count > 0)
                     {
                         var nextStats = UnitDefinitions.Get(u.ProductionQueue.Peek());
                         float totalBP = u.EffectiveBuildPower + GetAssistingBuildPower(u);
                         float fracPerSec = totalBP / Mathf.Max(1f, nextStats.BuildTime);
-                        eco.RegisterDemand(nextStats.EnergyCost * fracPerSec * u.EnergyDrainDiscount, nextStats.AlloyCost * fracPerSec);
+                        eco.RegisterDemand(
+                            nextStats.EnergyCost * fracPerSec * u.EnergyDrainDiscount,
+                            nextStats.AlloyCost * fracPerSec * u.MassDrainDiscount);
                     }
                 }
                 else
@@ -371,29 +381,66 @@ namespace OutbreakCommander.Gameplay
 
         private void ComputeAdjacencyBonuses()
         {
+            const float adjRangeSqr = 256f; // 16m SupCom Adjacency radius
+
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
                 if (u == null || !u.IsAlive || !u.IsConstructed || !u.Stats.IsBuilding) continue;
 
-                int adjMass = 0;
-                int adjPower = 0;
+                int adjMassStorages = 0;
+                int adjEnergyStorages = 0;
+                float energyDiscount = 0f;
+                float massDiscount = 0f;
+                int turretPowerNeighbors = 0;
+
                 for (int j = 0; j < Units.Count; j++)
                 {
                     if (i == j) continue;
                     var o = Units[j];
-                    if (o == null || !o.IsAlive || !o.IsConstructed) continue;
+                    if (o == null || !o.IsAlive || !o.IsConstructed || !o.Stats.IsBuilding) continue;
 
                     float sqr = (u.transform.position - o.transform.position).sqrMagnitude;
-                    if (u.Archetype == UnitArchetype.AlloyExtractor && o.Archetype == UnitArchetype.MassStorage && sqr <= 144f)
-                        adjMass++;
-                    else if ((u.IsFactory || u.Archetype == UnitArchetype.ShieldGenerator) &&
-                             (o.Archetype == UnitArchetype.PowerGenerator || o.Archetype == UnitArchetype.PowerGeneratorT2 || o.Archetype == UnitArchetype.PowerGeneratorT3) &&
-                             sqr <= 225f)
-                        adjPower++;
+                    if (sqr > adjRangeSqr) continue;
+
+                    // 1. Mass Storage around Mass Extractor -> +12.5% each (max +50%)
+                    if (u.Archetype == UnitArchetype.AlloyExtractor && o.Archetype == UnitArchetype.MassStorage)
+                        adjMassStorages++;
+
+                    // 2. Energy Storage around Power Generator -> +12.5% each (max +50%)
+                    if (u.IsPowerGenerator && o.Archetype == UnitArchetype.EnergyStorage)
+                        adjEnergyStorages++;
+
+                    // 3. Power Generators / Energy Storages around Factories & Shields -> Energy cost discount (max -50%)
+                    if (u.IsFactory || u.Archetype == UnitArchetype.ShieldGenerator)
+                    {
+                        if (o.Archetype == UnitArchetype.PowerGenerator || o.Archetype == UnitArchetype.EnergyStorage)
+                            energyDiscount += 0.0625f;
+                        else if (o.Archetype == UnitArchetype.PowerGeneratorT2)
+                            energyDiscount += 0.125f;
+                        else if (o.Archetype == UnitArchetype.PowerGeneratorT3)
+                            energyDiscount += 0.25f;
+                    }
+
+                    // 4. Mass Extractors / Mass Storages around Factories -> Mass cost discount (max -37.5%)
+                    if (u.IsFactory)
+                    {
+                        if (o.Archetype == UnitArchetype.MassStorage)
+                            massDiscount += 0.0625f;
+                        else if (o.Archetype == UnitArchetype.AlloyExtractor)
+                            massDiscount += o.UpgradeTier == 3 ? 0.25f : (o.UpgradeTier == 2 ? 0.125f : 0.0625f);
+                    }
+
+                    // 5. Power Generators around Defense Turrets -> +10% fire rate each (max +40%)
+                    if (u.Archetype == UnitArchetype.DefenseTurret && o.IsPowerGenerator)
+                        turretPowerNeighbors++;
                 }
-                u.AdjacentMassStorages = adjMass;
-                u.EnergyDrainDiscount = Mathf.Clamp(1f - adjPower * 0.12f, 0.72f, 1f);
+
+                u.AdjacentMassStorages = adjMassStorages;
+                u.AdjacentEnergyStorages = adjEnergyStorages;
+                u.EnergyDrainDiscount = Mathf.Clamp(1f - energyDiscount, 0.50f, 1f);
+                u.MassDrainDiscount = Mathf.Clamp(1f - massDiscount, 0.625f, 1f);
+                u.FireRateAdjacencyBonus = Mathf.Clamp(1f + turretPowerNeighbors * 0.10f, 1f, 1.40f);
             }
         }
 

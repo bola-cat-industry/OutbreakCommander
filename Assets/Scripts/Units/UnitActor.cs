@@ -53,9 +53,17 @@ namespace OutbreakCommander.Units
         public bool IsSelected { get; private set; }
         public float EmpDisabledTimer { get; set; }
 
-        // Adjacency bonuses computed each tick
+        // Full SupCom Adjacency bonuses computed each tick
         public int AdjacentMassStorages { get; set; }
+        public int AdjacentEnergyStorages { get; set; }
         public float EnergyDrainDiscount { get; set; } = 1f;
+        public float MassDrainDiscount { get; set; } = 1f;
+        public float FireRateAdjacencyBonus { get; set; } = 1f;
+
+        public bool IsPowerGenerator =>
+            Archetype == UnitArchetype.PowerGenerator ||
+            Archetype == UnitArchetype.PowerGeneratorT2 ||
+            Archetype == UnitArchetype.PowerGeneratorT3;
 
         // Veterancy
         public int KillCount { get; private set; }
@@ -494,7 +502,20 @@ namespace OutbreakCommander.Units
             }
         }
 
-        public float EffectiveEnergyIncome => !IsConstructed ? 0f : Stats.EnergyIncome * Faction.EnergyIncomeMultiplier;
+        public float EffectiveEnergyIncome
+        {
+            get
+            {
+                if (!IsConstructed) return 0f;
+                float baseInc = Stats.EnergyIncome * Faction.EnergyIncomeMultiplier;
+                if (IsPowerGenerator)
+                {
+                    float adjBonus = 1f + Mathf.Min(4, AdjacentEnergyStorages) * 0.125f; // up to +50% Energy!
+                    return baseInc * adjBonus;
+                }
+                return baseInc;
+            }
+        }
 
         public float EffectiveMassIncome
         {
@@ -845,7 +866,7 @@ namespace OutbreakCommander.Units
 
         public void AimAndRecordFire(Vector3 targetPos)
         {
-            _attackTimer = Stats.AttackCooldown;
+            _attackTimer = Stats.AttackCooldown / Mathf.Max(1f, FireRateAdjacencyBonus);
             Vector3 flat = targetPos - transform.position;
             flat.y = 0f;
             if (flat.sqrMagnitude > 0.01f && _turretRoot != null)

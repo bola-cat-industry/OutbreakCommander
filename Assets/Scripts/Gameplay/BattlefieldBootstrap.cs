@@ -49,7 +49,8 @@ namespace OutbreakCommander.Gameplay
 
             var evo = gameObject.AddComponent<ZombieEvolutionManager>();
             var horde = gameObject.AddComponent<ZombieHordeManager>();
-            sim.AttachZombieSystems(evo, horde);
+            var crowd = gameObject.AddComponent<CivilianCrowdManager>();
+            sim.AttachZombieSystems(evo, horde, crowd);
 
             gameObject.AddComponent<SynthAudioManager>();
             gameObject.AddComponent<CombatVfxManager>();
