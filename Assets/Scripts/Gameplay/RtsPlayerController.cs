@@ -161,9 +161,9 @@ namespace OutbreakCommander.Gameplay
 
             if (loop.State == GameState.Title)
             {
-                if ((kb != null && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame)))
+                if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
                 {
-                    loop.StartMatch();
+                    MatchSimulation.Instance?.SelectFactionAndDeploy(FactionDefinitions.SelectedFaction);
                 }
                 return;
             }
@@ -201,9 +201,11 @@ namespace OutbreakCommander.Gameplay
             if (kb.digit1Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.PowerGenerator);
             if (kb.digit2Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.AlloyExtractor);
             if (kb.digit3Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.LandFactory);
-            if (kb.digit4Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.DefenseTurret);
-            if (kb.digit5Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.ShieldGenerator);
-            if (kb.digit6Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.BioScanner);
+            if (kb.digit4Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.AirFactory);
+            if (kb.digit5Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.NavalShipyard);
+            if (kb.digit6Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.DefenseTurret);
+            if (kb.digit7Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.ShieldGenerator);
+            if (kb.digit8Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.BioScanner);
             if (kb.oKey.wasPressedThisFrame) BeginOverchargeTargeting();
             if (kb.uKey.wasPressedThisFrame) UpgradeSelectedStructures();
             if (kb.bKey.wasPressedThisFrame && SelectedBridge != null) ToggleSelectedBridge();
@@ -343,15 +345,21 @@ namespace OutbreakCommander.Gameplay
             var sim = MatchSimulation.Instance;
             var stats = UnitDefinitions.Get(PendingBuildArchetype.Value);
             bool valid = true;
-            Vector3 snapPos = worldPos;
+            // Grid-snap preview to 2m SupCom build grid
+            Vector3 snapPos = new Vector3(Mathf.Round(worldPos.x * 0.5f) * 2f, 0f, Mathf.Round(worldPos.z * 0.5f) * 2f);
 
             if (stats.RequiresAlloyDeposit)
             {
-                var dep = sim != null ? sim.FindNearestUnclaimedDeposit(worldPos, 10f) : null;
+                var dep = sim != null ? sim.FindNearestUnclaimedDeposit(snapPos, 12f) : null;
                 if (dep != null) snapPos = dep.transform.position;
                 else valid = false;
             }
-            else if (sim != null && !sim.MapGrid.IsWalkableGround(worldPos, amphibious: false))
+            else if (stats.RequiresCoastWater)
+            {
+                if (sim != null && !sim.MapGrid.IsCoastalWater(snapPos, 12f))
+                    valid = false;
+            }
+            else if (sim != null && !sim.MapGrid.IsWalkableGround(snapPos, amphibious: false))
             {
                 valid = false;
             }

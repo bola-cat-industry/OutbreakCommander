@@ -22,6 +22,8 @@ namespace OutbreakCommander.Zombies
         SporeShroud,
         WingedFlyers,
         EmpShriekers,
+        SporeMeteors,
+        ShieldLeeches,
         ApexBehemoths
     }
 
@@ -42,28 +44,29 @@ namespace OutbreakCommander.Zombies
     }
 
     /// <summary>
-    /// Random Zombie Evolution Engine: periodically rolls unpredictable mutations across 3 severity tiers
-    /// (Yellow / Orange / Red). Infected city civilians feed Biomass that accelerates upcoming mutations!
-    /// Bio-Scanner structures reveal the next mutation early so players can counter-build.
+    /// Extreme Random Evolution Engine for "The Breed" (single Zombie faction with wild random mutations).
+    /// Infected civilians accelerate mutation intervals; Bio-Radar reveals upcoming mutations early.
     /// </summary>
     public class ZombieEvolutionManager : MonoBehaviour
     {
         public static readonly EvolutionInfo[] Catalog =
         {
-            new EvolutionInfo(EvolutionId.ChitinArmor, EvolutionSeverity.YellowAdaptation, "Chitin Armor", "+35% Zombie HP & tougher hides"),
-            new EvolutionInfo(EvolutionId.FrenzyAdrenaline, EvolutionSeverity.YellowAdaptation, "Frenzy Adrenaline", "+22% Horde movement speed"),
-            new EvolutionInfo(EvolutionId.SwarmSurge, EvolutionSeverity.YellowAdaptation, "Swarm Surge", "+40% faster Hive spawn rate"),
+            new EvolutionInfo(EvolutionId.ChitinArmor, EvolutionSeverity.YellowAdaptation, "Chitin-Panzerung", "+40% Zombie-HP & gehärtete Haut"),
+            new EvolutionInfo(EvolutionId.FrenzyAdrenaline, EvolutionSeverity.YellowAdaptation, "Hyper-Sprint", "+25% Tempo für den gesamten Schwarm"),
+            new EvolutionInfo(EvolutionId.SwarmSurge, EvolutionSeverity.YellowAdaptation, "Biomasse-Brutschub", "+45% schnellere Schwarm-Geburten"),
 
-            new EvolutionInfo(EvolutionId.AcidSpitters, EvolutionSeverity.OrangeMutation, "Acid Spitters", "Zombies spit corrosive acid at range"),
-            new EvolutionInfo(EvolutionId.AmphibiousStrain, EvolutionSeverity.OrangeMutation, "Amphibious Strain", "Zombies swim across rivers despite blown bridges"),
-            new EvolutionInfo(EvolutionId.SporeShroud, EvolutionSeverity.OrangeMutation, "Spore Shroud", "Toxic mist dampens Energy output by 15%"),
+            new EvolutionInfo(EvolutionId.AcidSpitters, EvolutionSeverity.OrangeMutation, "Säure-Artillerie", "Zombies beschießen Türme & Schiffe aus der Distanz"),
+            new EvolutionInfo(EvolutionId.AmphibiousStrain, EvolutionSeverity.OrangeMutation, "Tiefsee-Kraken", "Zombies durchqueren Ozeane trotz gesprengter Brücken!"),
+            new EvolutionInfo(EvolutionId.SporeShroud, EvolutionSeverity.OrangeMutation, "Sporen-Nebel", "Toxischer Nebel senkt Energie-Ertrag um 15%"),
 
-            new EvolutionInfo(EvolutionId.WingedFlyers, EvolutionSeverity.RedApexCatastrophe, "Winged Flyers", "Airborne mutants fly over walls & rivers"),
-            new EvolutionInfo(EvolutionId.EmpShriekers, EvolutionSeverity.RedApexCatastrophe, "EMP Shriekers", "Heavy zombies disrupt shields & turrets on death"),
-            new EvolutionInfo(EvolutionId.ApexBehemoths, EvolutionSeverity.RedApexCatastrophe, "Apex Behemoths", "Colossal T3-grade juggernauts emerge from the Hive")
+            new EvolutionInfo(EvolutionId.WingedFlyers, EvolutionSeverity.RedApexCatastrophe, "Himmels-Kreischer", "Flug-Mutanten überqueren Meere & Mauern!"),
+            new EvolutionInfo(EvolutionId.EmpShriekers, EvolutionSeverity.RedApexCatastrophe, "EMP-Entladung", "Schwere Mutanten legen Schilde & Türme bei Tod lahm"),
+            new EvolutionInfo(EvolutionId.SporeMeteors, EvolutionSeverity.RedApexCatastrophe, "Sporen-Meteoriten", "Das Nest feuert Bio-Kapseln direkt auf deine Inseln!"),
+            new EvolutionInfo(EvolutionId.ShieldLeeches, EvolutionSeverity.RedApexCatastrophe, "Schild-Fresser", "Mutanten verursachen doppelten Schaden an Energieschilden"),
+            new EvolutionInfo(EvolutionId.ApexBehemoths, EvolutionSeverity.RedApexCatastrophe, "Patient-Omega-Leviathan", "Haushohe Kaiju-Mutanten steigen aus dem Nest!")
         };
 
-        public float EvolutionIntervalSeconds = 75f;
+        public float EvolutionIntervalSeconds = 68f;
         public float TimeUntilNextEvolution { get; private set; }
         public float BiomassCollected { get; private set; }
         public EvolutionInfo? UpcomingEvolution { get; private set; }
@@ -86,16 +89,15 @@ namespace OutbreakCommander.Zombies
 
         public bool Has(EvolutionId id) => _activeSet.Contains(id);
 
-        public float HpMultiplier => Has(EvolutionId.ChitinArmor) ? 1.35f : 1f;
-        public float SpeedMultiplier => Has(EvolutionId.FrenzyAdrenaline) ? 1.22f : 1f;
-        public float SpawnRateMultiplier => Has(EvolutionId.SwarmSurge) ? 1.40f : 1f;
+        public float HpMultiplier => Has(EvolutionId.ChitinArmor) ? 1.40f : 1f;
+        public float SpeedMultiplier => Has(EvolutionId.FrenzyAdrenaline) ? 1.25f : 1f;
+        public float SpawnRateMultiplier => Has(EvolutionId.SwarmSurge) ? 1.45f : 1f;
         public float EnergyDampenMultiplier => Has(EvolutionId.SporeShroud) ? 0.85f : 1f;
 
         public void AddInfectionBiomass(int infectedCivilians)
         {
             BiomassCollected += infectedCivilians;
-            // Every infected civilian shaves 0.65 seconds off the next random evolution!
-            TimeUntilNextEvolution = Mathf.Max(2f, TimeUntilNextEvolution - infectedCivilians * 0.65f);
+            TimeUntilNextEvolution = Mathf.Max(2f, TimeUntilNextEvolution - infectedCivilians * 0.7f);
         }
 
         public void TickEvolution(float dt)
@@ -106,7 +108,7 @@ namespace OutbreakCommander.Zombies
             if (TimeUntilNextEvolution <= 0f)
             {
                 TriggerEvolution(UpcomingEvolution.Value);
-                TimeUntilNextEvolution = Mathf.Max(45f, EvolutionIntervalSeconds - _active.Count * 4f);
+                TimeUntilNextEvolution = Mathf.Max(42f, EvolutionIntervalSeconds - _active.Count * 3.5f);
                 RollNextUpcoming();
             }
         }
@@ -135,7 +137,6 @@ namespace OutbreakCommander.Zombies
             var candidates = new List<EvolutionInfo>();
             int count = _active.Count;
 
-            // Early game favors Yellow/Orange; later mutations unlock Red Apex Catastrophes randomly!
             EvolutionSeverity maxSeverity = count < 1
                 ? EvolutionSeverity.OrangeMutation
                 : EvolutionSeverity.RedApexCatastrophe;

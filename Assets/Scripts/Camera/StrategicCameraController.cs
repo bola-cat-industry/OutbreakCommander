@@ -109,9 +109,10 @@ namespace OutbreakCommander.CameraSystem
             var loop = GameLoop.Instance;
             if (loop != null && loop.State == GameState.Title)
             {
-                _titleOrbitAngle += 5.0f * Time.unscaledDeltaTime;
-                _targetFocusPoint = new Vector3(-8f, 0f, 0f);
-                _targetHeight = 56f;
+                _titleOrbitAngle += 5.5f * Time.unscaledDeltaTime;
+                var hive = OutbreakCommander.World.OriginHive.Primary;
+                _targetFocusPoint = hive != null ? hive.transform.position : new Vector3(42f, 0f, 38f);
+                _targetHeight = 52f;
                 _targetYawDegrees = _titleOrbitAngle;
                 ApplyRigPose(immediate: false);
                 return;

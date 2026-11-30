@@ -5,17 +5,17 @@ namespace OutbreakCommander.World
 {
     public enum CellTerrain : byte
     {
-        Urban = 0,
-        Road = 1,
-        River = 2,
+        Ocean = 0,
+        Land = 1,
+        Road = 2,
         BridgeIntact = 3,
         BridgeDestroyed = 4
     }
 
     /// <summary>
-    /// Grid & BFS Flow-Field pathfinding for large zombie hordes and player units.
-    /// Automatically recalculates whenever a bridge is detonated or rebuilt,
-    /// immediately rerouting ground zombies around broken river crossings while amphibious mutants can swim!
+    /// 220m x 220m Island Archipelago Grid & BFS Flow-Field pathfinding.
+    /// Supports Land units, Naval warships (Ocean navigation + Coastal Shipyard placement),
+    /// Hover/Amphibious units, and dynamic Bridge demolition rerouting.
     /// </summary>
     public sealed class MapGrid
     {
@@ -38,7 +38,7 @@ namespace OutbreakCommander.World
             Origin = new Vector2(-width * cellSize * 0.5f, -height * cellSize * 0.5f);
 
             int total = width * height;
-            _terrain = new CellTerrain[total];
+            _terrain = new CellTerrain[total]; // defaults to Ocean!
             _groundFlow = new Vector2[total];
             _amphibiousFlow = new Vector2[total];
             _distBuffer = new int[total];
@@ -82,12 +82,40 @@ namespace OutbreakCommander.World
             return _terrain[Idx(c.x, c.y)];
         }
 
+        public CellTerrain GetCell(int x, int z) => _terrain[Idx(x, z)];
+
         public bool IsWalkableGround(Vector3 worldPos, bool amphibious = false)
         {
             var t = GetTerrainAt(worldPos);
-            if (t == CellTerrain.Urban || t == CellTerrain.Road || t == CellTerrain.BridgeIntact)
+            if (t == CellTerrain.Land || t == CellTerrain.Road || t == CellTerrain.BridgeIntact)
                 return true;
             return amphibious;
+        }
+
+        public bool IsNavigableWater(Vector3 worldPos)
+        {
+            var t = GetTerrainAt(worldPos);
+            return t == CellTerrain.Ocean || t == CellTerrain.BridgeDestroyed;
+        }
+
+        public bool IsCoastalWater(Vector3 worldPos, float maxDistFromShore = 10f)
+        {
+            if (!IsNavigableWater(worldPos)) return false;
+            int radiusCells = Mathf.CeilToInt(maxDistFromShore / CellSize);
+            var c = WorldToCell(worldPos);
+            for (int dz = -radiusCells; dz <= radiusCells; dz++)
+            {
+                for (int dx = -radiusCells; dx <= radiusCells; dx++)
+                {
+                    int nx = c.x + dx;
+                    int nz = c.y + dz;
+                    if (!InBounds(nx, nz)) continue;
+                    var t = _terrain[Idx(nx, nz)];
+                    if (t == CellTerrain.Land || t == CellTerrain.Road)
+                        return true;
+                }
+            }
+            return false;
         }
 
         public void RebuildFlowFields(IReadOnlyList<Vector3> targetWorldPositions)
@@ -135,10 +163,10 @@ namespace OutbreakCommander.World
                     int nIdx = Idx(nx, nz);
 
                     var t = _terrain[nIdx];
-                    if (!amphibious && (t == CellTerrain.River || t == CellTerrain.BridgeDestroyed))
+                    if (!amphibious && (t == CellTerrain.Ocean || t == CellTerrain.BridgeDestroyed))
                         continue;
 
-                    int stepCost = (t == CellTerrain.River || t == CellTerrain.BridgeDestroyed) ? 3 : 1;
+                    int stepCost = (t == CellTerrain.Ocean || t == CellTerrain.BridgeDestroyed) ? 3 : 1;
                     int nextDist = curDist + stepCost;
                     if (nextDist < _distBuffer[nIdx])
                     {

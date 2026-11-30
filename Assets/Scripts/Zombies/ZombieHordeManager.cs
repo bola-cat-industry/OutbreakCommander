@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
+using OutbreakCommander.Audio;
 using OutbreakCommander.CameraSystem;
 using OutbreakCommander.Core;
+using OutbreakCommander.Gameplay;
 using OutbreakCommander.Units;
 using OutbreakCommander.VFX;
 using OutbreakCommander.World;
@@ -35,16 +37,17 @@ namespace OutbreakCommander.Zombies
     }
 
     /// <summary>
-    /// Manages the active zombie horde using Flow-Field navigation, dynamic bridge routing,
-    /// civilian infection, ranged Acid Spitter evolution, Amphibious river crossing, Winged Flyers,
-    /// EMP Shriekers, and Apex Behemoths.
+    /// Manages "The Breed" zombie horde across the 2120 Island Archipelago.
+    /// Supports Flow-Field steering, Deep-Sea Kraken swimming, Winged Flyers,
+    /// Spore Meteor drops onto random islands, EMP Shriekers, Shield Leeches, and Omega Leviathans.
     /// </summary>
     public class ZombieHordeManager : MonoBehaviour
     {
-        public const int MaxActiveZombies = 140;
+        public const int MaxActiveZombies = 150;
 
         private readonly List<ZombieEntity> _zombies = new List<ZombieEntity>();
-        private float _spawnTimer = 6f;
+        private float _spawnTimer = 6.5f;
+        private float _meteorTimer = 42f;
 
         public IReadOnlyList<ZombieEntity> ActiveZombies => _zombies;
         public int ActiveCount => _zombies.Count;
@@ -58,33 +61,33 @@ namespace OutbreakCommander.Zombies
 
             float baseHp = kind switch
             {
-                ZombieKind.Runner => 52f,
-                ZombieKind.Brute => 240f,
-                ZombieKind.Flyer => 95f,
-                ZombieKind.Behemoth => 950f,
-                _ => 85f
+                ZombieKind.Runner => 56f,
+                ZombieKind.Brute => 260f,
+                ZombieKind.Flyer => 105f,
+                ZombieKind.Behemoth => 1250f,
+                _ => 88f
             };
             float baseSpeed = kind switch
             {
-                ZombieKind.Runner => 11.4f,
-                ZombieKind.Brute => 5.4f,
-                ZombieKind.Flyer => 11.8f,
-                ZombieKind.Behemoth => 4.8f,
-                _ => 6.8f
+                ZombieKind.Runner => 11.6f,
+                ZombieKind.Brute => 5.6f,
+                ZombieKind.Flyer => 12.2f,
+                ZombieKind.Behemoth => 5.0f,
+                _ => 7.0f
             };
             float baseDmg = kind switch
             {
                 ZombieKind.Runner => 14f,
-                ZombieKind.Brute => 34f,
-                ZombieKind.Flyer => 22f,
-                ZombieKind.Behemoth => 75f,
+                ZombieKind.Brute => 36f,
+                ZombieKind.Flyer => 24f,
+                ZombieKind.Behemoth => 90f,
                 _ => 12f
             };
 
             bool isAir = kind == ZombieKind.Flyer;
             bool hasAcid = evo != null && evo.Has(EvolutionId.AcidSpitters);
-            float range = hasAcid && kind != ZombieKind.Runner ? 15f : (kind == ZombieKind.Behemoth ? 5.5f : 2.8f);
-            float radius = kind == ZombieKind.Behemoth ? 2.4f : (kind == ZombieKind.Brute ? 1.4f : 0.9f);
+            float range = hasAcid && kind != ZombieKind.Runner ? 17f : (kind == ZombieKind.Behemoth ? 6.0f : 2.9f);
+            float radius = kind == ZombieKind.Behemoth ? 2.6f : (kind == ZombieKind.Brute ? 1.4f : 0.9f);
 
             var root = BuildZombieVisual(kind, pos, out var icon);
 
@@ -136,8 +139,20 @@ namespace OutbreakCommander.Zombies
                 }
             }
 
+            // Extreme Evolution: Spore Meteors fire bio-pods across islands!
+            if (evo != null && evo.Has(EvolutionId.SporeMeteors) && OriginHive.Primary != null && OriginHive.Primary.IsAlive)
+            {
+                _meteorTimer -= dt;
+                if (_meteorTimer <= 0f)
+                {
+                    _meteorTimer = 48f;
+                    LaunchSporeMeteor(districts, evo);
+                }
+            }
+
             bool amphibious = evo != null && evo.Has(EvolutionId.AmphibiousStrain);
             bool hasAcid = evo != null && evo.Has(EvolutionId.AcidSpitters);
+            bool shieldLeech = evo != null && evo.Has(EvolutionId.ShieldLeeches);
             bool iconMode = StrategicCameraController.Instance != null && StrategicCameraController.Instance.IsStrategicIconMode;
 
             for (int i = _zombies.Count - 1; i >= 0; i--)
@@ -153,9 +168,8 @@ namespace OutbreakCommander.Zombies
                 if (z.Cooldown > 0f) z.Cooldown -= dt;
                 if (z.Icon != null) z.Icon.gameObject.SetActive(iconMode);
 
-                // Find nearest player unit or non-fallen city district within aggro radius
-                UnitActor targetUnit = FindNearestUnit(z.Position, playerUnits, 24f);
-                CityDistrict targetDistrict = targetUnit == null ? FindNearestLivingDistrict(z.Position, districts, 22f) : null;
+                UnitActor targetUnit = FindNearestUnit(z.Position, playerUnits, 26f);
+                CityDistrict targetDistrict = targetUnit == null ? FindNearestLivingDistrict(z.Position, districts, 24f) : null;
 
                 bool attacked = false;
                 if (targetUnit != null)
@@ -166,14 +180,15 @@ namespace OutbreakCommander.Zombies
                         attacked = true;
                         if (z.Cooldown <= 0f)
                         {
-                            z.Cooldown = 1.05f;
-                            targetUnit.TakeDamage(z.Damage);
+                            z.Cooldown = 1.0f;
+                            float dmg = z.Damage * (shieldLeech && targetUnit.CurrentShield > 1f ? 2.0f : 1f);
+                            targetUnit.TakeDamage(dmg);
                             if (hasAcid && d > 4.5f)
                             {
                                 CombatVfxManager.Instance?.SpawnTracer(
                                     z.Position + Vector3.up * 1.6f,
                                     targetUnit.transform.position + Vector3.up * 1.5f,
-                                    Palette.ZombieMutant, 0.2f, 0.14f);
+                                    Palette.ZombieMutant, 0.22f, 0.14f);
                             }
                         }
                     }
@@ -181,13 +196,13 @@ namespace OutbreakCommander.Zombies
                 else if (targetDistrict != null)
                 {
                     float d = Vector3.Distance(z.Position, targetDistrict.transform.position);
-                    if (d <= z.Range + 7.5f)
+                    if (d <= z.Range + 8.0f)
                     {
                         attacked = true;
                         if (z.Cooldown <= 0f)
                         {
                             z.Cooldown = 1.1f;
-                            targetDistrict.ApplyZombieInfectionDamage(z.Kind == ZombieKind.Behemoth ? 5f : 1.6f);
+                            targetDistrict.ApplyZombieInfectionDamage(z.Kind == ZombieKind.Behemoth ? 6f : 1.7f);
                         }
                     }
                 }
@@ -198,12 +213,12 @@ namespace OutbreakCommander.Zombies
                     if (z.IsAir)
                     {
                         Vector3 airTarget = targetUnit != null ? targetUnit.transform.position
-                            : (targetDistrict != null ? targetDistrict.transform.position : new Vector3(-42f, 0f, 0f));
+                            : (targetDistrict != null ? targetDistrict.transform.position : new Vector3(-68f, 0f, -54f));
                         moveDir = (airTarget - z.Position);
                         moveDir.y = 0f;
                         moveDir = moveDir.sqrMagnitude > 0.01f ? moveDir.normalized : Vector3.left;
                     }
-                    else if (targetUnit != null && Vector3.Distance(z.Position, targetUnit.transform.position) < 16f)
+                    else if (targetUnit != null && Vector3.Distance(z.Position, targetUnit.transform.position) < 18f)
                     {
                         Vector3 direct = (targetUnit.transform.position - z.Position);
                         direct.y = 0f;
@@ -215,11 +230,11 @@ namespace OutbreakCommander.Zombies
                     {
                         moveDir = grid.SampleFlowDirection(z.Position, amphibious);
                         if (moveDir.sqrMagnitude < 0.01f)
-                            moveDir = Vector3.left;
+                            moveDir = (new Vector3(-68f, 0f, -54f) - z.Position).normalized;
                     }
 
-                    // Slow slightly when swimming with Amphibious Strain
-                    float terrainMult = (!z.IsAir && grid.GetTerrainAt(z.Position) == CellTerrain.River) ? 0.52f : 1f;
+                    bool inOcean = !z.IsAir && grid.GetTerrainAt(z.Position) == CellTerrain.Ocean;
+                    float terrainMult = inOcean ? 0.58f : 1f;
                     Vector3 nextPos = z.Position + moveDir * (z.Speed * terrainMult * dt);
 
                     if (z.IsAir || grid.IsWalkableGround(nextPos, amphibious))
@@ -234,26 +249,53 @@ namespace OutbreakCommander.Zombies
                 }
 
                 z.BobPhase += dt * (z.Kind == ZombieKind.Runner ? 12f : 6.5f);
-                float yPos = z.IsAir ? (5.5f + Mathf.Sin(z.BobPhase * 0.7f) * 0.45f) : Mathf.Abs(Mathf.Sin(z.BobPhase)) * 0.22f;
+                float yPos = z.IsAir ? (5.8f + Mathf.Sin(z.BobPhase * 0.7f) * 0.45f)
+                    : (grid.GetTerrainAt(z.Position) == CellTerrain.Ocean ? -0.35f : Mathf.Abs(Mathf.Sin(z.BobPhase)) * 0.22f);
                 z.Root.position = new Vector3(z.Position.x, yPos, z.Position.z);
             }
         }
 
-        public void DamageZombie(ZombieEntity target, float dmg, ZombieEvolutionManager evo, IReadOnlyList<UnitActor> playerUnits)
+        private void LaunchSporeMeteor(IReadOnlyList<CityDistrict> districts, ZombieEvolutionManager evo)
+        {
+            if (districts.Count == 0) return;
+            var target = districts[Random.Range(0, districts.Count)];
+            Vector3 dropPos = target.transform.position + new Vector3(Random.Range(-10f, 10f), 0f, Random.Range(-10f, 10f));
+
+            CombatVfxManager.Instance?.SpawnTracer(
+                OriginHive.Primary.transform.position + Vector3.up * 12f,
+                dropPos + Vector3.up,
+                Palette.ZombieMutant, 0.9f, 0.45f);
+            CombatVfxManager.Instance?.SpawnBridgeExplosion(dropPos);
+            SynthAudioManager.Instance?.PlayExplosion(0.75f);
+
+            for (int k = 0; k < 4; k++)
+            {
+                SpawnZombie(k == 0 ? ZombieKind.Brute : ZombieKind.Runner, dropPos + new Vector3(Random.Range(-4f, 4f), 0f, Random.Range(-4f, 4f)), evo);
+            }
+        }
+
+        public void DamageZombie(ZombieEntity target, float dmg, ZombieEvolutionManager evo, IReadOnlyList<UnitActor> playerUnits, UnitActor attacker = null)
         {
             if (target == null || target.Hp <= 0f) return;
             target.Hp -= dmg;
             if (target.Hp <= 0f)
             {
                 GameLoop.Instance?.RegisterZombieKill();
+                attacker?.RegisterKill();
+
+                // Salvage small Alloy biomass reclaim on heavy kills!
+                if (target.Kind == ZombieKind.Behemoth)
+                    MatchSimulation.Instance?.LocalEconomy.AddReclaim(60f, 45f);
+                else if (target.Kind == ZombieKind.Brute)
+                    MatchSimulation.Instance?.LocalEconomy.AddReclaim(15f, 10f);
+
                 CombatVfxManager.Instance?.SpawnBurst(
                     target.Position + Vector3.up * 1.2f,
                     target.Kind == ZombieKind.Behemoth || target.Kind == ZombieKind.Flyer ? Palette.ZombieMutant : Palette.ZombiePrimary,
-                    target.Kind == ZombieKind.Behemoth ? 20 : 7,
+                    target.Kind == ZombieKind.Behemoth ? 24 : 7,
                     8f,
-                    target.Kind == ZombieKind.Behemoth ? 1.2f : 0.6f);
+                    target.Kind == ZombieKind.Behemoth ? 1.3f : 0.6f);
 
-                // EMP Shrieker Evolution: Brute/Behemoth disrupts nearby player shields & turrets on death!
                 if (evo != null && evo.Has(EvolutionId.EmpShriekers) && (target.Kind == ZombieKind.Brute || target.Kind == ZombieKind.Behemoth))
                 {
                     CombatVfxManager.Instance?.SpawnBurst(target.Position + Vector3.up * 2f, Palette.SelectionRing, 18, 13f, 1.1f);
@@ -261,9 +303,7 @@ namespace OutbreakCommander.Zombies
                     {
                         var u = playerUnits[i];
                         if (u != null && u.IsAlive && Vector3.Distance(u.transform.position, target.Position) <= 13f)
-                        {
                             u.ApplyEmpDisruption(3.0f);
-                        }
                     }
                 }
             }
@@ -287,7 +327,7 @@ namespace OutbreakCommander.Zombies
             return best;
         }
 
-        public void ApplySplashDamage(Vector3 center, float radius, float dmg, ZombieEvolutionManager evo, IReadOnlyList<UnitActor> playerUnits)
+        public void ApplySplashDamage(Vector3 center, float radius, float dmg, ZombieEvolutionManager evo, IReadOnlyList<UnitActor> playerUnits, UnitActor attacker = null)
         {
             float rSqr = radius * radius;
             for (int i = 0; i < _zombies.Count; i++)
@@ -295,9 +335,7 @@ namespace OutbreakCommander.Zombies
                 var z = _zombies[i];
                 if (z.Hp <= 0f) continue;
                 if ((z.Position - center).sqrMagnitude <= rSqr)
-                {
-                    DamageZombie(z, dmg, evo, playerUnits);
-                }
+                    DamageZombie(z, dmg, evo, playerUnits, attacker);
             }
         }
 
@@ -358,7 +396,7 @@ namespace OutbreakCommander.Zombies
                 ZombieKind.Runner => MaterialLibrary.GetLit("ZombieRunner", Palette.ZombieRunner, 0.3f, 0.1f),
                 ZombieKind.Brute => MaterialLibrary.GetLit("ZombieBrute", Palette.ZombieBrute, 0.22f, 0.15f),
                 ZombieKind.Flyer => MaterialLibrary.GetLit("ZombieFlyer", Palette.ZombieMutant, 0.4f, 0.1f, Palette.ZombieMutant, 1.4f),
-                ZombieKind.Behemoth => MaterialLibrary.GetLit("ZombieBehemoth", Palette.HiveCore, 0.35f, 0.2f, Palette.HiveCore, 1.4f),
+                ZombieKind.Behemoth => MaterialLibrary.GetLit("ZombieBehemoth", Palette.HiveCore, 0.35f, 0.2f, Palette.HiveCore, 1.5f),
                 _ => MaterialLibrary.GetLit("ZombieWalker", Palette.ZombiePrimary, 0.25f, 0.1f)
             };
             var eyeMat = MaterialLibrary.GetLit("ZombieEye", Palette.ZombieMutant, 0.5f, 0f, Palette.ZombieMutant, 2.4f);
@@ -368,7 +406,7 @@ namespace OutbreakCommander.Zombies
                 ZombieKind.Runner => 0.85f,
                 ZombieKind.Brute => 1.55f,
                 ZombieKind.Flyer => 1.15f,
-                ZombieKind.Behemoth => 2.55f,
+                ZombieKind.Behemoth => 2.85f,
                 _ => 1.0f
             };
 
@@ -376,7 +414,7 @@ namespace OutbreakCommander.Zombies
             Destroy(torso.GetComponent<Collider>());
             torso.transform.SetParent(go.transform, false);
             torso.transform.localPosition = new Vector3(0f, 1.0f * scale, 0f);
-            torso.transform.localRotation = Quaternion.Euler(14f, 0f, 0f); // hunched zombie posture
+            torso.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
             torso.transform.localScale = new Vector3(0.85f * scale, 1.15f * scale, 0.65f * scale);
             torso.GetComponent<Renderer>().sharedMaterial = bodyMat;
 
@@ -396,7 +434,6 @@ namespace OutbreakCommander.Zombies
 
             if (kind == ZombieKind.Flyer)
             {
-                // Distinct swept mutant wings
                 var wing = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 Destroy(wing.GetComponent<Collider>());
                 wing.transform.SetParent(go.transform, false);
@@ -406,22 +443,20 @@ namespace OutbreakCommander.Zombies
             }
             else if (kind == ZombieKind.Behemoth)
             {
-                // Dorsal glowing spikes
                 var spike = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 Destroy(spike.GetComponent<Collider>());
                 spike.transform.SetParent(go.transform, false);
                 spike.transform.localPosition = new Vector3(0f, 2.2f * scale, -0.35f * scale);
                 spike.transform.localRotation = Quaternion.Euler(-25f, 0f, 0f);
-                spike.transform.localScale = new Vector3(0.9f, 2.4f, 0.9f);
+                spike.transform.localScale = new Vector3(0.95f, 2.6f, 0.95f);
                 spike.GetComponent<Renderer>().sharedMaterial = eyeMat;
             }
 
-            // Strategic Zoom red/toxic icon
             var ic = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(ic.GetComponent<Collider>());
             ic.transform.SetParent(go.transform, false);
-            ic.transform.localPosition = new Vector3(0f, 12f, 0f);
-            float icSize = kind == ZombieKind.Behemoth ? 5.5f : (kind == ZombieKind.Brute ? 3.2f : 2.3f);
+            ic.transform.localPosition = new Vector3(0f, 12.5f, 0f);
+            float icSize = kind == ZombieKind.Behemoth ? 6.0f : (kind == ZombieKind.Brute ? 3.4f : 2.4f);
             ic.transform.localScale = new Vector3(icSize, 0.3f, icSize);
             ic.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit($"ZIcon_{kind}", kind == ZombieKind.Flyer ? Palette.ZombieMutant : Palette.HiveCore);
             ic.SetActive(false);
