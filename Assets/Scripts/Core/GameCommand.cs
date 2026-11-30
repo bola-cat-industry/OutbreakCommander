@@ -17,7 +17,9 @@ namespace OutbreakCommander.Core
         DetonateBridge,
         RebuildBridge,
         CommanderOvercharge,
-        EvacuateDistrict
+        EvacuateDistrict,
+        BuildMissile,
+        LaunchNuke
     }
 
     public enum AcuUpgradeType

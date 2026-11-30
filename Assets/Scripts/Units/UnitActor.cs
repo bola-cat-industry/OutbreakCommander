@@ -84,6 +84,60 @@ namespace OutbreakCommander.Units
         public const float NanoBuildRange = 28f;
         private LineRenderer _nanoBeam;
 
+        // Strategic Missile Silo / Anti-Nuke state
+        public bool IsNukeSilo => Archetype == UnitArchetype.NukeSilo;
+        public bool IsAntiNuke => Archetype == UnitArchetype.AntiNukeDefense;
+        public bool IsMissileBuilding => IsNukeSilo || IsAntiNuke;
+        public int MissileCount { get; private set; }
+        public int MaxMissiles => IsNukeSilo ? 2 : (IsAntiNuke ? 4 : 0);
+        public int QueuedMissiles { get; private set; }
+        public float MissileBuildProgress { get; private set; }
+        public bool AutoBuildInterceptors { get; set; } = true;
+
+        public void GetMissileCosts(out float energyCost, out float massCost, out float workTotal)
+        {
+            if (IsNukeSilo)
+            {
+                energyCost = 60000f;
+                massCost = 4500f;
+                workTotal = 420f;
+            }
+            else
+            {
+                energyCost = 24000f;
+                massCost = 1800f;
+                workTotal = 220f;
+            }
+        }
+
+        public void QueueMissileBuild()
+        {
+            if (!IsMissileBuilding || !IsConstructed) return;
+            if (MissileCount + QueuedMissiles < MaxMissiles)
+                QueuedMissiles++;
+        }
+
+        public void CancelMissileBuild()
+        {
+            if (QueuedMissiles > 0)
+            {
+                QueuedMissiles--;
+                if (QueuedMissiles == 0) MissileBuildProgress = 0f;
+            }
+        }
+
+        public bool ConsumeMissile()
+        {
+            if (MissileCount <= 0) return false;
+            MissileCount--;
+            return true;
+        }
+
+        public void GrantTestMissile()
+        {
+            if (IsMissileBuilding && MissileCount < MaxMissiles) MissileCount++;
+        }
+
         // Factory Production Queue
         public readonly Queue<UnitArchetype> ProductionQueue = new Queue<UnitArchetype>();
         public float CurrentProductionProgress { get; private set; }
@@ -177,6 +231,16 @@ namespace OutbreakCommander.Units
                 float bp = Mathf.Max(5f, EffectiveBuildPower);
                 secondsRemaining = remWork / (bp * eff);
                 label = $"{nextStats.DisplayName} ({Mathf.RoundToInt(ratio * 100f)}%)";
+                return true;
+            }
+            if (IsMissileBuilding && IsConstructed && QueuedMissiles > 0 && MissileCount < MaxMissiles)
+            {
+                GetMissileCosts(out _, out _, out float work);
+                ratio = Mathf.Clamp01(MissileBuildProgress);
+                float remWork = Mathf.Max(0f, (1f - ratio) * work);
+                float bp = Mathf.Max(10f, EffectiveBuildPower);
+                secondsRemaining = remWork / (bp * eff);
+                label = IsNukeSilo ? $"NUKE-RAKETE ({Mathf.RoundToInt(ratio * 100f)}%)" : $"ABFANGR. ({Mathf.RoundToInt(ratio * 100f)}%)";
                 return true;
             }
             ratio = 0f;
@@ -337,9 +401,14 @@ namespace OutbreakCommander.Units
             }
         }
 
-        public void AssignAssist(UnitActor target)
+        public void AssignAssist(UnitActor target, bool queueAppend = false)
         {
             if (!Stats.CanBuild || Stats.IsBuilding || target == null || target == this) return;
+            if (queueAppend && BuildAssistTarget != null && BuildAssistTarget.IsAlive)
+            {
+                BuildQueue.Enqueue(target);
+                return;
+            }
             BuildQueue.Clear();
             ReclaimTarget = null;
             BuildAssistTarget = target;
@@ -347,9 +416,14 @@ namespace OutbreakCommander.Units
             _currentMoveTarget = null;
         }
 
-        public void AssignReclaim(ReclaimableProp prop)
+        public void AssignReclaim(ReclaimableProp prop, bool queueAppend = false)
         {
             if (!Stats.CanBuild || Stats.IsBuilding || prop == null || prop.IsDepleted) return;
+            if (queueAppend && BuildAssistTarget != null && BuildAssistTarget.IsAlive)
+            {
+                ReclaimTarget = prop; // Will harvest right after current build finishes!
+                return;
+            }
             BuildQueue.Clear();
             BuildAssistTarget = null;
             ReclaimTarget = prop;
@@ -357,12 +431,17 @@ namespace OutbreakCommander.Units
             _currentMoveTarget = null;
         }
 
+        public bool IsDefenseTurret =>
+            Archetype == UnitArchetype.DefenseTurret ||
+            Archetype == UnitArchetype.AntiAirTurret ||
+            Archetype == UnitArchetype.TorpedoLauncher;
+
         public bool CanUpgradeTier()
         {
             if (!IsConstructed || IsUpgrading || UpgradeTier >= 3) return false;
             return Archetype == UnitArchetype.AlloyExtractor
                 || IsFactory
-                || Archetype == UnitArchetype.DefenseTurret
+                || IsDefenseTurret
                 || Archetype == UnitArchetype.ShieldGenerator;
         }
 
@@ -589,13 +668,13 @@ namespace OutbreakCommander.Units
 
         public float EffectiveAttackDamage =>
             Stats.AttackDamage
-            * (Archetype == UnitArchetype.DefenseTurret ? (1f + (UpgradeTier - 1) * 0.65f) : 1f)
+            * (IsDefenseTurret ? (1f + (UpgradeTier - 1) * 0.65f) : 1f)
             * (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 1.65f : 1f)
             * (1f + VeteranRank * 0.10f);
 
         public float EffectiveAttackRange =>
             Stats.AttackRange
-            + (Archetype == UnitArchetype.DefenseTurret ? (UpgradeTier - 1) * 8f : 0f)
+            + (IsDefenseTurret ? (UpgradeTier - 1) * 8f : 0f)
             + (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 12f : 0f);
 
         public float EffectiveSplashRadius =>
@@ -738,7 +817,7 @@ namespace OutbreakCommander.Units
                     while (BuildQueue.Count > 0 && BuildAssistTarget == null)
                     {
                         var next = BuildQueue.Dequeue();
-                        if (next != null && next.IsAlive && !next.IsConstructed) BuildAssistTarget = next;
+                        if (next != null && next.IsAlive && (!next.IsConstructed || next.IsFactory || next.IsUpgrading)) BuildAssistTarget = next;
                     }
                 }
 
@@ -804,6 +883,29 @@ namespace OutbreakCommander.Units
                     producedArchetype = ProductionQueue.Dequeue();
                     if (RepeatProduction) ProductionQueue.Enqueue(producedArchetype);
                     spawnProducedUnit = true;
+                }
+            }
+
+            // Strategic Missile / Anti-Nuke Interceptor fabrication
+            if (IsConstructed && IsMissileBuilding)
+            {
+                if (IsAntiNuke && AutoBuildInterceptors && QueuedMissiles == 0 && MissileCount < MaxMissiles)
+                    QueuedMissiles = 1;
+
+                if (QueuedMissiles > 0 && MissileCount < MaxMissiles)
+                {
+                    GetMissileCosts(out _, out _, out float work);
+                    float totalBP = EffectiveBuildPower + assistFactoryBuildPower;
+                    MissileBuildProgress += (totalBP * dt / Mathf.Max(1f, work)) * (eco != null ? eco.Efficiency : 1f);
+                    if (MissileBuildProgress >= 1f)
+                    {
+                        MissileBuildProgress = 0f;
+                        QueuedMissiles--;
+                        MissileCount++;
+                        SynthAudioManager.Instance?.PlayBuildComplete();
+                        CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 3.5f,
+                            IsNukeSilo ? Palette.UiDanger : Palette.PlayerPrimary, 10, 6f, 0.7f);
+                    }
                 }
             }
 

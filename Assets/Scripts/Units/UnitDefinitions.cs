@@ -10,6 +10,25 @@ namespace OutbreakCommander.Units
         Amphibious
     }
 
+    [System.Flags]
+    public enum WeaponTargetMask
+    {
+        None = 0,
+        Ground = 1,
+        Air = 2,
+        Water = 4,
+        GroundAndWater = Ground | Water,
+        All = Ground | Air | Water
+    }
+
+    public enum BuildingPlacementRule
+    {
+        LandOnly = 0,
+        LandOrWater = 1,
+        WaterOnly = 2,
+        MassDeposit = 3
+    }
+
     public enum UnitArchetype
     {
         // Hero Commander
@@ -31,10 +50,16 @@ namespace OutbreakCommander.Units
         NavalShipyard,
 
         // Defense & Intel
-        DefenseTurret,     // T1 -> T2 -> T3 Abwehrturm
+        DefenseTurret,     // T1 -> T2 -> T3 Punkt-Abwehr (Boden)
+        AntiAirTurret,     // T1 -> T2 -> T3 Flak-Geschütz (Luft, Land & Wasser!)
+        TorpedoLauncher,   // T1 -> T2 -> T3 Torpedo-Werfer (Wasser, nur im Wasser!)
         ShieldGenerator,   // T2 Kuppelschild (26m Flächenschutz)
         ShieldGeneratorT3, // T3 Schwere Schildkuppel (42m Flächenschutz)
         BioScanner,        // T1 Bio-Radar
+
+        // Strategic Weapons (T3 Nuke Silo & Anti-Nuke Interceptor)
+        NukeSilo,          // T3 Strategisches Nuke-Silo
+        AntiNukeDefense,   // T3 Strategische Raketenabwehr (90m Schutz)
 
         // Engineers (T1, T2, T3 — core SupCom tech unlocking!)
         Pioneer,           // T1 Techniker (BP 5)
@@ -62,7 +87,8 @@ namespace OutbreakCommander.Units
         ExpTitanAegis,
         ExpArachnoKraken,
         ExpValkyrie,
-        ExpHellfire
+        ExpHellfire,
+        ExpArtillery       // T4 Sonnenbrecher (550m Spielbeender-Artillerie!)
     }
 
     public readonly struct UnitStats
@@ -205,12 +231,24 @@ namespace OutbreakCommander.Units
                 1650f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
                 105f, 2400f, 280f, 0f, 0f, 6f, 4.5f),
 
-            // Defense & Area Shields
+            // Defense Trio & Area Shields
             [UnitArchetype.DefenseTurret] = new UnitStats(
-                UnitArchetype.DefenseTurret, "Abwehr-Turm", 1, 0, 0f, UnitDomain.Land,
+                UnitArchetype.DefenseTurret, "T1 Punkt-Abwehr", 1, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 820f, 0f, 0f, 34f, 30f, 0.42f, 0.9f, 0f,
                 65f, 1400f, 190f, 0f, 0f, 5f, 1.5f),
+
+            [UnitArchetype.AntiAirTurret] = new UnitStats(
+                UnitArchetype.AntiAirTurret, "T1 Flak (AA)", 1, 0, 0f, UnitDomain.Amphibious,
+                true, false, false, false,
+                680f, 0f, 0f, 46f, 42f, 0.36f, 3.2f, 0f,
+                60f, 1300f, 165f, 0f, 0f, 6f, 1.5f),
+
+            [UnitArchetype.TorpedoLauncher] = new UnitStats(
+                UnitArchetype.TorpedoLauncher, "T1 Torpedo-Werfer", 1, 0, 0f, UnitDomain.Naval,
+                true, false, true, false,
+                760f, 0f, 0f, 44f, 65f, 0.95f, 2.5f, 0f,
+                65f, 1500f, 210f, 0f, 0f, 6f, 1.5f),
 
             [UnitArchetype.ShieldGenerator] = new UnitStats(
                 UnitArchetype.ShieldGenerator, "T2 Kuppelschild", 2, 0, 0f, UnitDomain.Land,
@@ -229,6 +267,19 @@ namespace OutbreakCommander.Units
                 true, false, false, false,
                 500f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
                 55f, 900f, 110f, 0f, 0f, 18f, 1.5f),
+
+            // Strategic Nuke & Anti-Nuke (T3)
+            [UnitArchetype.NukeSilo] = new UnitStats(
+                UnitArchetype.NukeSilo, "T3 Nuke-Silo", 3, 0, 18f, UnitDomain.Land,
+                true, false, false, false,
+                3600f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
+                650f, 180000f, 12000f, 0f, 0f, 40f, 3.0f),
+
+            [UnitArchetype.AntiNukeDefense] = new UnitStats(
+                UnitArchetype.AntiNukeDefense, "T3 Anti-Nuke", 3, 0, 14f, UnitDomain.Land,
+                true, false, false, false,
+                2800f, 0f, 0f, 90f, 0f, 99f, 0f, 0f,
+                300f, 36000f, 2400f, 0f, 0f, 35f, 3.0f),
 
             // Engineers T1 / T2 / T3
             [UnitArchetype.Pioneer] = new UnitStats(
@@ -341,10 +392,64 @@ namespace OutbreakCommander.Units
                 UnitArchetype.ExpHellfire, "EXP Hellfire Sovereign", 4, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
                 6200f, 1400f, 6.0f, 115f, 520f, 2.4f, 15.0f, 220f,
-                760f, 30000f, 3800f, 0f, 0f, 0f, 4.0f)
+                760f, 30000f, 3800f, 0f, 0f, 0f, 4.0f),
+
+            [UnitArchetype.ExpArtillery] = new UnitStats(
+                UnitArchetype.ExpArtillery, "T4 Sonnenbrecher Arty", 4, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                4800f, 0f, 0f, 550f, 1800f, 8.0f, 18.0f, 2000f,
+                900f, 220000f, 14000f, 0f, 0f, 80f, 4.5f)
         };
 
         public static UnitStats Get(UnitArchetype archetype) => Table[archetype];
+
+        public static BuildingPlacementRule GetPlacementRule(UnitArchetype a)
+        {
+            return a switch
+            {
+                UnitArchetype.AlloyExtractor => BuildingPlacementRule.MassDeposit,
+                UnitArchetype.NavalShipyard => BuildingPlacementRule.WaterOnly,
+                UnitArchetype.TorpedoLauncher => BuildingPlacementRule.WaterOnly,
+                UnitArchetype.AntiAirTurret => BuildingPlacementRule.LandOrWater,
+                _ => BuildingPlacementRule.LandOnly
+            };
+        }
+
+        public static WeaponTargetMask GetTargetMask(UnitArchetype a)
+        {
+            return a switch
+            {
+                UnitArchetype.AntiAirTurret => WeaponTargetMask.Air,
+                UnitArchetype.TorpedoLauncher => WeaponTargetMask.Water,
+                UnitArchetype.DefenseTurret => WeaponTargetMask.Ground,
+                UnitArchetype.LightTank => WeaponTargetMask.Ground,
+                UnitArchetype.FlameTank => WeaponTargetMask.Ground,
+                UnitArchetype.MobileArtillery => WeaponTargetMask.Ground,
+                UnitArchetype.ExpHellfire => WeaponTargetMask.Ground,
+                UnitArchetype.ExpArtillery => WeaponTargetMask.Ground,
+                UnitArchetype.Commander => WeaponTargetMask.All,
+                UnitArchetype.PatrolBoat => WeaponTargetMask.All,
+                UnitArchetype.MissileFrigate => WeaponTargetMask.All,
+                UnitArchetype.BattleCruiser => WeaponTargetMask.All,
+                UnitArchetype.ScoutDrone => WeaponTargetMask.All,
+                UnitArchetype.Gunship => WeaponTargetMask.All,
+                UnitArchetype.PlasmaBomber => WeaponTargetMask.All,
+                UnitArchetype.ExpValkyrie => WeaponTargetMask.All,
+                _ => WeaponTargetMask.GroundAndWater
+            };
+        }
+
+        public static string GetTargetMaskLabel(UnitArchetype a)
+        {
+            return GetTargetMask(a) switch
+            {
+                WeaponTargetMask.Air => "Luft",
+                WeaponTargetMask.Water => "Wasser",
+                WeaponTargetMask.Ground => "Boden",
+                WeaponTargetMask.All => "Alle Ziele",
+                _ => "Boden & Wasser"
+            };
+        }
 
         public static UnitArchetype GetProducerFactory(UnitArchetype unit)
         {

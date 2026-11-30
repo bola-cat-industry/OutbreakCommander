@@ -54,6 +54,7 @@ namespace OutbreakCommander.Gameplay
 
             gameObject.AddComponent<SynthAudioManager>();
             gameObject.AddComponent<CombatVfxManager>();
+            gameObject.AddComponent<StrategicMissileManager>();
             gameObject.AddComponent<RtsPlayerController>();
 
             var camCtrl = gameObject.AddComponent<StrategicCameraController>();

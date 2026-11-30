@@ -97,6 +97,10 @@ namespace OutbreakCommander.UI
         private readonly List<GameObject> _dynamicButtons = new List<GameObject>();
         private string _lastContextSignature = string.Empty;
 
+        // Pooled 2D Screen-Space SupCom Strategic Icons
+        private readonly List<UnityEngine.UI.Image> _strategicIconPool = new List<UnityEngine.UI.Image>();
+        private RectTransform _strategicIconLayer;
+
         // Floating World-Space Progress Bars (Blueprints, Upgrades, Factories!)
         private struct WorldProgressBar
         {
@@ -336,6 +340,27 @@ namespace OutbreakCommander.UI
             hudRect.SetParent(root, false);
             Stretch(hudRect);
 
+            // Pooled Screen-Space SupCom Strategic Icon Layer (behind top/bottom bars)
+            var iconLayerGo = new GameObject("StrategicIconLayer");
+            _strategicIconLayer = iconLayerGo.AddComponent<RectTransform>();
+            _strategicIconLayer.SetParent(hudRect, false);
+            Stretch(_strategicIconLayer);
+            for (int i = 0; i < 160; i++)
+            {
+                var ig = new GameObject($"StratIcon_{i}");
+                var ir = ig.AddComponent<RectTransform>();
+                ir.SetParent(_strategicIconLayer, false);
+                ir.anchorMin = Vector2.zero;
+                ir.anchorMax = Vector2.zero;
+                ir.pivot = new Vector2(0.5f, 0.5f);
+                ir.sizeDelta = new Vector2(22f, 22f);
+                var img = ig.AddComponent<UnityEngine.UI.Image>();
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                ig.SetActive(false);
+                _strategicIconPool.Add(img);
+            }
+
             // Selection Drag Box
             var selGo = new GameObject("SelectionBox");
             _selectionBoxRect = selGo.AddComponent<RectTransform>();
@@ -407,27 +432,26 @@ namespace OutbreakCommander.UI
             Stretch(_milestoneText.rectTransform);
             _milestonePanel.gameObject.SetActive(false);
 
-            // WORLD-SPACE FLOATING PROGRESS BAR POOL (16 crisp bars over active Blueprints, Factories & Upgrades!)
+            // SUBTLE SLEEK WORLD-SPACE PROGRESS BAR POOL (64x6px slim bars over active Blueprints, Factories & Upgrades!)
             var worldBarsHost = new GameObject("WorldProgressBars");
             var wbHostRect = worldBarsHost.AddComponent<RectTransform>();
             wbHostRect.SetParent(hudRect, false);
             Stretch(wbHostRect);
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < 20; i++)
             {
-                var barPanel = CreatePanel($"WorldBar_{i}", wbHostRect, Palette.WithAlpha(Palette.ShadowDeep, 0.88f), Palette.PlayerPrimary);
+                var barPanel = CreatePanel($"WorldBar_{i}", wbHostRect, Palette.WithAlpha(Palette.ShadowDeep, 0.85f), Palette.WithAlpha(Palette.UiBorder, 0.7f));
                 barPanel.anchorMin = Vector2.zero;
                 barPanel.anchorMax = Vector2.zero;
                 barPanel.pivot = new Vector2(0.5f, 0f);
-                barPanel.sizeDelta = new Vector2(146f, 26f);
+                barPanel.sizeDelta = new Vector2(64f, 6f);
 
                 var fillGo = new GameObject("Fill");
                 var fRect = fillGo.AddComponent<RectTransform>();
                 fRect.SetParent(barPanel, false);
-                fRect.anchorMin = new Vector2(0f, 0f);
-                fRect.anchorMax = new Vector2(1f, 0f);
-                fRect.pivot = new Vector2(0f, 0f);
-                fRect.anchoredPosition = new Vector2(2f, 2f);
-                fRect.sizeDelta = new Vector2(-4f, 6f);
+                fRect.anchorMin = Vector2.zero;
+                fRect.anchorMax = Vector2.one;
+                fRect.offsetMin = new Vector2(1f, 1f);
+                fRect.offsetMax = new Vector2(-1f, -1f);
                 var fillImg = fillGo.AddComponent<UnityEngine.UI.Image>();
                 fillImg.sprite = _whiteSprite;
                 fillImg.type = UnityEngine.UI.Image.Type.Filled;
@@ -435,10 +459,11 @@ namespace OutbreakCommander.UI
                 fillImg.color = Palette.CivilianAccent;
                 fillImg.raycastTarget = false;
 
-                var lbl = CreateLabel(barPanel, "Lbl", new Vector2(0f, -1f), new Vector2(142f, 17f), "", 11, Palette.UiTextLight, TextAlignmentOptions.Center);
+                var lbl = CreateLabel(barPanel, "Lbl", new Vector2(0f, 14f), new Vector2(110f, 15f), "", 10, Palette.UiTextLight, TextAlignmentOptions.Center);
                 lbl.rectTransform.anchorMin = new Vector2(0.5f, 1f);
                 lbl.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-                lbl.rectTransform.pivot = new Vector2(0.5f, 1f);
+                lbl.rectTransform.pivot = new Vector2(0.5f, 0f);
+                lbl.gameObject.SetActive(false);
 
                 barPanel.gameObject.SetActive(false);
                 _worldBars.Add(new WorldProgressBar { Root = barPanel.gameObject, Rect = barPanel, Fill = fillImg, Label = lbl });
@@ -741,8 +766,10 @@ namespace OutbreakCommander.UI
                     AddSlot("5 LAND-FABRIK\n9×9m | 220M / 1800E", Palette.UiPanel, Palette.PlayerPrimary, () => ctrl.BeginBuildPlacement(UnitArchetype.LandFactory));
                     AddSlot("6 LUFT-FABRIK\n9×9m | 240M / 2100E", Palette.UiPanel, Palette.SelectionRing, () => ctrl.BeginBuildPlacement(UnitArchetype.AirFactory));
                     AddSlot("7 MARINE-WERFT\nKüste 9×9m | 280M", Palette.UiPanel, Palette.BuildingGlass, () => ctrl.BeginBuildPlacement(UnitArchetype.NavalShipyard));
-                    AddSlot("8 T1 ABWEHR-TURM\n34m | 190M / 1400E", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.BeginBuildPlacement(UnitArchetype.DefenseTurret));
-                    AddSlot("T1 BIO-RADAR\nEvo-Intel | 110M", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.BioScanner));
+                    AddSlot("8 T1 PUNKT-ABWEHR\nBoden 34m | 190M", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.BeginBuildPlacement(UnitArchetype.DefenseTurret));
+                    AddSlot("T1 FLAK (AA)\nLand/Wasser | 165M", Palette.UiPanel, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.AntiAirTurret));
+                    AddSlot("T1 TORPEDO-WERFER\nNur Wasser | 210M", Palette.UiPanel, Palette.BuildingGlass, () => ctrl.BeginBuildPlacement(UnitArchetype.TorpedoLauncher));
+                    AddSlot("T1 BIO-RADAR\nEvo & Nuke-Intel | 110M", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.BioScanner));
                     if (hasAcu)
                         AddSlot("OVERCHARGE [O]\nPlasma-Fläche", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginOverchargeTargeting());
                 }
@@ -757,7 +784,7 @@ namespace OutbreakCommander.UI
                         AddSlot("T2 KRAFTWERK\n6×6m | +260 E/s · 620M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGeneratorT2));
                         AddSlot("T2 KUPPELSCHILD\n26m Schutz | 480M", Palette.PlayerDark, Palette.SelectionRing, () => ctrl.BeginBuildPlacement(UnitArchetype.ShieldGenerator));
                         AddSlot("T1→T2 EXTRAKTOR\nUpgrade auf Karte!", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.AlloyExtractor));
-                        AddSlot("T1→T2 ABWEHR-TURM\nUpgrade auf Karte!", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.BeginBuildPlacement(UnitArchetype.DefenseTurret));
+                        AddSlot("T1→T2 PUNKT-ABWEHR\nUpgrade auf Karte!", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.BeginBuildPlacement(UnitArchetype.DefenseTurret));
                     }
                 }
                 else if (_activeTechTab == 3)
@@ -770,6 +797,8 @@ namespace OutbreakCommander.UI
                     {
                         AddSlot("T3 FUSIONSREAKTOR\n12×12m | +1200E · 1850M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGeneratorT3));
                         AddSlot("T3 SCHWERE KUPPEL\n42m Schutz | 1650M", Palette.PlayerDark, Palette.PlayerPrimary, () => ctrl.BeginBuildPlacement(UnitArchetype.ShieldGeneratorT3));
+                        AddSlot("T3 NUKE-SILO\n12kM / 180kE", Palette.PlayerDark, Palette.UiDanger, () => ctrl.BeginBuildPlacement(UnitArchetype.NukeSilo));
+                        AddSlot("T3 ANTI-NUKE (90m)\n2.4kM / 36kE", Palette.PlayerDark, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.AntiNukeDefense));
                     }
                 }
                 else if (_activeTechTab == 4)
@@ -782,7 +811,8 @@ namespace OutbreakCommander.UI
                     {
                         var sigExp = sim.LocalFaction.SignatureExperimental;
                         AddSlot($"T4 {sim.LocalFaction.ExperimentalName}\nDirektbau auf Karte!", Palette.PlayerDark, sim.LocalFaction.AccentColor, () => ctrl.BeginBuildPlacement(sigExp));
-                        AddSlot("T4 HELLFIRE ARTY\n3800M / 30kE", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.ExpHellfire));
+                        AddSlot("T4 HELLFIRE ARTY\nMobil 115m | 3.8kM", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.ExpHellfire));
+                        AddSlot("T4 SONNENBRECHER ARTY\n550m! 14kM / 220kE", Palette.PlayerDark, Palette.UiDanger, () => ctrl.BeginBuildPlacement(UnitArchetype.ExpArtillery));
                     }
                 }
                 else if (_activeTechTab == 5 && hasAcu && sim.LocalCommander != null)
@@ -888,6 +918,28 @@ namespace OutbreakCommander.UI
                 return;
             }
 
+            // 2.5 Strategic Missile Buildings (Nuke Silo / Anti-Nuke Defense) Selected!
+            if (ctrl.SelectedUnits.Count >= 1 && ctrl.SelectedUnits[0].IsMissileBuilding)
+            {
+                if (_techTabBarRoot != null) _techTabBarRoot.SetActive(false);
+                var m = ctrl.SelectedUnits[0];
+                m.GetMissileCosts(out float me, out float mm, out _);
+                _contextHeaderText.text = $"{m.Stats.DisplayName.ToUpper()}  •  RAKETEN: {m.MissileCount} / {m.MaxMissiles} (IN BAU: {m.QueuedMissiles})";
+
+                if (m.IsNukeSilo)
+                {
+                    AddSlot($"NUKE BAUEN\n{mm:0}M / {me / 1000f:0}kE", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BuildMissileWithSelected());
+                    if (m.MissileCount > 0)
+                        AddSlot($"NUKE ABFEUERN [N]\n({m.MissileCount} bereit)", Palette.UiDanger, Palette.UiTextLight, () => ctrl.BeginNukeTargeting());
+                }
+                else
+                {
+                    AddSlot($"ABFANGR. BAUEN\n{mm:0}M / {me / 1000f:0}kE", Palette.PlayerDark, Palette.CivilianAccent, () => ctrl.BuildMissileWithSelected());
+                    AddSlot(m.AutoBuildInterceptors ? "AUTO-BAU: AN" : "AUTO-BAU: AUS", m.AutoBuildInterceptors ? Palette.PlayerPrimary : Palette.UiPanel, m.AutoBuildInterceptors ? Palette.ShadowDeep : Palette.UiTextLight, () => { m.AutoBuildInterceptors = !m.AutoBuildInterceptors; _lastContextSignature = string.Empty; });
+                }
+                return;
+            }
+
             // 3. Upgradeable Structure (Extractor, Turret, T2 Shield) Selected -> Upgrade OR Cancel!
             if (ctrl.SelectedUnits.Count >= 1 && (ctrl.SelectedUnits[0].CanUpgradeTier() || ctrl.SelectedUnits[0].IsUpgrading))
             {
@@ -937,7 +989,7 @@ namespace OutbreakCommander.UI
             if (ctrl.SelectedDistrict != null) return $"D_{ctrl.SelectedDistrict.DistrictId}_{ctrl.SelectedDistrict.IsEvacuated}";
             if (ctrl.SelectedUnits.Count == 0) return "NONE";
             var u = ctrl.SelectedUnits[0];
-            return $"U_{_activeTechTab}_{ctrl.SelectedUnits.Count}_{u.UnitId}_{u.Archetype}_{u.UpgradeTier}_{u.AcuEngineeringTier}_{u.AcuHasHeavyWeapon}_{u.AcuHasPersonalShield}_{u.IsUpgrading}_{u.RepeatProduction}_{ctrl.GetHighestSelectedBuilderTier()}";
+            return $"U_{_activeTechTab}_{ctrl.SelectedUnits.Count}_{u.UnitId}_{u.Archetype}_{u.UpgradeTier}_{u.AcuEngineeringTier}_{u.AcuHasHeavyWeapon}_{u.AcuHasPersonalShield}_{u.IsUpgrading}_{u.RepeatProduction}_{u.MissileCount}_{u.QueuedMissiles}_{u.AutoBuildInterceptors}_{ctrl.GetHighestSelectedBuilderTier()}";
         }
 
         private void BuildPauseScreen(Transform root)
@@ -1120,6 +1172,7 @@ namespace OutbreakCommander.UI
             UpdateFactoryQueueStrip();
             UpdateQuickFinderBadges();
             UpdateWorldProgressBars();
+            UpdateStrategicIcons();
             RebuildContextButtonsIfNeeded();
             UpdateSelectionBoxVisual();
 
@@ -1191,6 +1244,11 @@ namespace OutbreakCommander.UI
                 if (sim.Hives[i] != null && sim.Hives[i].IsAlive)
                     Dot(sim.Hives[i].transform.position, cHive, sim.Hives[i].IsPrimary ? 4 : 3);
 
+            // Blinking Red Cross on Minimap when a Breed Spore-Nuke is inbound!
+            var smm = StrategicMissileManager.Instance;
+            if (smm != null && smm.HasIncomingBreedNuke && (Mathf.FloorToInt(Time.unscaledTime * 4f) % 2 == 0))
+                Dot(smm.IncomingImpactPos, Palette.UiDanger, 5);
+
             _minimapTex.SetPixels32(_minimapPixels);
             _minimapTex.Apply(false);
         }
@@ -1226,7 +1284,13 @@ namespace OutbreakCommander.UI
                 _hiveText.text = $"URSPRUNGS-NEST {hive.CurrentHp:0}/{hive.MaxHp:0}";
             }
 
-            if (sim.HordeManager != null && sim.HordeManager.IsInBuildupPhase)
+            var smm = StrategicMissileManager.Instance;
+            if (smm != null && smm.HasIncomingBreedNuke)
+            {
+                _evolutionText.color = Palette.UiDanger;
+                _evolutionText.text = $"WARNUNG: SPOREN-NUKE EINSCHLAG IN {smm.IncomingSecondsRemaining:0.0}s!\nANTI-NUKE IN REICHWEITE FÄNGT AB!";
+            }
+            else if (sim.HordeManager != null && sim.HordeManager.IsInBuildupPhase)
             {
                 float rem = sim.HordeManager.BuildupRemainingSeconds;
                 int rm = Mathf.FloorToInt(rem / 60f);
@@ -1243,8 +1307,12 @@ namespace OutbreakCommander.UI
                     ? (hasScanner ? $"NÄCHSTE: {evo.UpcomingEvolution.Value.Title} ({evo.TimeUntilNextEvolution:0}s)" : $"MUTATION IN {evo.TimeUntilNextEvolution:0}s (Bio-Radar)")
                     : "ALLE APEX-MUTATIONEN AKTIV";
 
+                string nukeNote = (hasScanner && smm != null && smm.BreedNukeCharge01 > 0.01f)
+                    ? $" · SPOREN-NUKE: {(smm.BreedNukeCharge01 * 100f):0}%"
+                    : "";
+
                 var sb = new StringBuilder();
-                sb.AppendLine(nextLine);
+                sb.AppendLine(nextLine + nukeNote);
                 if (evo.ActiveEvolutions.Count == 0) sb.Append("Aktiv: Basis-Schwarm");
                 else
                 {
@@ -1298,10 +1366,17 @@ namespace OutbreakCommander.UI
                     float mSav = (1f - u.MassDrainDiscount) * 100f;
                     extra = $"\nADJ-RABATT: -{eSav:0.0}% Energie | -{mSav:0.0}% Masse";
                 }
-                else if (u.Archetype == UnitArchetype.DefenseTurret && u.FireRateAdjacencyBonus > 1.01f)
-                    extra = $"\nADJ-BONUS: +{(u.FireRateAdjacencyBonus - 1f) * 100f:0}% Feuerrate";
+                else if (u.IsMissileBuilding)
+                    extra = $"\nRAKETEN: {u.MissileCount}/{u.MaxMissiles} (IN BAU: {u.QueuedMissiles})";
+                else if (u.IsDefenseTurret)
+                {
+                    string adjFire = u.FireRateAdjacencyBonus > 1.01f ? $" | ADJ +{(u.FireRateAdjacencyBonus - 1f) * 100f:0}% Rate" : "";
+                    extra = $"\nZIEL: {UnitDefinitions.GetTargetMaskLabel(u.Archetype)}{adjFire}";
+                }
                 else if (u.Stats.CanBuild)
                     extra = $"\nBUILD POWER: {u.EffectiveBuildPower:0} | TECH-STUFE: T{u.EffectiveBuilderTier}";
+                else if (u.Stats.AttackDamage > 0f)
+                    extra = $"\nZIEL: {UnitDefinitions.GetTargetMaskLabel(u.Archetype)} | DMG: {u.EffectiveAttackDamage:0}";
 
                 string vet = u.VeteranRank > 0 ? $" ★{u.VeteranRank}" : "";
                 _selectionInfoText.text = $"{u.Stats.DisplayName} (T{u.UpgradeTier}){vet}\nHP: {u.CurrentHp:0}/{u.MaxHp:0} | Schild: {u.CurrentShield:0}/{u.MaxShield:0}{extra}";
@@ -1496,15 +1571,109 @@ namespace OutbreakCommander.UI
                 var bar = _worldBars[used++];
                 bar.Root.SetActive(true);
                 bar.Rect.anchoredPosition = new Vector2(sp.x / scale, sp.y / scale);
+                bar.Rect.sizeDelta = new Vector2(Mathf.Clamp(u.Stats.Radius * 16f, 44f, 84f), 6f);
                 bar.Fill.fillAmount = ratio;
                 bar.Fill.color = stalled ? Palette.UiDanger : (u.IsUpgrading ? Palette.EnergyAccent : Palette.CivilianAccent);
-                int sm = Mathf.FloorToInt(secs / 60f);
-                int ss = Mathf.FloorToInt(secs % 60f);
-                bar.Label.text = $"{lbl} · {sm:00}:{ss:00}";
+                if (u.IsSelected)
+                {
+                    bar.Label.gameObject.SetActive(true);
+                    int sm = Mathf.FloorToInt(secs / 60f);
+                    int ss = Mathf.FloorToInt(secs % 60f);
+                    bar.Label.text = $"{Mathf.RoundToInt(ratio * 100f)}% · {sm:00}:{ss:00}";
+                }
+                else
+                {
+                    bar.Label.gameObject.SetActive(false);
+                }
             }
 
             for (int i = used; i < _worldBars.Count; i++)
                 if (_worldBars[i].Root.activeSelf) _worldBars[i].Root.SetActive(false);
+        }
+
+        private void UpdateStrategicIcons()
+        {
+            var camCtrl = StrategicCameraController.Instance;
+            var cam = Camera.main;
+            var sim = MatchSimulation.Instance;
+            if (cam == null || sim == null || _strategicIconPool.Count == 0) return;
+
+            bool iconMode = camCtrl != null && camCtrl.IsStrategicIconMode;
+            float scale = _canvas.scaleFactor > 0.001f ? _canvas.scaleFactor : 1f;
+            int used = 0;
+
+            void PlaceIcon(Vector3 worldPos, Sprite sp, Color tint, float pxSize)
+            {
+                if (used >= _strategicIconPool.Count || sp == null) return;
+                Vector3 screenPos = cam.WorldToScreenPoint(worldPos);
+                if (screenPos.z <= 0f || screenPos.x < 10f || screenPos.x > Screen.width - 10f || screenPos.y < 10f || screenPos.y > Screen.height - 10f)
+                    return;
+
+                var img = _strategicIconPool[used++];
+                img.gameObject.SetActive(true);
+                img.sprite = sp;
+                img.color = tint;
+                var rt = img.rectTransform;
+                rt.anchoredPosition = new Vector2(screenPos.x / scale, screenPos.y / scale);
+                rt.sizeDelta = new Vector2(pxSize, pxSize);
+            }
+
+            // Always show blinking Screen-Space Nuke Icon for in-flight strategic missiles!
+            var smm = StrategicMissileManager.Instance;
+            if (smm != null)
+            {
+                var missiles = smm.ActiveMissiles;
+                for (int i = 0; i < missiles.Count; i++)
+                {
+                    var m = missiles[i];
+                    if (m.IsInterceptor) continue;
+                    Color nc = m.IsBreedNuke ? Palette.UiDanger : Palette.EnergyAccent;
+                    if (Mathf.FloorToInt(Time.unscaledTime * 6f) % 2 == 0) nc = Palette.UiTextLight;
+                    PlaceIcon(m.CurrentPos, StrategicIconAtlas.GetNukeMissileIcon(), nc, 28f);
+                }
+            }
+
+            if (iconMode)
+            {
+                // 1. Player Units & Buildings
+                for (int i = 0; i < sim.Units.Count; i++)
+                {
+                    var u = sim.Units[i];
+                    if (u == null || !u.IsAlive) continue;
+                    int tier = u.Archetype == UnitArchetype.Commander ? u.AcuEngineeringTier : u.UpgradeTier;
+                    float size = (u.Archetype == UnitArchetype.Commander || u.Stats.IsExperimental) ? 30f : (u.Stats.IsBuilding ? 24f : 22f);
+                    Color tint = u.IsSelected ? Palette.SelectionRing
+                        : (u.Archetype == UnitArchetype.AlloyExtractor || u.Archetype == UnitArchetype.MassStorage ? Palette.CivilianAccent
+                        : (u.IsPowerGenerator || u.Archetype == UnitArchetype.EnergyStorage ? Palette.EnergyAccent
+                        : (u.IsNukeSilo ? Palette.UiDanger : sim.LocalFaction.PrimaryColor)));
+                    PlaceIcon(u.transform.position + Vector3.up * 2f, StrategicIconAtlas.GetUnitIcon(u.Archetype, tier), tint, size);
+                }
+
+                // 2. Origin Hives
+                for (int i = 0; i < sim.Hives.Count; i++)
+                {
+                    var h = sim.Hives[i];
+                    if (h != null && h.IsAlive)
+                        PlaceIcon(h.transform.position + Vector3.up * 4f, StrategicIconAtlas.GetHiveIcon(), Palette.HiveCore, h.IsPrimary ? 34f : 26f);
+                }
+
+                // 3. Active Zombies
+                var zombies = sim.HordeManager?.ActiveZombies;
+                if (zombies != null)
+                {
+                    for (int i = 0; i < zombies.Count; i++)
+                    {
+                        var z = zombies[i];
+                        if (z.Hp <= 0f) continue;
+                        float size = z.Kind == ZombieKind.Behemoth ? 28f : (z.Kind == ZombieKind.Brute || z.Kind == ZombieKind.Flyer ? 21f : 16f);
+                        Color zc = z.Kind == ZombieKind.Flyer ? Palette.ZombieMutant : Palette.HiveCore;
+                        PlaceIcon(z.Position + Vector3.up * 2f, StrategicIconAtlas.GetZombieIcon(z.Kind), zc, size);
+                    }
+                }
+            }
+
+            for (int i = used; i < _strategicIconPool.Count; i++)
+                if (_strategicIconPool[i].gameObject.activeSelf) _strategicIconPool[i].gameObject.SetActive(false);
         }
 
         private void UpdateSelectionBoxVisual()

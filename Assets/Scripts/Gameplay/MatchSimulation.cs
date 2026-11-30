@@ -145,7 +145,8 @@ namespace OutbreakCommander.Gameplay
         {
             var fac = overrideFaction ?? LocalFaction;
             var stats = UnitDefinitions.Get(archetype);
-            position.y = MapGrid.SampleSurfaceY(position, stats.IsNaval);
+            bool sitOnWater = stats.IsNaval || (UnitDefinitions.GetPlacementRule(archetype) == BuildingPlacementRule.LandOrWater && MapGrid.IsNavigableWater(position));
+            position.y = MapGrid.SampleSurfaceY(position, sitOnWater);
 
             var go = new GameObject($"{archetype}_{_nextUnitId}");
             go.transform.SetParent(transform, false);
@@ -206,6 +207,8 @@ namespace OutbreakCommander.Gameplay
             MapGrid.RebuildFlowFields(goals);
         }
 
+        public void TriggerExternalMilestone(string msg, Color col) => MilestoneAnnouncement?.Invoke(msg, col);
+
         private void Update()
         {
             var loop = GameLoop.Instance;
@@ -234,6 +237,7 @@ namespace OutbreakCommander.Gameplay
             EvolutionManager?.TickEvolution(dt);
             HordeManager?.TickHorde(dt, MapGrid, EvolutionManager, Hives, Units, Districts);
             CivilianCrowd?.TickCitizens(dt, MapGrid, HordeManager?.ActiveZombies, Units, HordeManager, EvolutionManager);
+            StrategicMissileManager.Instance?.TickStrategicMissiles(dt, this);
 
             _flowRefreshTimer -= dt;
             if (_flowRefreshTimer <= 0f)
@@ -302,6 +306,15 @@ namespace OutbreakCommander.Gameplay
                         eco.RegisterDemand(
                             nextStats.EnergyCost * fracPerSec * u.EnergyDrainDiscount,
                             nextStats.AlloyCost * fracPerSec * u.MassDrainDiscount);
+                    }
+                    else if (u.IsMissileBuilding && u.QueuedMissiles > 0 && u.MissileCount < u.MaxMissiles)
+                    {
+                        u.GetMissileCosts(out float mEnergy, out float mMass, out float mWork);
+                        float totalBP = u.EffectiveBuildPower + GetAssistingBuildPower(u);
+                        float fracPerSec = totalBP / Mathf.Max(1f, mWork);
+                        eco.RegisterDemand(
+                            mEnergy * fracPerSec * u.EnergyDrainDiscount,
+                            mMass * fracPerSec * u.MassDrainDiscount);
                     }
                 }
                 else
@@ -432,7 +445,7 @@ namespace OutbreakCommander.Gameplay
                     }
 
                     // 5. Power Generators around Defense Turrets -> +10% fire rate each (max +40%)
-                    if (u.Archetype == UnitArchetype.DefenseTurret && o.IsPowerGenerator)
+                    if (u.IsDefenseTurret && o.IsPowerGenerator)
                         turretPowerNeighbors++;
                 }
 
@@ -459,8 +472,10 @@ namespace OutbreakCommander.Gameplay
         private void TryUnitFire(UnitActor u)
         {
             float range = u.EffectiveAttackRange;
-            var zombieTarget = HordeManager?.FindNearestZombie(u.transform.position, range);
-            OriginHive hiveTarget = zombieTarget == null ? FindNearestHive(u.transform.position, range + 6f) : null;
+            var mask = UnitDefinitions.GetTargetMask(u.Archetype);
+            var zombieTarget = HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid);
+            OriginHive hiveTarget = (zombieTarget == null && (mask & WeaponTargetMask.Ground) != 0)
+                ? FindNearestHive(u.transform.position, range + 6f) : null;
 
             if (zombieTarget == null && hiveTarget == null) return;
             if (u.Stats.ShotEnergyCost > 0f && !LocalEconomy.TrySpendInstant(u.Stats.ShotEnergyCost, 0f))
@@ -509,7 +524,49 @@ namespace OutbreakCommander.Gameplay
                 case CommandType.RebuildBridge: ExecuteBridgeCommand(cmd.ParamInt, detonate: false); break;
                 case CommandType.CommanderOvercharge: ExecuteCommanderOvercharge(cmd.WorldPosition); break;
                 case CommandType.EvacuateDistrict: ExecuteEvacuateDistrict(cmd.ParamInt); break;
+                case CommandType.BuildMissile: ExecuteBuildMissileCommand(cmd); break;
+                case CommandType.LaunchNuke: ExecuteLaunchNukeCommand(cmd); break;
             }
+        }
+
+        private void ExecuteBuildMissileCommand(GameCommand cmd)
+        {
+            if (cmd.TargetIds == null) return;
+            for (int i = 0; i < cmd.TargetIds.Length; i++)
+            {
+                var u = FindUnitById(cmd.TargetIds[i]);
+                if (u != null && u.IsMissileBuilding && u.IsConstructed)
+                    u.QueueMissileBuild();
+            }
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        private void ExecuteLaunchNukeCommand(GameCommand cmd)
+        {
+            UnitActor silo = null;
+            if (cmd.TargetIds != null && cmd.TargetIds.Length > 0)
+            {
+                var c = FindUnitById(cmd.TargetIds[0]);
+                if (c != null && c.IsNukeSilo && c.IsConstructed && c.MissileCount > 0) silo = c;
+            }
+            if (silo == null)
+            {
+                for (int i = 0; i < Units.Count; i++)
+                {
+                    var u = Units[i];
+                    if (u != null && u.IsAlive && u.IsNukeSilo && u.IsConstructed && u.MissileCount > 0)
+                    {
+                        silo = u;
+                        break;
+                    }
+                }
+            }
+            if (silo == null || !silo.ConsumeMissile())
+            {
+                MilestoneAnnouncement?.Invoke("Keine geladene Nuke-Rakete bereit!", Palette.UiWarning);
+                return;
+            }
+            StrategicMissileManager.Instance?.LaunchPlayerNuke(silo, cmd.WorldPosition);
         }
 
         private void ExecuteMoveCommand(GameCommand cmd)
@@ -554,8 +611,9 @@ namespace OutbreakCommander.Gameplay
 
             Vector3 buildPos = new Vector3(Mathf.Round(cmd.WorldPosition.x / 3f) * 3f, 0f, Mathf.Round(cmd.WorldPosition.z / 3f) * 3f);
             AlloyDeposit deposit = null;
+            var rule = UnitDefinitions.GetPlacementRule(type);
 
-            if (stats.RequiresAlloyDeposit)
+            if (rule == BuildingPlacementRule.MassDeposit)
             {
                 deposit = FindNearestUnclaimedDeposit(buildPos, 16f);
                 if (deposit == null)
@@ -566,11 +624,24 @@ namespace OutbreakCommander.Gameplay
                 buildPos = deposit.transform.position;
                 deposit.IsClaimed = true;
             }
-            else if (stats.RequiresCoastWater)
+            else if (rule == BuildingPlacementRule.WaterOnly)
             {
-                if (!MapGrid.IsCoastalWater(buildPos, 24f))
+                bool waterOk = stats.RequiresCoastWater && type == UnitArchetype.NavalShipyard
+                    ? MapGrid.IsCoastalWater(buildPos, 28f)
+                    : MapGrid.IsNavigableWater(buildPos);
+                if (!waterOk)
                 {
-                    MilestoneAnnouncement?.Invoke("Marine-Werft muss im Küstenwasser nahe am Ufer gebaut werden!", Palette.UiWarning);
+                    MilestoneAnnouncement?.Invoke(type == UnitArchetype.TorpedoLauncher
+                        ? "Torpedo-Werfer kann nur im Wasser gebaut werden!"
+                        : "Marine-Werft muss im Küstenwasser nahe am Ufer gebaut werden!", Palette.UiWarning);
+                    return;
+                }
+            }
+            else if (rule == BuildingPlacementRule.LandOrWater)
+            {
+                if (!MapGrid.IsWalkableGround(buildPos, amphibious: true))
+                {
+                    MilestoneAnnouncement?.Invoke("Hier nicht baubar!", Palette.UiWarning);
                     return;
                 }
             }
@@ -666,7 +737,7 @@ namespace OutbreakCommander.Gameplay
             {
                 var b = FindUnitById(cmd.TargetIds[i]);
                 if (b != null && b.Stats.CanBuild && !b.Stats.IsBuilding)
-                    b.AssignAssist(target);
+                    b.AssignAssist(target, cmd.QueueShift);
             }
             SynthAudioManager.Instance?.PlayConfirmBlip();
         }
@@ -679,7 +750,7 @@ namespace OutbreakCommander.Gameplay
             {
                 var b = FindUnitById(cmd.TargetIds[i]);
                 if (b != null && b.Stats.CanBuild && !b.Stats.IsBuilding)
-                    b.AssignReclaim(prop);
+                    b.AssignReclaim(prop, cmd.QueueShift);
             }
             SynthAudioManager.Instance?.PlayConfirmBlip();
         }

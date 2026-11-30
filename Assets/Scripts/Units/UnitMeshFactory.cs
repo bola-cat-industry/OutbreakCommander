@@ -141,6 +141,59 @@ namespace OutbreakCommander.Units
                     Part(PrimitiveType.Cube, turretRoot, new Vector3(0.32f, 0.05f, 1.15f), new Vector3(0.26f, 0.26f, 1.75f), secondary);
                     break;
 
+                case UnitArchetype.AntiAirTurret:
+                    // Amphibious pontoon base + upward-angled twin Flak barrels (Land OR Water!)
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.35f, 0f), new Vector3(2.7f, 0.7f, 2.7f), dark);
+                    turretRoot = new GameObject("FlakTurret").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.4f, 0f);
+                    Part(PrimitiveType.Cylinder, turretRoot, Vector3.zero, new Vector3(1.4f, 0.7f, 1.4f), primary);
+                    var bL = Part(PrimitiveType.Cube, turretRoot, new Vector3(-0.42f, 0.8f, 0.55f), new Vector3(0.24f, 0.24f, 2.1f), energyGlow);
+                    bL.localRotation = Quaternion.Euler(-45f, 0f, 0f);
+                    var bR = Part(PrimitiveType.Cube, turretRoot, new Vector3(0.42f, 0.8f, 0.55f), new Vector3(0.24f, 0.24f, 2.1f), energyGlow);
+                    bR.localRotation = Quaternion.Euler(-45f, 0f, 0f);
+                    break;
+
+                case UnitArchetype.TorpedoLauncher:
+                    // Water-only aquatic buoy + twin glowing torpedo tubes
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.25f, 0f), new Vector3(2.8f, 0.45f, 2.8f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.9f, 0f), new Vector3(1.4f, 0.9f, 1.4f), accentGlow);
+                    turretRoot = new GameObject("TorpTubes").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 0.45f, 0f);
+                    Part(PrimitiveType.Cylinder, turretRoot, new Vector3(-0.55f, 0f, 0.8f), new Vector3(0.42f, 1.1f, 0.42f), secondary).localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    Part(PrimitiveType.Cylinder, turretRoot, new Vector3(0.55f, 0f, 0.8f), new Vector3(0.42f, 1.1f, 0.42f), secondary).localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    break;
+
+                case UnitArchetype.NukeSilo:
+                    // 6m x 6m Strategic Nuke Silo bunker with glowing hazard warhead inside hatch!
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.65f, 0f), new Vector3(5.6f, 1.3f, 5.6f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.1f, 0f), new Vector3(3.4f, 0.4f, 3.4f), secondary);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 2.3f, 0f), new Vector3(1.45f, 1.6f, 1.45f), primary);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 4.1f, 0f), Vector3.one * 1.45f, MaterialLibrary.GetLit("NukeWarnMat", Palette.UiDanger, 0.7f, 0.1f, Palette.UiDanger, 2.6f));
+                    break;
+
+                case UnitArchetype.AntiNukeDefense:
+                    // 6m x 6m Strategic Missile Defense dome & interceptor tubes
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.65f, 0f), new Vector3(5.4f, 0.65f, 5.4f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.7f, 0f), new Vector3(3.2f, 1.3f, 3.2f), primary);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(-0.9f, 2.7f, 0f), new Vector3(0.6f, 1.1f, 0.6f), accentGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0.9f, 2.7f, 0f), new Vector3(0.6f, 1.1f, 0.6f), accentGlow);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 3.1f, 0f), Vector3.one * 1.6f, energyGlow);
+                    break;
+
+                case UnitArchetype.ExpArtillery:
+                    // Monumental 9m x 9m T4 "Sonnenbrecher" Endgame Artillery Cannon!
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.9f, 0f), new Vector3(8.6f, 0.9f, 8.6f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 2.3f, 0f), new Vector3(5.6f, 1.8f, 5.6f), secondary);
+                    turretRoot = new GameObject("SuperCannon").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 3.9f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(3.8f, 2.2f, 4.4f), primary);
+                    var rail = Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 2.2f, 4.2f), new Vector3(1.1f, 1.1f, 8.8f), energyGlow);
+                    rail.localRotation = Quaternion.Euler(-24f, 0f, 0f);
+                    break;
+
                 case UnitArchetype.ShieldGenerator:
                 case UnitArchetype.ShieldGeneratorT3:
                     float ss = archetype == UnitArchetype.ShieldGeneratorT3 ? 1.32f : 1.0f;
@@ -380,23 +433,9 @@ namespace OutbreakCommander.Units
             hpFill.transform.localScale = new Vector3(0.96f, 1.2f, 1.1f);
             hpFill.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit("HpFill", Palette.CivilianAccent);
 
-            // Supreme Commander Strategic Zoom Tactical Icon
-            var iconGo = GameObject.CreatePrimitive(stats.IsBuilding ? PrimitiveType.Cube : (stats.IsNaval ? PrimitiveType.Capsule : PrimitiveType.Cylinder));
-            Object.Destroy(iconGo.GetComponent<Collider>());
-            iconGo.name = "StrategicIcon";
-            iconGo.transform.SetParent(parent, false);
-            iconGo.transform.localPosition = new Vector3(0f, 13f, 0f);
-            float iconSize = stats.TechTier >= 4 ? 7.8f : (archetype == UnitArchetype.Commander ? 6.4f : (stats.IsBuilding ? 4.4f : 3.5f));
-            iconGo.transform.localScale = new Vector3(iconSize, 0.35f, iconSize);
-            if (archetype == UnitArchetype.Commander || stats.TechTier >= 4)
-                iconGo.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
-
-            Color iconColor = archetype == UnitArchetype.PowerGenerator ? Palette.EnergyAccent
-                : archetype == UnitArchetype.AlloyExtractor ? Palette.AlloyAccent
-                : stats.TechTier >= 4 ? faction.AccentColor
-                : faction.PrimaryColor;
-            iconGo.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit($"Icon_{fk}_{archetype}", iconColor);
-            iconGo.SetActive(false);
+            var iconGo = new GameObject("StrategicIconUnused").transform;
+            iconGo.SetParent(parent, false);
+            iconGo.gameObject.SetActive(false);
 
             return new BuiltVisuals
             {

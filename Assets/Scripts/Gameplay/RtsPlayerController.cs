@@ -28,6 +28,7 @@ namespace OutbreakCommander.Gameplay
 
         public UnitArchetype? PendingBuildArchetype { get; private set; }
         public bool IsOverchargeTargeting { get; private set; }
+        public bool IsNukeTargeting { get; private set; }
         public bool IsAttackMoveTargeting { get; private set; }
         public bool IsPatrolTargeting { get; private set; }
         public bool IsBoxSelecting { get; private set; }
@@ -37,6 +38,7 @@ namespace OutbreakCommander.Gameplay
         private bool _isRightDragging;
         private Vector3 _rightDragStartWorld;
         private bool _isBuildLineDragging;
+        private bool _buildLineQueueHeld;
         private Vector3 _buildLineStartWorld;
         private GameObject _placementGhost;
         private Renderer _ghostRenderer;
@@ -146,6 +148,24 @@ namespace OutbreakCommander.Gameplay
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
+        public void BeginNukeTargeting()
+        {
+            CancelModes();
+            IsNukeTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BuildMissileWithSelected()
+        {
+            if (SelectedUnits.Count == 0) return;
+            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.BuildMissile,
+                TargetIds = GetSelectedIds()
+            });
+        }
+
         public void BeginAttackMoveMode()
         {
             CancelModes();
@@ -171,6 +191,7 @@ namespace OutbreakCommander.Gameplay
         {
             PendingBuildArchetype = null;
             IsOverchargeTargeting = false;
+            IsNukeTargeting = false;
             IsAttackMoveTargeting = false;
             IsPatrolTargeting = false;
             _isBuildLineDragging = false;
@@ -428,7 +449,7 @@ namespace OutbreakCommander.Gameplay
 
             if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {
-                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsAttackMoveTargeting || IsPatrolTargeting) CancelModes();
+                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsNukeTargeting || IsAttackMoveTargeting || IsPatrolTargeting) CancelModes();
                 else if (loop.State == GameState.Playing || loop.State == GameState.Paused) loop.TogglePause();
             }
 
@@ -458,6 +479,7 @@ namespace OutbreakCommander.Gameplay
             if (kb.tabKey.wasPressedThisFrame) SelectAllCombatUnits();
 
             if (kb.oKey.wasPressedThisFrame) BeginOverchargeTargeting();
+            if (kb.nKey.wasPressedThisFrame && SelectedUnits.Exists(u => u != null && u.IsNukeSilo && u.MissileCount > 0)) BeginNukeTargeting();
             if (kb.pKey.wasPressedThisFrame && SelectedUnits.Count > 0) BeginPatrolMode();
             if (kb.xKey.wasPressedThisFrame && SelectedUnits.Count > 0) StopSelectedUnits();
             if (kb.rKey.wasPressedThisFrame)
@@ -524,7 +546,7 @@ namespace OutbreakCommander.Gameplay
             // Right-click: cancel mode, Assist blueprint/factory, Reclaim tree/rock/wreckage, or Move/Formation!
             if (mouse.rightButton.wasPressedThisFrame && !pointerOverUi)
             {
-                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsAttackMoveTargeting || IsPatrolTargeting)
+                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsNukeTargeting || IsAttackMoveTargeting || IsPatrolTargeting)
                 {
                     CancelModes();
                     return;
@@ -532,7 +554,7 @@ namespace OutbreakCommander.Gameplay
 
                 if (SelectedUnits.Count > 0)
                 {
-                    if (GetHighestSelectedBuilderTier() > 0 && TryRightClickContextOrder(screenPos))
+                    if (GetHighestSelectedBuilderTier() > 0 && TryRightClickContextOrder(screenPos, queueHeld))
                         return;
 
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var worldPos))
@@ -585,6 +607,23 @@ namespace OutbreakCommander.Gameplay
             // Left-click: Overcharge / Attack-Move / Patrol / Build Blueprint (or Drag-to-Build Line!) / Selection
             if (mouse.leftButton.wasPressedThisFrame && !pointerOverUi)
             {
+                if (IsNukeTargeting)
+                {
+                    if (StrategicCameraController.TryGetGroundPoint(screenPos, out var nukePos))
+                    {
+                        MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                        {
+                            PlayerId = MatchSimulation.LocalPlayerId,
+                            Type = CommandType.LaunchNuke,
+                            TargetIds = GetSelectedIds(),
+                            WorldPosition = nukePos
+                        });
+                        IsNukeTargeting = false;
+                        if (_rangePreviewCircle != null) _rangePreviewCircle.enabled = false;
+                    }
+                    return;
+                }
+
                 if (IsOverchargeTargeting)
                 {
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var targetPos))
@@ -632,6 +671,7 @@ namespace OutbreakCommander.Gameplay
                         if (!stats.RequiresAlloyDeposit && !stats.RequiresCoastWater)
                         {
                             _isBuildLineDragging = true;
+                            _buildLineQueueHeld = queueHeld;
                             _buildLineStartWorld = buildPos;
                         }
                         else
@@ -671,6 +711,7 @@ namespace OutbreakCommander.Gameplay
                     {
                         _isBuildLineDragging = false;
                         _formationPreviewLine.enabled = false;
+                        bool keepChaining = queueHeld || _buildLineQueueHeld;
                         var arch = PendingBuildArchetype.Value;
                         var stats = UnitDefinitions.Get(arch);
                         float spacing = Mathf.Max(3.0f, stats.Radius * 2.0f);
@@ -680,9 +721,9 @@ namespace OutbreakCommander.Gameplay
                         {
                             float t = count > 1 ? (float)k / (count - 1) : 0f;
                             Vector3 pos = Vector3.Lerp(_buildLineStartWorld, curBuildWorld, t);
-                            SubmitSingleBuild(arch, pos, queueHeld || k > 0);
+                            SubmitSingleBuild(arch, pos, keepChaining || k > 0);
                         }
-                        if (!queueHeld) CancelModes();
+                        if (!keepChaining) CancelModes();
                     }
                 }
             }
@@ -714,7 +755,7 @@ namespace OutbreakCommander.Gameplay
             });
         }
 
-        private bool TryRightClickContextOrder(Vector2 screenPos)
+        private bool TryRightClickContextOrder(Vector2 screenPos, bool queueHeld)
         {
             var cam = Camera.main;
             if (cam == null) return false;
@@ -729,7 +770,8 @@ namespace OutbreakCommander.Gameplay
                     PlayerId = MatchSimulation.LocalPlayerId,
                     Type = CommandType.AssistUnit,
                     TargetIds = GetSelectedIds(),
-                    ParamInt = friendly.UnitId
+                    ParamInt = friendly.UnitId,
+                    QueueShift = queueHeld
                 });
                 return true;
             }
@@ -742,7 +784,8 @@ namespace OutbreakCommander.Gameplay
                     PlayerId = MatchSimulation.LocalPlayerId,
                     Type = CommandType.ReclaimNearest,
                     TargetIds = GetSelectedIds(),
-                    WorldPosition = prop.transform.position
+                    WorldPosition = prop.transform.position,
+                    QueueShift = queueHeld
                 });
                 return true;
             }
@@ -753,9 +796,35 @@ namespace OutbreakCommander.Gameplay
         private void UpdatePlacementGhost(Mouse mouse)
         {
             if (_placementGhost == null) return;
+
+            // Show red blast radius cursor ring during Nuke / Overcharge targeting!
+            if ((IsNukeTargeting || IsOverchargeTargeting) && mouse != null)
+            {
+                _placementGhost.SetActive(false);
+                if (StrategicCameraController.TryGetGroundPoint(mouse.position.ReadValue(), out var tPos) && _rangePreviewCircle != null && MatchSimulation.Instance != null)
+                {
+                    float r = IsNukeTargeting ? StrategicMissileManager.PlayerNukeBlastRadius : 15f;
+                    _rangePreviewCircle.enabled = true;
+                    Color rCol = IsNukeTargeting ? Palette.UiDanger : Palette.EnergyAccent;
+                    _rangePreviewCircle.startColor = rCol;
+                    _rangePreviewCircle.endColor = rCol;
+                    int segs = _rangePreviewCircle.positionCount;
+                    for (int s = 0; s < segs; s++)
+                    {
+                        float ang = (s / (float)segs) * Mathf.PI * 2f;
+                        float px = tPos.x + Mathf.Cos(ang) * r;
+                        float pz = tPos.z + Mathf.Sin(ang) * r;
+                        float py = MatchSimulation.Instance.MapGrid.SampleSurfaceY(new Vector3(px, 0f, pz), false) + 0.7f;
+                        _rangePreviewCircle.SetPosition(s, new Vector3(px, py, pz));
+                    }
+                }
+                return;
+            }
+
             if (!PendingBuildArchetype.HasValue || mouse == null)
             {
                 _placementGhost.SetActive(false);
+                HideAdjacencyLines();
                 return;
             }
 
@@ -766,22 +835,36 @@ namespace OutbreakCommander.Gameplay
             }
 
             var sim = MatchSimulation.Instance;
-            var stats = UnitDefinitions.Get(PendingBuildArchetype.Value);
+            var arch = PendingBuildArchetype.Value;
+            var stats = UnitDefinitions.Get(arch);
+            var rule = UnitDefinitions.GetPlacementRule(arch);
             bool valid = true;
             Vector3 snapPos = new Vector3(Mathf.Round(worldPos.x / 3f) * 3f, worldPos.y, Mathf.Round(worldPos.z / 3f) * 3f);
 
-            if (stats.RequiresAlloyDeposit)
+            if (rule == BuildingPlacementRule.MassDeposit)
             {
                 var dep = sim != null ? sim.FindNearestUnclaimedDeposit(snapPos, 16f) : null;
                 if (dep != null) snapPos = dep.transform.position;
                 else valid = false;
             }
-            else if (stats.RequiresCoastWater)
+            else if (rule == BuildingPlacementRule.WaterOnly)
             {
                 if (sim != null)
                 {
                     snapPos.y = sim.MapGrid.WaterLevel;
-                    if (!sim.MapGrid.IsCoastalWater(snapPos, 24f)) valid = false;
+                    bool waterOk = arch == UnitArchetype.NavalShipyard
+                        ? sim.MapGrid.IsCoastalWater(snapPos, 28f)
+                        : sim.MapGrid.IsNavigableWater(snapPos);
+                    if (!waterOk) valid = false;
+                }
+            }
+            else if (rule == BuildingPlacementRule.LandOrWater)
+            {
+                if (sim != null)
+                {
+                    bool inWater = sim.MapGrid.IsNavigableWater(snapPos);
+                    snapPos.y = sim.MapGrid.SampleSurfaceY(snapPos, inWater);
+                    valid = sim.MapGrid.IsWalkableGround(snapPos, amphibious: true);
                 }
             }
             else if (sim != null)
@@ -802,16 +885,17 @@ namespace OutbreakCommander.Gameplay
             HideAdjacencyLines();
             if (valid && sim != null)
             {
-                var arch = PendingBuildArchetype.Value;
-
-                // Range / Shield Dome Preview Circle on the ground for Turrets & Shield Generators!
+                // Range / Shield Dome Preview Circle on the ground for Turrets, Anti-Nuke, Arty & Shield Generators!
                 float previewRadius = arch == UnitArchetype.ShieldGeneratorT3 ? 42f
                     : (arch == UnitArchetype.ShieldGenerator ? 26f
-                    : (arch == UnitArchetype.DefenseTurret ? stats.AttackRange : 0f));
+                    : (arch == UnitArchetype.AntiNukeDefense ? 90f
+                    : ((arch == UnitArchetype.DefenseTurret || arch == UnitArchetype.AntiAirTurret || arch == UnitArchetype.TorpedoLauncher || arch == UnitArchetype.ExpArtillery) ? stats.AttackRange : 0f)));
                 if (previewRadius > 1f && _rangePreviewCircle != null)
                 {
                     _rangePreviewCircle.enabled = true;
-                    Color rCol = arch == UnitArchetype.DefenseTurret ? Palette.UiDanger : Palette.PlayerPrimary;
+                    Color rCol = (arch == UnitArchetype.ShieldGenerator || arch == UnitArchetype.ShieldGeneratorT3 || arch == UnitArchetype.AntiNukeDefense)
+                        ? Palette.PlayerPrimary
+                        : (arch == UnitArchetype.AntiAirTurret ? Palette.EnergyAccent : (arch == UnitArchetype.TorpedoLauncher ? Palette.BuildingGlass : Palette.UiDanger));
                     _rangePreviewCircle.startColor = rCol;
                     _rangePreviewCircle.endColor = rCol;
                     int segs = _rangePreviewCircle.positionCount;
@@ -870,7 +954,7 @@ namespace OutbreakCommander.Gameplay
             { col = Palette.CivilianAccent; return true; }
 
             // Turret / Shield <-> Power Generator
-            if ((placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.ShieldGenerator) && neighbor.IsPowerGenerator)
+            if ((placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.AntiAirTurret || placing == UnitArchetype.TorpedoLauncher || placing == UnitArchetype.ShieldGenerator || placing == UnitArchetype.ShieldGeneratorT3) && neighbor.IsPowerGenerator)
             { col = Palette.PlayerPrimary; return true; }
 
             col = Palette.CivilianAccent;

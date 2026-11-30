@@ -351,6 +351,9 @@ namespace OutbreakCommander.Zombies
         }
 
         public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange)
+            => FindNearestZombie(origin, maxRange, WeaponTargetMask.All, null);
+
+        public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange, WeaponTargetMask mask, MapGrid grid)
         {
             ZombieEntity best = null;
             float bestSqr = maxRange * maxRange;
@@ -358,6 +361,14 @@ namespace OutbreakCommander.Zombies
             {
                 var z = _zombies[i];
                 if (z.Hp <= 0f) continue;
+
+                WeaponTargetMask zDomain;
+                if (z.IsAir) zDomain = WeaponTargetMask.Air;
+                else if (grid != null && grid.GetTerrainAt(z.Position) == CellTerrain.Ocean) zDomain = WeaponTargetMask.Water;
+                else zDomain = WeaponTargetMask.Ground;
+
+                if ((mask & zDomain) == 0) continue;
+
                 float sqr = (z.Position - origin).sqrMagnitude;
                 if (sqr < bestSqr)
                 {
@@ -493,16 +504,7 @@ namespace OutbreakCommander.Zombies
                 spike.GetComponent<Renderer>().sharedMaterial = eyeMat;
             }
 
-            var ic = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            Destroy(ic.GetComponent<Collider>());
-            ic.transform.SetParent(go.transform, false);
-            ic.transform.localPosition = new Vector3(0f, 12.5f, 0f);
-            float icSize = kind == ZombieKind.Behemoth ? 6.0f : (kind == ZombieKind.Brute ? 3.4f : 2.4f);
-            ic.transform.localScale = new Vector3(icSize, 0.3f, icSize);
-            ic.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit($"ZIcon_{kind}", kind == ZombieKind.Flyer ? Palette.ZombieMutant : Palette.HiveCore);
-            ic.SetActive(false);
-            icon = ic.transform;
-
+            icon = null;
             return go.transform;
         }
 
