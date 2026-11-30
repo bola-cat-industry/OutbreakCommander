@@ -9,21 +9,21 @@ namespace OutbreakCommander.Core
     public static class Palette
     {
         // Environment & Terrain
-        public static readonly Color GroundUrban     = Hex("#2B313B");
-        public static readonly Color GroundRoad      = Hex("#222730");
-        public static readonly Color GroundPark      = Hex("#2F453D");
-        public static readonly Color RiverWater      = Hex("#1B3B52");
-        public static readonly Color BuildingWall    = Hex("#475161");
-        public static readonly Color BuildingRoof    = Hex("#353E4D");
-        public static readonly Color BuildingInfected= Hex("#4E2532");
-        public static readonly Color BridgeDeck      = Hex("#687282");
-        public static readonly Color BridgeRuin      = Hex("#363A42");
+        public static readonly Color GroundUrban     = Hex("#3C4554");
+        public static readonly Color GroundRoad      = Hex("#2A303C");
+        public static readonly Color GroundPark      = Hex("#39584C");
+        public static readonly Color RiverWater      = Hex("#224C6B");
+        public static readonly Color BuildingWall    = Hex("#627084");
+        public static readonly Color BuildingRoof    = Hex("#465264");
+        public static readonly Color BuildingInfected= Hex("#6B2D3E");
+        public static readonly Color BridgeDeck      = Hex("#7C889B");
+        public static readonly Color BridgeRuin      = Hex("#474D57");
 
         // Player Military (Commander, T1-T3, Experimentals)
         public static readonly Color PlayerPrimary   = Hex("#29B6F6");
-        public static readonly Color PlayerSecondary = Hex("#D8E4F0");
-        public static readonly Color PlayerDark      = Hex("#1F384C");
-        public static readonly Color ShieldCyan      = new Color(0.16f, 0.78f, 0.98f, 0.24f);
+        public static readonly Color PlayerSecondary = Hex("#E4EDF7");
+        public static readonly Color PlayerDark      = Hex("#26435A");
+        public static readonly Color ShieldCyan      = new Color(0.18f, 0.80f, 1.00f, 0.11f);
         public static readonly Color SelectionRing   = Hex("#53E3FF");
 
         // Economy & City
@@ -48,6 +48,7 @@ namespace OutbreakCommander.Core
 
         // UI & HUD
         public static readonly Color UiPanel         = new Color(0.094f, 0.122f, 0.169f, 0.90f);
+        public static readonly Color UiTitleCard     = new Color(0.075f, 0.098f, 0.145f, 0.94f);
         public static readonly Color UiPanelAlt      = new Color(0.133f, 0.173f, 0.235f, 0.92f);
         public static readonly Color UiScrim         = new Color(0.078f, 0.098f, 0.137f, 0.74f);
         public static readonly Color UiBorder        = Hex("#34465E");

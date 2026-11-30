@@ -1,0 +1,238 @@
+using Unity.Cinemachine;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using OutbreakCommander.Core;
+
+namespace OutbreakCommander.CameraSystem
+{
+    /// <summary>
+    /// Supreme-Commander-style Strategic Zoom RTS Camera driven via Cinemachine 3.x.
+    /// Smoothly zooms from close 3D tactical combat (16m) to full-map icon overview (175m),
+    /// pans with WASD / Arrows / Middle-drag, orbits gently on the Title screen, and handles Cinemachine Impulse screenshake.
+    /// </summary>
+    public class StrategicCameraController : MonoBehaviour
+    {
+        public static StrategicCameraController Instance { get; private set; }
+
+        [Header("Zoom & Pan Bounds")]
+        public float minHeight = 16f;
+        public float maxHeight = 175f;
+        public float strategicIconThreshold = 82f;
+        public Vector2 mapMin = new Vector2(-88f, -88f);
+        public Vector2 mapMax = new Vector2(88f, 88f);
+
+        private Transform _rigTransform;
+        private CinemachineCamera _vcam;
+        private CinemachineImpulseSource _impulseSource;
+
+        private Vector3 _focusPoint = new Vector3(-36f, 0f, -6f);
+        private Vector3 _targetFocusPoint = new Vector3(-36f, 0f, -6f);
+        private float _currentHeight = 46f;
+        private float _targetHeight = 46f;
+        private float _yawDegrees = 0f;
+        private float _targetYawDegrees = 0f;
+        private float _titleOrbitAngle = -20f;
+
+        private bool _isMiddleDragging;
+        private Vector2 _lastMousePos;
+
+        public float CurrentHeight => _currentHeight;
+        public float NormalizedZoom => Mathf.InverseLerp(minHeight, maxHeight, _currentHeight);
+        public bool IsStrategicIconMode => _currentHeight >= strategicIconThreshold;
+        public Vector3 FocusPoint => _focusPoint;
+
+        private void Awake()
+        {
+            Instance = this;
+        }
+
+        public void InitializeRig(Camera mainCamera)
+        {
+            if (mainCamera == null) return;
+
+            var brain = mainCamera.GetComponent<CinemachineBrain>();
+            if (brain == null)
+                brain = mainCamera.gameObject.AddComponent<CinemachineBrain>();
+            brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, 0.35f);
+
+            var rigGo = new GameObject("StrategicCinemachineRig");
+            rigGo.transform.SetParent(transform, false);
+            _rigTransform = rigGo.transform;
+
+            _vcam = rigGo.AddComponent<CinemachineCamera>();
+            _vcam.Priority = 20;
+            _vcam.Lens.FieldOfView = 52f;
+            _vcam.Lens.NearClipPlane = 0.5f;
+            _vcam.Lens.FarClipPlane = 950f;
+
+            var listener = rigGo.AddComponent<CinemachineImpulseListener>();
+            listener.Gain = 1.2f;
+
+            _impulseSource = gameObject.AddComponent<CinemachineImpulseSource>();
+            _impulseSource.ImpulseDefinition.ImpulseShape = CinemachineImpulseDefinition.ImpulseShapes.Bump;
+            _impulseSource.ImpulseDefinition.ImpulseDuration = 0.25f;
+            _impulseSource.DefaultVelocity = new Vector3(0.4f, -0.8f, 0.4f);
+
+            ApplyRigPose(immediate: true);
+        }
+
+        public void FocusOn(Vector3 worldPos, float? desiredHeight = null)
+        {
+            _targetFocusPoint = new Vector3(
+                Mathf.Clamp(worldPos.x, mapMin.x, mapMax.x),
+                0f,
+                Mathf.Clamp(worldPos.z, mapMin.y, mapMax.y)
+            );
+            if (desiredHeight.HasValue)
+            {
+                _targetHeight = Mathf.Clamp(desiredHeight.Value, minHeight, maxHeight);
+            }
+        }
+
+        public void SetZoomImmediate(float height)
+        {
+            _targetHeight = Mathf.Clamp(height, minHeight, maxHeight);
+            _currentHeight = _targetHeight;
+            ApplyRigPose(immediate: true);
+        }
+
+        public void TriggerShake(float amplitude)
+        {
+            if (_impulseSource == null) return;
+            _impulseSource.GenerateImpulseWithForce(Mathf.Clamp(amplitude, 0.1f, 3.5f));
+        }
+
+        private void Update()
+        {
+            if (_rigTransform == null) return;
+
+            var loop = GameLoop.Instance;
+            if (loop != null && loop.State == GameState.Title)
+            {
+                _titleOrbitAngle += 5.0f * Time.unscaledDeltaTime;
+                _targetFocusPoint = new Vector3(-8f, 0f, 0f);
+                _targetHeight = 56f;
+                _targetYawDegrees = _titleOrbitAngle;
+                ApplyRigPose(immediate: false);
+                return;
+            }
+
+            if (loop != null && loop.State == GameState.Paused)
+                return;
+
+            HandleInput();
+            ApplyRigPose(immediate: false);
+        }
+
+        private void HandleInput()
+        {
+            var kb = Keyboard.current;
+            var mouse = Mouse.current;
+            float dt = Time.unscaledDeltaTime;
+
+            // Zoom-scaled pan speed (faster when zoomed out like Supreme Commander)
+            float panSpeed = Mathf.Lerp(32f, 155f, NormalizedZoom);
+            Vector3 move = Vector3.zero;
+
+            if (kb != null)
+            {
+                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.z += 1f;
+                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.z -= 1f;
+                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
+                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
+
+                if (kb.qKey.isPressed) _targetYawDegrees -= 60f * dt;
+                if (kb.eKey.isPressed) _targetYawDegrees += 60f * dt;
+            }
+
+            if (move.sqrMagnitude > 0.001f)
+            {
+                move.Normalize();
+                Quaternion yawRot = Quaternion.Euler(0f, _yawDegrees, 0f);
+                Vector3 worldDelta = yawRot * move * (panSpeed * dt);
+                _targetFocusPoint += worldDelta;
+            }
+
+            if (mouse != null)
+            {
+                // Scroll wheel Strategic Zoom toward cursor ground point
+                float scrollY = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(scrollY) > 0.01f)
+                {
+                    float zoomFactor = Mathf.Sign(scrollY) * Mathf.Clamp(Mathf.Abs(scrollY) * 0.08f, 0.12f, 0.30f);
+                    float nextHeight = Mathf.Clamp(_targetHeight * (1f - zoomFactor), minHeight, maxHeight);
+
+                    // Gently pull focus toward mouse world hit when zooming in
+                    if (nextHeight < _targetHeight && TryGetGroundPoint(mouse.position.ReadValue(), out var cursorWorld))
+                    {
+                        _targetFocusPoint = Vector3.Lerp(_targetFocusPoint, cursorWorld, 0.18f);
+                    }
+                    _targetHeight = nextHeight;
+                }
+
+                // Middle-mouse drag pan
+                if (mouse.middleButton.wasPressedThisFrame)
+                {
+                    _isMiddleDragging = true;
+                    _lastMousePos = mouse.position.ReadValue();
+                }
+                else if (mouse.middleButton.wasReleasedThisFrame)
+                {
+                    _isMiddleDragging = false;
+                }
+
+                if (_isMiddleDragging)
+                {
+                    Vector2 cur = mouse.position.ReadValue();
+                    Vector2 delta = cur - _lastMousePos;
+                    _lastMousePos = cur;
+
+                    float dragScale = Mathf.Lerp(0.06f, 0.28f, NormalizedZoom);
+                    Quaternion yawRot = Quaternion.Euler(0f, _yawDegrees, 0f);
+                    Vector3 dragWorld = yawRot * new Vector3(-delta.x * dragScale, 0f, -delta.y * dragScale);
+                    _targetFocusPoint += dragWorld;
+                }
+            }
+
+            _targetFocusPoint.x = Mathf.Clamp(_targetFocusPoint.x, mapMin.x, mapMax.x);
+            _targetFocusPoint.z = Mathf.Clamp(_targetFocusPoint.z, mapMin.y, mapMax.y);
+            _targetFocusPoint.y = 0f;
+        }
+
+        private void ApplyRigPose(bool immediate)
+        {
+            float dt = Time.unscaledDeltaTime;
+            float lerp = immediate ? 1f : 1f - Mathf.Exp(-10f * dt);
+
+            _focusPoint = Vector3.Lerp(_focusPoint, _targetFocusPoint, lerp);
+            _currentHeight = Mathf.Lerp(_currentHeight, _targetHeight, lerp);
+            _yawDegrees = Mathf.LerpAngle(_yawDegrees, _targetYawDegrees, lerp);
+
+            // Pitch goes from cinematic 42 deg close-up to steep 78 deg SupCom tactical map view
+            float pitch = Mathf.Lerp(42f, 78f, NormalizedZoom);
+            float radPitch = pitch * Mathf.Deg2Rad;
+            float backDistance = _currentHeight / Mathf.Tan(radPitch);
+
+            Quaternion yawRot = Quaternion.Euler(0f, _yawDegrees, 0f);
+            Vector3 offset = yawRot * new Vector3(0f, _currentHeight, -backDistance);
+
+            _rigTransform.position = _focusPoint + offset;
+            _rigTransform.rotation = Quaternion.LookRotation((_focusPoint - _rigTransform.position).normalized, Vector3.up);
+        }
+
+        public static bool TryGetGroundPoint(Vector2 screenPos, out Vector3 worldPoint)
+        {
+            worldPoint = Vector3.zero;
+            var cam = Camera.main;
+            if (cam == null) return false;
+            var ray = cam.ScreenPointToRay(screenPos);
+            var plane = new Plane(Vector3.up, Vector3.zero);
+            if (plane.Raycast(ray, out float enter))
+            {
+                worldPoint = ray.GetPoint(enter);
+                return true;
+            }
+            return false;
+        }
+    }
+}
