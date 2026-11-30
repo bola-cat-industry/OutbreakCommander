@@ -63,7 +63,7 @@ namespace OutbreakCommander.CameraSystem
             _vcam.Priority = 20;
             _vcam.Lens.FieldOfView = 52f;
             _vcam.Lens.NearClipPlane = 0.5f;
-            _vcam.Lens.FarClipPlane = 950f;
+            _vcam.Lens.FarClipPlane = 1600f;
 
             var listener = rigGo.AddComponent<CinemachineImpulseListener>();
             listener.Gain = 1.2f;
@@ -227,7 +227,12 @@ namespace OutbreakCommander.CameraSystem
             var cam = Camera.main;
             if (cam == null) return false;
             var ray = cam.ScreenPointToRay(screenPos);
-            var plane = new Plane(Vector3.up, Vector3.zero);
+            if (Physics.Raycast(ray, out var hit, 1600f))
+            {
+                worldPoint = hit.point;
+                return true;
+            }
+            var plane = new Plane(Vector3.up, new Vector3(0f, OutbreakCommander.World.TerrainBuilder2120.WaterLevel, 0f));
             if (plane.Raycast(ray, out float enter))
             {
                 worldPoint = ray.GetPoint(enter);

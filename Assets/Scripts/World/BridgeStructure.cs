@@ -18,6 +18,10 @@ namespace OutbreakCommander.World
         public string DisplayName { get; private set; }
         public bool IsIntact { get; private set; } = true;
         public Bounds Footprint { get; private set; }
+        public Vector3 StartPoint { get; private set; }
+        public Vector3 EndPoint { get; private set; }
+        public float BridgeLength { get; private set; }
+        public float BridgeWidth { get; private set; }
 
         private GameObject _intactDeckRoot;
         private GameObject _ruinRoot;
@@ -27,18 +31,32 @@ namespace OutbreakCommander.World
 
         public event Action<BridgeStructure> BridgeStateChanged;
 
-        public void Initialize(int id, string displayName, Vector3 center, float widthX, float lengthZ)
+        public void Initialize(int id, string displayName, Vector3 start, Vector3 end, float deckWidth)
         {
             BridgeId = id;
             DisplayName = displayName;
-            transform.position = center;
-            Footprint = new Bounds(center, new Vector3(widthX, 4f, lengthZ));
+            StartPoint = start;
+            EndPoint = end;
 
-            BuildVisuals(widthX, lengthZ);
+            Vector3 planarDir = new Vector3(end.x - start.x, 0f, end.z - start.z);
+            BridgeLength = Mathf.Max(12f, planarDir.magnitude);
+            BridgeWidth = deckWidth;
+
+            Vector3 center = (start + end) * 0.5f;
+            transform.position = center;
+            float yaw = Mathf.Atan2(-planarDir.z, planarDir.x) * Mathf.Rad2Deg;
+            transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            Footprint = new Bounds(center, new Vector3(
+                Mathf.Abs(planarDir.x) + deckWidth,
+                4f,
+                Mathf.Abs(planarDir.z) + deckWidth));
+
+            BuildVisuals(BridgeLength, deckWidth);
 
             var col = gameObject.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 1.2f, 0f);
-            col.size = new Vector3(widthX, 2.6f, lengthZ);
+            col.size = new Vector3(BridgeLength, 2.6f, deckWidth);
 
             ApplyVisualState();
         }

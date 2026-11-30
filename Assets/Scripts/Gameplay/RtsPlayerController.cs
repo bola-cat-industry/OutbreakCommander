@@ -11,10 +11,12 @@ using OutbreakCommander.World;
 namespace OutbreakCommander.Gameplay
 {
     /// <summary>
-    /// Supreme-Commander-style RTS input controller (Unity Input System).
-    /// Supports left-drag box selection, right-drag line formations, Shift-queued waypoints,
-    /// building placement ghost with Alloy Deposit snapping, Bridge C4 demolition / pontoon rebuild,
-    /// and Commander Overcharge targeting.
+    /// Authentic Supreme Commander RTS Input Controller:
+    /// - Left-click / Box select; Tab = ACU; Period (.) = Idle Engineer
+    /// - Right-click on Blueprint or Factory with Engineers = Assist (Nano-Beam!)
+    /// - Right-click on 3D Tree or Mass Rock with Engineers = Reclaim!
+    /// - Right-click-drag on terrain = SupCom Line Formation; Shift = Queue waypoints / Build chains
+    /// - Placement ghost conforms to 3D Terrain height & snaps to Mass Deposits / Coastal Water
     /// </summary>
     public class RtsPlayerController : MonoBehaviour
     {
@@ -49,7 +51,7 @@ namespace OutbreakCommander.Gameplay
             Destroy(_placementGhost.GetComponent<Collider>());
             _placementGhost.name = "BuildPlacementGhost";
             _placementGhost.transform.SetParent(transform, false);
-            _placementGhost.transform.localScale = new Vector3(4.2f, 2.2f, 4.2f);
+            _placementGhost.transform.localScale = new Vector3(4.5f, 2.4f, 4.5f);
             _ghostRenderer = _placementGhost.GetComponent<Renderer>();
             _ghostRenderer.sharedMaterial = MaterialLibrary.GetUnlit("GhostValid", Palette.WithAlpha(Palette.CivilianAccent, 0.48f), transparent: true);
             _placementGhost.SetActive(false);
@@ -61,8 +63,8 @@ namespace OutbreakCommander.Gameplay
             go.transform.SetParent(transform, false);
             _formationPreviewLine = go.AddComponent<LineRenderer>();
             _formationPreviewLine.positionCount = 2;
-            _formationPreviewLine.startWidth = 0.35f;
-            _formationPreviewLine.endWidth = 0.35f;
+            _formationPreviewLine.startWidth = 0.4f;
+            _formationPreviewLine.endWidth = 0.4f;
             _formationPreviewLine.sharedMaterial = MaterialLibrary.GetParticleMaterial("FormLine", Palette.SelectionRing);
             _formationPreviewLine.startColor = Palette.SelectionRing;
             _formationPreviewLine.endColor = Palette.SelectionRing;
@@ -96,10 +98,29 @@ namespace OutbreakCommander.Gameplay
             if (sim == null || sim.LocalCommander == null || !sim.LocalCommander.IsAlive) return;
             ClearSelection();
             AddSelected(sim.LocalCommander);
-            StrategicCameraController.Instance?.FocusOn(sim.LocalCommander.transform.position, 44f);
+            StrategicCameraController.Instance?.FocusOn(sim.LocalCommander.transform.position, 64f);
         }
 
-        public void QueueUnitFromDeck(UnitArchetype archetype)
+        public void SelectIdleEngineer()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander)
+                {
+                    ClearSelection();
+                    AddSelected(u);
+                    StrategicCameraController.Instance?.FocusOn(u.transform.position, 56f);
+                    SynthAudioManager.Instance?.PlayUiClick();
+                    return;
+                }
+            }
+            SelectCommander();
+        }
+
+        public void QueueUnitFromSelectedFactory(UnitArchetype archetype)
         {
             var sim = MatchSimulation.Instance;
             if (sim == null) return;
@@ -117,14 +138,46 @@ namespace OutbreakCommander.Gameplay
         {
             var sim = MatchSimulation.Instance;
             if (sim == null || SelectedUnits.Count == 0) return;
-            var ids = new int[SelectedUnits.Count];
-            for (int i = 0; i < SelectedUnits.Count; i++) ids[i] = SelectedUnits[i].UnitId;
+            var ids = GetSelectedIds();
             sim.CommandBus.Submit(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = CommandType.UpgradeStructure,
                 TargetIds = ids
             });
+        }
+
+        public void TriggerAcuUpgrade(AcuUpgradeType type)
+        {
+            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.AcuSelfUpgrade,
+                ParamInt = (int)type
+            });
+        }
+
+        public void ReclaimNearestWithSelected()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null || SelectedUnits.Count == 0) return;
+            sim.CommandBus.Submit(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.ReclaimNearest,
+                TargetIds = GetSelectedIds(),
+                WorldPosition = SelectedUnits[0].transform.position
+            });
+        }
+
+        public void ToggleFactoryRepeat()
+        {
+            for (int i = 0; i < SelectedUnits.Count; i++)
+            {
+                if (SelectedUnits[i].IsFactory)
+                    SelectedUnits[i].RepeatProduction = !SelectedUnits[i].RepeatProduction;
+            }
+            SynthAudioManager.Instance?.PlayUiClick();
         }
 
         public void ToggleSelectedBridge()
@@ -151,6 +204,15 @@ namespace OutbreakCommander.Gameplay
             });
         }
 
+        public int GetHighestSelectedBuilderTier()
+        {
+            int best = 0;
+            for (int i = 0; i < SelectedUnits.Count; i++)
+                if (SelectedUnits[i] != null && SelectedUnits[i].IsAlive && !SelectedUnits[i].Stats.IsBuilding)
+                    best = Mathf.Max(best, SelectedUnits[i].EffectiveBuilderTier);
+            return best;
+        }
+
         private void Update()
         {
             var loop = GameLoop.Instance;
@@ -162,22 +224,14 @@ namespace OutbreakCommander.Gameplay
             if (loop.State == GameState.Title)
             {
                 if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
-                {
                     MatchSimulation.Instance?.SelectFactionAndDeploy(FactionDefinitions.SelectedFaction);
-                }
                 return;
             }
 
             if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {
-                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting)
-                {
-                    CancelModes();
-                }
-                else if (loop.State == GameState.Playing || loop.State == GameState.Paused)
-                {
-                    loop.TogglePause();
-                }
+                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting) CancelModes();
+                else if (loop.State == GameState.Playing || loop.State == GameState.Paused) loop.TogglePause();
             }
 
             if (loop.State != GameState.Playing)
@@ -198,17 +252,24 @@ namespace OutbreakCommander.Gameplay
         {
             if (kb == null) return;
             if (kb.tabKey.wasPressedThisFrame) SelectCommander();
-            if (kb.digit1Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.PowerGenerator);
-            if (kb.digit2Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.AlloyExtractor);
-            if (kb.digit3Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.LandFactory);
-            if (kb.digit4Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.AirFactory);
-            if (kb.digit5Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.NavalShipyard);
-            if (kb.digit6Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.DefenseTurret);
-            if (kb.digit7Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.ShieldGenerator);
-            if (kb.digit8Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.BioScanner);
+            if (kb.periodKey.wasPressedThisFrame) SelectIdleEngineer();
             if (kb.oKey.wasPressedThisFrame) BeginOverchargeTargeting();
+            if (kb.rKey.wasPressedThisFrame) ReclaimNearestWithSelected();
             if (kb.uKey.wasPressedThisFrame) UpgradeSelectedStructures();
             if (kb.bKey.wasPressedThisFrame && SelectedBridge != null) ToggleSelectedBridge();
+
+            int bTier = GetHighestSelectedBuilderTier();
+            if (bTier >= 1)
+            {
+                if (kb.digit1Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.AlloyExtractor);
+                if (kb.digit2Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.PowerGenerator);
+                if (kb.digit3Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.MassStorage);
+                if (kb.digit4Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.EnergyStorage);
+                if (kb.digit5Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.LandFactory);
+                if (kb.digit6Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.AirFactory);
+                if (kb.digit7Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.NavalShipyard);
+                if (kb.digit8Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.DefenseTurret);
+            }
         }
 
         private void HandleMouse(Mouse mouse, Keyboard kb)
@@ -218,7 +279,7 @@ namespace OutbreakCommander.Gameplay
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             bool shiftHeld = kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed);
 
-            // Right-click cancels placement/overcharge or issues SupCom formation move
+            // Right-click: cancel mode, Assist blueprint/factory, Reclaim tree/rock, or Move/Formation!
             if (mouse.rightButton.wasPressedThisFrame && !pointerOverUi)
             {
                 if (PendingBuildArchetype.HasValue || IsOverchargeTargeting)
@@ -227,10 +288,17 @@ namespace OutbreakCommander.Gameplay
                     return;
                 }
 
-                if (SelectedUnits.Count > 0 && StrategicCameraController.TryGetGroundPoint(screenPos, out var worldPos))
+                if (SelectedUnits.Count > 0)
                 {
-                    _isRightDragging = true;
-                    _rightDragStartWorld = worldPos;
+                    // Check direct right-click on friendly Blueprint/Factory (Assist) or Tree/Rock (Reclaim)!
+                    if (GetHighestSelectedBuilderTier() > 0 && TryRightClickContextOrder(screenPos))
+                        return;
+
+                    if (StrategicCameraController.TryGetGroundPoint(screenPos, out var worldPos))
+                    {
+                        _isRightDragging = true;
+                        _rightDragStartWorld = worldPos;
+                    }
                 }
             }
 
@@ -239,11 +307,11 @@ namespace OutbreakCommander.Gameplay
                 if (StrategicCameraController.TryGetGroundPoint(screenPos, out var curWorld))
                 {
                     float dragDist = Vector3.Distance(_rightDragStartWorld, curWorld);
-                    if (dragDist > 2.5f)
+                    if (dragDist > 3.0f)
                     {
                         _formationPreviewLine.enabled = true;
-                        _formationPreviewLine.SetPosition(0, _rightDragStartWorld + Vector3.up * 0.45f);
-                        _formationPreviewLine.SetPosition(1, curWorld + Vector3.up * 0.45f);
+                        _formationPreviewLine.SetPosition(0, _rightDragStartWorld + Vector3.up * 0.6f);
+                        _formationPreviewLine.SetPosition(1, curWorld + Vector3.up * 0.6f);
                     }
                     else
                     {
@@ -255,17 +323,14 @@ namespace OutbreakCommander.Gameplay
                         _isRightDragging = false;
                         _formationPreviewLine.enabled = false;
 
-                        Vector3 center = dragDist > 2.5f ? (_rightDragStartWorld + curWorld) * 0.5f : _rightDragStartWorld;
-                        Vector3 formRight = dragDist > 2.5f ? (curWorld - _rightDragStartWorld).normalized : Vector3.forward;
-
-                        var ids = new int[SelectedUnits.Count];
-                        for (int i = 0; i < SelectedUnits.Count; i++) ids[i] = SelectedUnits[i].UnitId;
+                        Vector3 center = dragDist > 3.0f ? (_rightDragStartWorld + curWorld) * 0.5f : _rightDragStartWorld;
+                        Vector3 formRight = dragDist > 3.0f ? (curWorld - _rightDragStartWorld).normalized : Vector3.forward;
 
                         MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
                         {
                             PlayerId = MatchSimulation.LocalPlayerId,
                             Type = CommandType.MoveUnits,
-                            TargetIds = ids,
+                            TargetIds = GetSelectedIds(),
                             WorldPosition = center,
                             FormationRight = formRight,
                             QueueShift = shiftHeld
@@ -274,7 +339,7 @@ namespace OutbreakCommander.Gameplay
                 }
             }
 
-            // Left-click: Build / Overcharge / Selection
+            // Left-click: Overcharge / Build Blueprint / Selection
             if (mouse.leftButton.wasPressedThisFrame && !pointerOverUi)
             {
                 if (IsOverchargeTargeting)
@@ -300,8 +365,10 @@ namespace OutbreakCommander.Gameplay
                         {
                             PlayerId = MatchSimulation.LocalPlayerId,
                             Type = CommandType.BuildStructure,
+                            TargetIds = GetSelectedIds(),
                             WorldPosition = buildPos,
-                            ParamInt = (int)PendingBuildArchetype.Value
+                            ParamInt = (int)PendingBuildArchetype.Value,
+                            QueueShift = shiftHeld
                         });
                         if (!shiftHeld) CancelModes();
                     }
@@ -327,6 +394,42 @@ namespace OutbreakCommander.Gameplay
             }
         }
 
+        private bool TryRightClickContextOrder(Vector2 screenPos)
+        {
+            var cam = Camera.main;
+            if (cam == null) return false;
+            var ray = cam.ScreenPointToRay(screenPos);
+            if (!Physics.Raycast(ray, out var hit, 1600f)) return false;
+
+            var friendly = hit.collider.GetComponentInParent<UnitActor>();
+            if (friendly != null && friendly.IsAlive && (!friendly.IsConstructed || friendly.IsFactory || friendly.IsUpgrading))
+            {
+                MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                {
+                    PlayerId = MatchSimulation.LocalPlayerId,
+                    Type = CommandType.AssistUnit,
+                    TargetIds = GetSelectedIds(),
+                    ParamInt = friendly.UnitId
+                });
+                return true;
+            }
+
+            var prop = hit.collider.GetComponentInParent<ReclaimableProp>();
+            if (prop != null && !prop.IsDepleted)
+            {
+                MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                {
+                    PlayerId = MatchSimulation.LocalPlayerId,
+                    Type = CommandType.ReclaimNearest,
+                    TargetIds = GetSelectedIds(),
+                    WorldPosition = prop.transform.position
+                });
+                return true;
+            }
+
+            return false;
+        }
+
         private void UpdatePlacementGhost(Mouse mouse)
         {
             if (_placementGhost == null) return;
@@ -345,28 +448,32 @@ namespace OutbreakCommander.Gameplay
             var sim = MatchSimulation.Instance;
             var stats = UnitDefinitions.Get(PendingBuildArchetype.Value);
             bool valid = true;
-            // Grid-snap preview to 2m SupCom build grid
-            Vector3 snapPos = new Vector3(Mathf.Round(worldPos.x * 0.5f) * 2f, 0f, Mathf.Round(worldPos.z * 0.5f) * 2f);
+            Vector3 snapPos = new Vector3(Mathf.Round(worldPos.x * 0.5f) * 2f, worldPos.y, Mathf.Round(worldPos.z * 0.5f) * 2f);
 
             if (stats.RequiresAlloyDeposit)
             {
-                var dep = sim != null ? sim.FindNearestUnclaimedDeposit(snapPos, 12f) : null;
+                var dep = sim != null ? sim.FindNearestUnclaimedDeposit(snapPos, 16f) : null;
                 if (dep != null) snapPos = dep.transform.position;
                 else valid = false;
             }
             else if (stats.RequiresCoastWater)
             {
-                if (sim != null && !sim.MapGrid.IsCoastalWater(snapPos, 12f))
-                    valid = false;
+                if (sim != null)
+                {
+                    snapPos.y = sim.MapGrid.WaterLevel;
+                    if (!sim.MapGrid.IsCoastalWater(snapPos, 24f)) valid = false;
+                }
             }
-            else if (sim != null && !sim.MapGrid.IsWalkableGround(snapPos, amphibious: false))
+            else if (sim != null)
             {
-                valid = false;
+                snapPos.y = sim.MapGrid.SampleSurfaceY(snapPos, false);
+                if (!stats.IsAir && !stats.IsNaval && !sim.MapGrid.IsWalkableGround(snapPos, amphibious: stats.IsAmphibious))
+                    valid = false;
             }
 
             _placementGhost.SetActive(true);
-            _placementGhost.transform.position = snapPos + Vector3.up * 1.1f;
-            _placementGhost.transform.localScale = new Vector3(stats.Radius * 2f, 2.2f, stats.Radius * 2f);
+            _placementGhost.transform.position = snapPos + Vector3.up * 1.4f;
+            _placementGhost.transform.localScale = new Vector3(stats.Radius * 2f, 2.4f, stats.Radius * 2f);
             _ghostRenderer.sharedMaterial = valid
                 ? MaterialLibrary.GetUnlit("GhostValid", Palette.WithAlpha(Palette.CivilianAccent, 0.48f), transparent: true)
                 : MaterialLibrary.GetUnlit("GhostInvalid", Palette.WithAlpha(Palette.UiDanger, 0.52f), transparent: true);
@@ -376,11 +483,10 @@ namespace OutbreakCommander.Gameplay
         {
             var cam = Camera.main;
             if (cam == null) return;
-
             if (!additive) ClearSelection();
 
             var ray = cam.ScreenPointToRay(screenPos);
-            if (Physics.Raycast(ray, out var hit, 950f))
+            if (Physics.Raycast(ray, out var hit, 1600f))
             {
                 var unit = hit.collider.GetComponentInParent<UnitActor>();
                 if (unit != null && unit.IsAlive && unit.PlayerId == MatchSimulation.LocalPlayerId)
@@ -391,20 +497,10 @@ namespace OutbreakCommander.Gameplay
                 }
 
                 var bridge = hit.collider.GetComponentInParent<BridgeStructure>();
-                if (bridge != null)
-                {
-                    SelectedBridge = bridge;
-                    SynthAudioManager.Instance?.PlayUiClick();
-                    return;
-                }
+                if (bridge != null) { SelectedBridge = bridge; SynthAudioManager.Instance?.PlayUiClick(); return; }
 
                 var district = hit.collider.GetComponentInParent<CityDistrict>();
-                if (district != null)
-                {
-                    SelectedDistrict = district;
-                    SynthAudioManager.Instance?.PlayUiClick();
-                    return;
-                }
+                if (district != null) { SelectedDistrict = district; SynthAudioManager.Instance?.PlayUiClick(); return; }
             }
         }
 
@@ -413,17 +509,12 @@ namespace OutbreakCommander.Gameplay
             var cam = Camera.main;
             var sim = MatchSimulation.Instance;
             if (cam == null || sim == null) return;
-
             if (!additive) ClearSelection();
 
-            Rect rect = Rect.MinMaxRect(
-                Mathf.Min(start.x, end.x),
-                Mathf.Min(start.y, end.y),
-                Mathf.Max(start.x, end.x),
-                Mathf.Max(start.y, end.y));
-
+            Rect rect = Rect.MinMaxRect(Mathf.Min(start.x, end.x), Mathf.Min(start.y, end.y), Mathf.Max(start.x, end.x), Mathf.Max(start.y, end.y));
             bool foundMobile = false;
             var candidates = new List<UnitActor>();
+
             for (int i = 0; i < sim.Units.Count; i++)
             {
                 var u = sim.Units[i];
@@ -436,15 +527,20 @@ namespace OutbreakCommander.Gameplay
                 }
             }
 
-            // Like SupCom: box-selecting prefers mobile combat units if any are in the box
             for (int i = 0; i < candidates.Count; i++)
             {
                 if (foundMobile && candidates[i].Stats.IsBuilding) continue;
                 AddSelected(candidates[i]);
             }
 
-            if (SelectedUnits.Count > 0)
-                SynthAudioManager.Instance?.PlayUiClick();
+            if (SelectedUnits.Count > 0) SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        private int[] GetSelectedIds()
+        {
+            var ids = new int[SelectedUnits.Count];
+            for (int i = 0; i < SelectedUnits.Count; i++) ids[i] = SelectedUnits[i].UnitId;
+            return ids;
         }
 
         private void ClearSelection()
@@ -466,10 +562,7 @@ namespace OutbreakCommander.Gameplay
         private void PruneDeadSelections()
         {
             for (int i = SelectedUnits.Count - 1; i >= 0; i--)
-            {
-                if (SelectedUnits[i] == null || !SelectedUnits[i].IsAlive)
-                    SelectedUnits.RemoveAt(i);
-            }
+                if (SelectedUnits[i] == null || !SelectedUnits[i].IsAlive) SelectedUnits.RemoveAt(i);
         }
     }
 }

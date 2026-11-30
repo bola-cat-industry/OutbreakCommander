@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -16,12 +17,16 @@ using OutbreakCommander.Zombies;
 namespace OutbreakCommander.UI
 {
     /// <summary>
-    /// Outbreak Commander 2120 Game Shell & Tactical SupCom HUD (German):
-    /// - Live Outbreak Start Screen with generated App Icon/Logo + 3 Playable Faction Cards & Indie Portraits
-    /// - Top Streaming Economy Bar, Civilian Protection Counter, Origin Hive Goal & Breed Evolution Tracker
-    /// - Indie Commander Radio Feed with Portrait + Witty 2120 Quotes
-    /// - Interactive Tactical Minimap (Ocean, 6 Islands, Bridges, Fleet, Hive, Zombies — click to jump camera!)
-    /// - Bottom Tabbed Command Deck (Bauen 1-8 / Land / Luft & See / Experimentals T4)
+    /// Authentic Context-Sensitive Supreme Commander 2120 HUD:
+    /// - Start Screen with Logo, Live 600m 3D Outbreak Backdrop & 3 Faction Cards with Indie Portraits
+    /// - Top Bar: Mass & Energy Streaming Meters, Stall Warning, Civilians, Hive Goal, Breed Evolutions
+    /// - Dynamic Context-Sensitive Bottom Command Deck:
+    ///     * ACU Selected -> T1 (or T2/T3) Build Buttons + 3 ACU Self-Upgrades + Overcharge + Reclaim
+    ///     * T1/T2/T3 Engineer Selected -> Exact tier-appropriate Build Buttons + Reclaim
+    ///     * Factory Selected -> Domain & Tier-appropriate Units + T1/T2/T3 Engineers + Factory T2/T3 Upgrade + Repeat
+    ///     * Mass Extractor Selected -> T2/T3 Upgrade + Adjacency Storage Bonus readout
+    ///     * Bridge / City Selected -> C4 Blow/Rebuild or Evacuate
+    /// - 600m x 600m Interactive Tactical Minimap (150x150 live pixels, click to jump camera!)
     /// </summary>
     public class GameHudController : MonoBehaviour
     {
@@ -44,10 +49,10 @@ namespace OutbreakCommander.UI
 
         // Top Bar
         private UnityEngine.UI.Image _energyFill;
-        private UnityEngine.UI.Image _alloyFill;
+        private UnityEngine.UI.Image _massFill;
         private UnityEngine.UI.Image _hiveFill;
         private TextMeshProUGUI _energyText;
-        private TextMeshProUGUI _alloyText;
+        private TextMeshProUGUI _massText;
         private TextMeshProUGUI _civiliansText;
         private TextMeshProUGUI _hiveText;
         private TextMeshProUGUI _evolutionText;
@@ -60,24 +65,18 @@ namespace OutbreakCommander.UI
         private TextMeshProUGUI _radioQuoteText;
         private float _radioTimer;
 
-        // Interactive Tactical Minimap
+        // Interactive 600m Minimap
         private UnityEngine.UI.RawImage _minimapImage;
         private Texture2D _minimapTex;
         private Color32[] _minimapPixels;
         private float _minimapRefreshTimer;
 
-        // Bottom Command Deck & Tabs
+        // Context-Sensitive Bottom Command Deck
         private TextMeshProUGUI _selectionInfoText;
-        private TextMeshProUGUI _techButtonLabel;
-        private TextMeshProUGUI _contextActionLabel;
-        private UnityEngine.UI.Button _contextActionButton;
-        private TextMeshProUGUI _overchargeLabel;
-        private GameObject _tabBuild;
-        private GameObject _tabLand;
-        private GameObject _tabAirNaval;
-        private GameObject _tabExp;
-        private readonly UnityEngine.UI.Image[] _tabBtnImages = new UnityEngine.UI.Image[4];
-        private int _activeTab;
+        private TextMeshProUGUI _contextHeaderText;
+        private RectTransform _dynamicActionGrid;
+        private readonly List<GameObject> _dynamicButtons = new List<GameObject>();
+        private string _lastContextSignature = string.Empty;
 
         // Selection Drag Box
         private RectTransform _selectionBoxRect;
@@ -92,9 +91,8 @@ namespace OutbreakCommander.UI
         private TextMeshProUGUI _endTitleText;
         private TextMeshProUGUI _endSummaryText;
 
-        // Smooth bar targets
-        private float _displayEnergyRatio = 0.5f;
-        private float _displayAlloyRatio = 0.5f;
+        private float _displayEnergyRatio = 1f;
+        private float _displayMassRatio = 1f;
         private float _displayHiveRatio = 1f;
 
         private void Awake()
@@ -123,8 +121,7 @@ namespace OutbreakCommander.UI
 
         private void OnDestroy()
         {
-            if (GameLoop.Instance != null)
-                GameLoop.Instance.StateChanged -= OnStateChanged;
+            if (GameLoop.Instance != null) GameLoop.Instance.StateChanged -= OnStateChanged;
             if (MatchSimulation.Instance != null)
             {
                 MatchSimulation.Instance.MilestoneAnnouncement -= ShowMilestoneBanner;
@@ -182,13 +179,12 @@ namespace OutbreakCommander.UI
             rect.SetParent(root, false);
             Stretch(rect);
 
-            // Top Header Banner with Logo (leaves middle/edges open to see live erupting 2120 island!)
             var header = CreatePanel("TitleHeader", rect, Palette.UiTitleCard, Palette.UiBorder);
             header.anchorMin = new Vector2(0.5f, 1f);
             header.anchorMax = new Vector2(0.5f, 1f);
             header.pivot = new Vector2(0.5f, 1f);
-            header.anchoredPosition = new Vector2(0f, -28f);
-            header.sizeDelta = new Vector2(1060f, 140f);
+            header.anchoredPosition = new Vector2(0f, -26f);
+            header.sizeDelta = new Vector2(1080f, 136f);
 
             if (_logoSprite != null)
             {
@@ -199,30 +195,29 @@ namespace OutbreakCommander.UI
                 lRect.anchorMax = new Vector2(0f, 0.5f);
                 lRect.pivot = new Vector2(0f, 0.5f);
                 lRect.anchoredPosition = new Vector2(20f, 0f);
-                lRect.sizeDelta = new Vector2(108f, 108f);
+                lRect.sizeDelta = new Vector2(104f, 104f);
                 var lImg = logoGo.AddComponent<UnityEngine.UI.Image>();
                 lImg.sprite = _logoSprite;
                 lImg.preserveAspect = true;
             }
 
-            var title = CreateLabel(header, "GameTitle", new Vector2(148f, -18f), new Vector2(890f, 64f), "OUTBREAK COMMANDER 2120", 52, Palette.PlayerPrimary, TextAlignmentOptions.Left);
+            var title = CreateLabel(header, "GameTitle", new Vector2(146f, -16f), new Vector2(910f, 64f), "OUTBREAK COMMANDER 2120", 50, Palette.PlayerPrimary, TextAlignmentOptions.Left);
             title.fontStyle = FontStyles.Bold;
             title.textWrappingMode = TextWrappingModes.NoWrap;
 
-            CreateLabel(header, "Subtitle", new Vector2(150f, -84f), new Vector2(880f, 38f),
-                "100 JAHRE NACH CORONA  •  INSEL-ARCHIPEL  •  LAND, LUFT & MARINE  •  EXTREME BREED-EVOLUTION",
-                16, Palette.UiTextLight, TextAlignmentOptions.Left);
+            CreateLabel(header, "Subtitle", new Vector2(148f, -82f), new Vector2(910f, 36f),
+                "600m 3D-ARCHIPEL  •  ECHTE SUPCOM T1–T3 TECHNIKER & FABRIK-UPGRADES  •  MASSE, ENERGIE & SPEICHER",
+                15, Palette.UiTextLight, TextAlignmentOptions.Left);
 
-            // Bottom Faction Selector Dock (3 Human Factions with Indie Portraits!)
             var dock = CreatePanel("FactionDock", rect, Palette.UiTitleCard, Palette.UiBorder);
             dock.anchorMin = new Vector2(0.5f, 0f);
             dock.anchorMax = new Vector2(0.5f, 0f);
             dock.pivot = new Vector2(0.5f, 0f);
-            dock.anchoredPosition = new Vector2(0f, 24f);
-            dock.sizeDelta = new Vector2(1520f, 390f);
+            dock.anchoredPosition = new Vector2(0f, 22f);
+            dock.sizeDelta = new Vector2(1520f, 388f);
 
-            CreateLabel(dock, "ChooseFactionTitle", new Vector2(24f, -14f), new Vector2(800f, 32f),
-                "WÄHLE DEINE MENSCHEN-FRAKTION (3 TECHNOLOGIE-ZWEIGE):", 20, Palette.EnergyAccent, TextAlignmentOptions.Left);
+            CreateLabel(dock, "ChooseFactionTitle", new Vector2(24f, -12f), new Vector2(900f, 30f),
+                "WÄHLE DEINE MENSCHEN-FRAKTION (STARTET MIT T1 ACU COMMANDER):", 19, Palette.EnergyAccent, TextAlignmentOptions.Left);
 
             for (int i = 0; i < 3; i++)
             {
@@ -232,11 +227,10 @@ namespace OutbreakCommander.UI
                 card.anchorMin = new Vector2(0f, 1f);
                 card.anchorMax = new Vector2(0f, 1f);
                 card.pivot = new Vector2(0f, 1f);
-                card.anchoredPosition = new Vector2(24f + i * 498f, -54f);
-                card.sizeDelta = new Vector2(478f, 232f);
+                card.anchoredPosition = new Vector2(24f + i * 498f, -52f);
+                card.sizeDelta = new Vector2(478f, 230f);
 
                 _factionCardBorders[i] = card.GetComponent<UnityEngine.UI.Image>();
-
                 var cardBtn = card.gameObject.AddComponent<UnityEngine.UI.Button>();
                 cardBtn.targetGraphic = _factionCardBorders[i];
                 cardBtn.onClick.AddListener(() =>
@@ -246,7 +240,6 @@ namespace OutbreakCommander.UI
                     HighlightSelectedFactionCard();
                 });
 
-                // Indie Commander Portrait!
                 var portGo = new GameObject("Portrait");
                 var pRect = portGo.AddComponent<RectTransform>();
                 pRect.SetParent(card, false);
@@ -254,7 +247,7 @@ namespace OutbreakCommander.UI
                 pRect.anchorMax = new Vector2(0f, 1f);
                 pRect.pivot = new Vector2(0f, 1f);
                 pRect.anchoredPosition = new Vector2(14f, -14f);
-                pRect.sizeDelta = new Vector2(116f, 116f);
+                pRect.sizeDelta = new Vector2(114f, 114f);
                 var pImg = portGo.AddComponent<UnityEngine.UI.Image>();
                 var pSprite = Resources.Load<Sprite>(fac.PortraitResourcePath);
                 pImg.sprite = pSprite != null ? pSprite : _whiteSprite;
@@ -262,12 +255,12 @@ namespace OutbreakCommander.UI
                 pImg.preserveAspect = true;
                 pImg.raycastTarget = false;
 
-                var fName = CreateLabel(card, "FacName", new Vector2(142f, -14f), new Vector2(324f, 34f), fac.Name.ToUpper(), 21, fac.PrimaryColor, TextAlignmentOptions.Left);
+                var fName = CreateLabel(card, "FacName", new Vector2(140f, -14f), new Vector2(326f, 32f), fac.Name.ToUpper(), 20, fac.PrimaryColor, TextAlignmentOptions.Left);
                 fName.fontStyle = FontStyles.Bold;
-                CreateLabel(card, "CmdName", new Vector2(142f, -48f), new Vector2(324f, 24f), fac.CommanderName, 16, Palette.UiTextLight, TextAlignmentOptions.Left);
-                CreateLabel(card, "CmdTrait", new Vector2(142f, -74f), new Vector2(324f, 44f), fac.CommanderTrait, 13, Palette.UiTextMuted, TextAlignmentOptions.TopLeft);
-                CreateLabel(card, "FacBonus", new Vector2(14f, -140f), new Vector2(450f, 44f), fac.BonusSummary, 14, fac.AccentColor, TextAlignmentOptions.TopLeft);
-                CreateLabel(card, "FacExp", new Vector2(14f, -190f), new Vector2(450f, 28f), $"Signatur-Experimental: {fac.ExperimentalName}", 14, Palette.UiTextLight, TextAlignmentOptions.Left);
+                CreateLabel(card, "CmdName", new Vector2(140f, -46f), new Vector2(326f, 24f), fac.CommanderName, 16, Palette.UiTextLight, TextAlignmentOptions.Left);
+                CreateLabel(card, "CmdTrait", new Vector2(140f, -72f), new Vector2(326f, 44f), fac.CommanderTrait, 13, Palette.UiTextMuted, TextAlignmentOptions.TopLeft);
+                CreateLabel(card, "FacBonus", new Vector2(14f, -138f), new Vector2(450f, 44f), fac.BonusSummary, 14, fac.AccentColor, TextAlignmentOptions.TopLeft);
+                CreateLabel(card, "FacExp", new Vector2(14f, -188f), new Vector2(450f, 28f), $"Signatur-Experimental (T4): {fac.ExperimentalName}", 14, Palette.UiTextLight, TextAlignmentOptions.Left);
             }
 
             var deployBtn = CreateButton(dock, "DeployButton", "EINSATZ STARTEN", Palette.PlayerPrimary, Palette.ShadowDeep, () =>
@@ -283,7 +276,7 @@ namespace OutbreakCommander.UI
             dRect.sizeDelta = new Vector2(380f, 56f);
 
             _titlePromptText = CreateLabel(dock, "PromptText", new Vector2(0f, 8f), new Vector2(960f, 26f),
-                "LIVE-AUSBRUCH IM HINTERGRUND  •  ENTER ODER KLICK ZUM LANDEN  •  4-SPIELER-KOOP-ARCHITEKTUR BEREIT",
+                "LIVE-AUSBRUCH AUF DEM 600m-ARCHIPEL  •  ENTER ODER KLICK ZUM STARTEN",
                 14, Palette.UiTextMuted, TextAlignmentOptions.Center);
             _titlePromptText.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             _titlePromptText.rectTransform.anchorMax = new Vector2(0.5f, 0f);
@@ -314,7 +307,7 @@ namespace OutbreakCommander.UI
             hudRect.SetParent(root, false);
             Stretch(hudRect);
 
-            // Selection drag box
+            // Selection Drag Box
             var selGo = new GameObject("SelectionBox");
             _selectionBoxRect = selGo.AddComponent<RectTransform>();
             _selectionBoxRect.SetParent(hudRect, false);
@@ -327,7 +320,7 @@ namespace OutbreakCommander.UI
             selImg.raycastTarget = false;
             selGo.SetActive(false);
 
-            // TOP COMMAND BAR
+            // TOP ECONOMY & INTEL BAR
             var topBar = CreatePanel("TopCommandBar", hudRect, Palette.UiPanel, Palette.UiBorder);
             topBar.anchorMin = new Vector2(0f, 1f);
             topBar.anchorMax = new Vector2(1f, 1f);
@@ -335,12 +328,12 @@ namespace OutbreakCommander.UI
             topBar.anchoredPosition = new Vector2(0f, -8f);
             topBar.sizeDelta = new Vector2(-24f, 84f);
 
-            BuildResourceMeter(topBar, "EnergyMeter", new Vector2(16f, -12f), new Vector2(280f, 60f), Palette.EnergyAccent, out _energyFill, out _energyText);
-            BuildResourceMeter(topBar, "AlloyMeter", new Vector2(310f, -12f), new Vector2(280f, 60f), Palette.AlloyAccent, out _alloyFill, out _alloyText);
-            _civiliansText = CreateLabel(topBar, "CiviliansLabel", new Vector2(608f, -10f), new Vector2(246f, 64f), "STADT-EINWOHNER\n440 / 440 LEBEND", 18, Palette.CivilianAccent, TextAlignmentOptions.Left);
-            BuildResourceMeter(topBar, "HiveMeter", new Vector2(868f, -12f), new Vector2(305f, 60f), Palette.HiveCore, out _hiveFill, out _hiveText);
-            _evolutionText = CreateLabel(topBar, "EvolutionLabel", new Vector2(1190f, -10f), new Vector2(470f, 64f), "MUTATION IN 68s\nBio-Radar für Vorwarnung", 16, Palette.UiWarning, TextAlignmentOptions.Left);
-            _zoomModeText = CreateLabel(topBar, "ZoomModeLabel", new Vector2(1674f, -12f), new Vector2(118f, 60f), "3D ANSICHT\n54m", 15, Palette.UiTextMuted, TextAlignmentOptions.Center);
+            BuildResourceMeter(topBar, "MassMeter", new Vector2(16f, -12f), new Vector2(290f, 60f), Palette.CivilianAccent, out _massFill, out _massText);
+            BuildResourceMeter(topBar, "EnergyMeter", new Vector2(318f, -12f), new Vector2(310f, 60f), Palette.EnergyAccent, out _energyFill, out _energyText);
+            _civiliansText = CreateLabel(topBar, "CiviliansLabel", new Vector2(644f, -10f), new Vector2(226f, 64f), "STADT-EINWOHNER\n510 / 510", 17, Palette.CivilianAccent, TextAlignmentOptions.Left);
+            BuildResourceMeter(topBar, "HiveMeter", new Vector2(880f, -12f), new Vector2(290f, 60f), Palette.HiveCore, out _hiveFill, out _hiveText);
+            _evolutionText = CreateLabel(topBar, "EvolutionLabel", new Vector2(1186f, -10f), new Vector2(474f, 64f), "BREED-MUTATION IN 68s", 15, Palette.UiWarning, TextAlignmentOptions.Left);
+            _zoomModeText = CreateLabel(topBar, "ZoomModeLabel", new Vector2(1672f, -12f), new Vector2(120f, 60f), "3D ANSICHT\n68m", 14, Palette.UiTextMuted, TextAlignmentOptions.Center);
 
             var pauseBtn = CreateButton(topBar, "PauseButton", "PAUSE", Palette.UiPanelAlt, Palette.UiTextLight, () => GameLoop.Instance?.TogglePause());
             var pRect = pauseBtn.GetComponent<RectTransform>();
@@ -350,7 +343,7 @@ namespace OutbreakCommander.UI
             pRect.anchoredPosition = new Vector2(-14f, 0f);
             pRect.sizeDelta = new Vector2(94f, 46f);
 
-            // INDIE COMMANDER RADIO FEED (Top-Left below Top Bar)
+            // INDIE COMMANDER RADIO FEED
             var radioRect = CreatePanel("CommanderRadio", hudRect, Palette.UiPanel, Palette.PlayerPrimary);
             radioRect.anchorMin = new Vector2(0f, 1f);
             radioRect.anchorMax = new Vector2(0f, 1f);
@@ -380,23 +373,23 @@ namespace OutbreakCommander.UI
             _milestonePanel.anchorMax = new Vector2(0.5f, 1f);
             _milestonePanel.pivot = new Vector2(0.5f, 1f);
             _milestonePanel.anchoredPosition = new Vector2(0f, -104f);
-            _milestonePanel.sizeDelta = new Vector2(840f, 54f);
-            _milestoneText = CreateLabel(_milestonePanel, "MilestoneText", Vector2.zero, Vector2.zero, "", 20, Palette.UiTextLight, TextAlignmentOptions.Center);
+            _milestonePanel.sizeDelta = new Vector2(880f, 54f);
+            _milestoneText = CreateLabel(_milestonePanel, "MilestoneText", Vector2.zero, Vector2.zero, "", 19, Palette.UiTextLight, TextAlignmentOptions.Center);
             Stretch(_milestoneText.rectTransform);
             _milestonePanel.gameObject.SetActive(false);
 
-            // INTERACTIVE TACTICAL MINIMAP (Bottom-Left above Command Deck!)
+            // 600m x 600m INTERACTIVE TACTICAL MINIMAP
             BuildTacticalMinimap(hudRect);
 
-            // BOTTOM TACTICAL COMMAND DECK
+            // BOTTOM CONTEXT-SENSITIVE SUPCOM COMMAND DECK
             var deck = CreatePanel("BottomCommandDeck", hudRect, Palette.UiPanel, Palette.UiBorder);
             deck.anchorMin = new Vector2(0f, 0f);
             deck.anchorMax = new Vector2(1f, 0f);
             deck.pivot = new Vector2(0.5f, 0f);
             deck.anchoredPosition = new Vector2(0f, 10f);
-            deck.sizeDelta = new Vector2(-24f, 186f);
+            deck.sizeDelta = new Vector2(-24f, 198f);
 
-            // Left Selection & Context Box
+            // Left Selection Info + Quick Jump Buttons
             var infoPanel = CreatePanel("SelectionPanel", deck, Palette.UiPanelAlt, Palette.UiBorder);
             infoPanel.anchorMin = new Vector2(0f, 0f);
             infoPanel.anchorMax = new Vector2(0f, 1f);
@@ -404,89 +397,36 @@ namespace OutbreakCommander.UI
             infoPanel.anchoredPosition = new Vector2(12f, 0f);
             infoPanel.sizeDelta = new Vector2(390f, -18f);
 
-            _selectionInfoText = CreateLabel(infoPanel, "SelectionInfo", new Vector2(12f, -10f), new Vector2(366f, 94f),
-                "ACU BEREIT • LAND, LUFT & MARINE\nMausrad: Strategic Zoom | R-Ziehen: Formation", 15, Palette.UiTextLight, TextAlignmentOptions.TopLeft);
+            _selectionInfoText = CreateLabel(infoPanel, "SelectionInfo", new Vector2(12f, -10f), new Vector2(366f, 108f),
+                "WÄHLE ACU ODER TECHNIKER ZUM BAUEN", 15, Palette.UiTextLight, TextAlignmentOptions.TopLeft);
 
             var cmdBtn = CreateButton(infoPanel, "JumpAcuBtn", "ACU [Tab]", Palette.PlayerDark, Palette.PlayerPrimary, () => RtsPlayerController.Instance?.SelectCommander());
-            PlaceButton(cmdBtn, new Vector2(12f, 12f), new Vector2(106f, 44f));
+            PlaceButton(cmdBtn, new Vector2(12f, 12f), new Vector2(114f, 44f));
 
-            var ovBtn = CreateButton(infoPanel, "OverchargeBtn", "OVERCHARGE [O]", Palette.PlayerDark, Palette.EnergyAccent, () => RtsPlayerController.Instance?.BeginOverchargeTargeting());
-            PlaceButton(ovBtn, new Vector2(124f, 12f), new Vector2(148f, 44f));
-            _overchargeLabel = ovBtn.GetComponentInChildren<TextMeshProUGUI>();
+            var idleBtn = CreateButton(infoPanel, "IdleEngBtn", "TECHNIKER [.]", Palette.PlayerDark, Palette.AlloyAccent, () => RtsPlayerController.Instance?.SelectIdleEngineer());
+            PlaceButton(idleBtn, new Vector2(132f, 12f), new Vector2(126f, 44f));
 
-            _contextActionButton = CreateButton(infoPanel, "ContextBtn", "UPGRADE [U]", Palette.AlloyAccent, Palette.ShadowDeep, OnContextActionClicked);
-            PlaceButton(_contextActionButton, new Vector2(278f, 12f), new Vector2(100f, 44f));
-            _contextActionLabel = _contextActionButton.GetComponentInChildren<TextMeshProUGUI>();
+            var recBtn = CreateButton(infoPanel, "ReclaimBtn", "RECLAIM [R]", Palette.PlayerDark, Palette.CivilianAccent, () => RtsPlayerController.Instance?.ReclaimNearestWithSelected());
+            PlaceButton(recBtn, new Vector2(264f, 12f), new Vector2(114f, 44f));
 
-            // Right Tabbed SupCom Command Area
-            var cmdArea = CreatePanel("TabbedCommandArea", deck, Palette.UiPanelAlt, Palette.UiBorder);
-            cmdArea.anchorMin = new Vector2(0f, 0f);
-            cmdArea.anchorMax = new Vector2(1f, 1f);
-            cmdArea.pivot = new Vector2(0f, 0.5f);
-            cmdArea.anchoredPosition = new Vector2(414f, 0f);
-            cmdArea.sizeDelta = new Vector2(-426f, -18f);
+            // Right Context-Sensitive SupCom Grid
+            var ctxPanel = CreatePanel("ContextCommandArea", deck, Palette.UiPanelAlt, Palette.UiBorder);
+            ctxPanel.anchorMin = new Vector2(0f, 0f);
+            ctxPanel.anchorMax = new Vector2(1f, 1f);
+            ctxPanel.pivot = new Vector2(0f, 0.5f);
+            ctxPanel.anchoredPosition = new Vector2(414f, 0f);
+            ctxPanel.sizeDelta = new Vector2(-426f, -18f);
 
-            // 4 Domain Tabs + Tech Upgrade Button
-            string[] tabLabels = { "1. BAUEN (1-8)", "2. LAND-ARMEE", "3. LUFT & MARINE", "4. EXPERIMENTALS (T4)" };
-            for (int t = 0; t < 4; t++)
-            {
-                int idx = t;
-                var tb = CreateButton(cmdArea, $"Tab_{t}", tabLabels[t], Palette.UiPanel, Palette.UiTextLight, () => SwitchDeckTab(idx));
-                var r = tb.GetComponent<RectTransform>();
-                r.anchorMin = new Vector2(0f, 1f);
-                r.anchorMax = new Vector2(0f, 1f);
-                r.pivot = new Vector2(0f, 1f);
-                r.anchoredPosition = new Vector2(12f + t * 228f, -10f);
-                r.sizeDelta = new Vector2(220f, 36f);
-                _tabBtnImages[t] = tb.GetComponent<UnityEngine.UI.Image>();
-            }
+            _contextHeaderText = CreateLabel(ctxPanel, "ContextHeader", new Vector2(14f, -8f), new Vector2(1400f, 26f),
+                "SUPREME COMMANDER BAUMENÜ — KONTEXTSENSITIV", 15, Palette.EnergyAccent, TextAlignmentOptions.Left);
 
-            var techBtn = CreateButton(cmdArea, "TechUpgradeBtn", "TECH 2 FREISCHALTEN (500E / 260A)", Palette.PlayerPrimary, Palette.ShadowDeep, () => MatchSimulation.Instance?.UpgradeGlobalTechTier());
-            var tRect = techBtn.GetComponent<RectTransform>();
-            tRect.anchorMin = new Vector2(1f, 1f);
-            tRect.anchorMax = new Vector2(1f, 1f);
-            tRect.pivot = new Vector2(1f, 1f);
-            tRect.anchoredPosition = new Vector2(-12f, -10f);
-            tRect.sizeDelta = new Vector2(360f, 36f);
-            _techButtonLabel = techBtn.GetComponentInChildren<TextMeshProUGUI>();
-
-            // Tab 0: Build Structures (1-8)
-            _tabBuild = CreateTabContainer("TabBuild", cmdArea);
-            AddBuildBtn(_tabBuild, "1 REAKTOR\n+40 E/s", new Vector2(12f, -54f), 174f, Palette.EnergyAccent, UnitArchetype.PowerGenerator);
-            AddBuildBtn(_tabBuild, "2 LEGIERUNG\nNur Knoten", new Vector2(194f, -54f), 174f, Palette.AlloyAccent, UnitArchetype.AlloyExtractor);
-            AddBuildBtn(_tabBuild, "3 LAND-FABRIK\nBoden-Truppen", new Vector2(376f, -54f), 174f, Palette.PlayerPrimary, UnitArchetype.LandFactory);
-            AddBuildBtn(_tabBuild, "4 LUFT-FABRIK\nDrohnen & Bomber", new Vector2(558f, -54f), 174f, Palette.SelectionRing, UnitArchetype.AirFactory);
-            AddBuildBtn(_tabBuild, "5 MARINE-WERFT\nNur Küstenwasser!", new Vector2(740f, -54f), 174f, Palette.BuildingGlass, UnitArchetype.NavalShipyard);
-            AddBuildBtn(_tabBuild, "6 ABWEHR-TURM\nT1–T3 Upgrade", new Vector2(922f, -54f), 174f, Palette.PlayerSecondary, UnitArchetype.DefenseTurret);
-            AddBuildBtn(_tabBuild, "7 KUPPELSCHILD\nT2 Schutzdom", new Vector2(1104f, -54f), 174f, Palette.SelectionRing, UnitArchetype.ShieldGenerator);
-            AddBuildBtn(_tabBuild, "8 BIO-RADAR\nEvo-Frühwarnung", new Vector2(1286f, -54f), 174f, Palette.CivilianAccent, UnitArchetype.BioScanner);
-
-            // Tab 1: Land Army
-            _tabLand = CreateTabContainer("TabLand", cmdArea);
-            AddUnitBtn(_tabLand, "T1 PIONIER\nBaut / Sprengt | 70E/32A", new Vector2(12f, -54f), 232f, Palette.UiPanel, Palette.AlloyAccent, UnitArchetype.Pioneer);
-            AddUnitBtn(_tabLand, "T1 PULS-BOTS\nSchnell | 60E/28A", new Vector2(252f, -54f), 232f, Palette.UiPanel, Palette.PlayerSecondary, UnitArchetype.RifleSquad);
-            AddUnitBtn(_tabLand, "T1 KAMPFPANZER\nAllrounder | 110E/55A", new Vector2(492f, -54f), 232f, Palette.UiPanel, Palette.PlayerPrimary, UnitArchetype.LightTank);
-            AddUnitBtn(_tabLand, "T2 HORDEN-BRECHER\nAoE-Feuer | 220E/100A", new Vector2(732f, -54f), 232f, Palette.UiPanel, Palette.AlloyAccent, UnitArchetype.FlameTank);
-            AddUnitBtn(_tabLand, "T3 STURM-MECH\nSchild-Mech | 450E/200A", new Vector2(972f, -54f), 232f, Palette.UiPanel, Palette.EnergyAccent, UnitArchetype.SiegeMech);
-            AddUnitBtn(_tabLand, "T3 ARTILLERIE\nLangstrecke | 500E/230A", new Vector2(1212f, -54f), 232f, Palette.UiPanel, Palette.EnergyAccent, UnitArchetype.MobileArtillery);
-
-            // Tab 2: Air & Naval Fleet
-            _tabAirNaval = CreateTabContainer("TabAirNaval", cmdArea);
-            AddUnitBtn(_tabAirNaval, "T1 ABFANG-DROHNE\nLuft-Scout/Flak | 95E/42A", new Vector2(12f, -54f), 232f, Palette.UiPanel, Palette.SelectionRing, UnitArchetype.ScoutDrone);
-            AddUnitBtn(_tabAirNaval, "T2 KAMPF-GUNSHIP\nLuft-Boden | 290E/120A", new Vector2(252f, -54f), 232f, Palette.UiPanel, Palette.SelectionRing, UnitArchetype.Gunship);
-            AddUnitBtn(_tabAirNaval, "T3 PLASMA-BOMBER\nInsel-Bomber | 540E/240A", new Vector2(492f, -54f), 232f, Palette.UiPanel, Palette.EnergyAccent, UnitArchetype.PlasmaBomber);
-            AddUnitBtn(_tabAirNaval, "T1 KANONENBOOT\nKüsten-See | 120E/65A", new Vector2(742f, -54f), 228f, Palette.PlayerDark, Palette.BuildingGlass, UnitArchetype.PatrolBoat);
-            AddUnitBtn(_tabAirNaval, "T2 RAKETEN-FREGATTE\nKüsten-Arty | 320E/155A", new Vector2(978f, -54f), 228f, Palette.PlayerDark, Palette.BuildingGlass, UnitArchetype.MissileFrigate);
-            AddUnitBtn(_tabAirNaval, "T3 SCHLACHTKREUZER\nMega-Reichw. | 680E/340A", new Vector2(1214f, -54f), 230f, Palette.PlayerDark, Palette.EnergyAccent, UnitArchetype.BattleCruiser);
-
-            // Tab 3: Experimentals (T4)
-            _tabExp = CreateTabContainer("TabExp", cmdArea);
-            AddUnitBtn(_tabExp, "EXP PURIFIER COLOSSUS (T4)\nDirectorate Festungs-Mech | 1350E/640A", new Vector2(12f, -54f), 352f, Palette.PlayerDark, Palette.FactionDirectoratePrimary, UnitArchetype.ExpTitanAegis);
-            AddUnitBtn(_tabExp, "EXP ARACHNO-KRAKEN (T4)\nHelix Amphibien-Spinne | 1450E/620A", new Vector2(374f, -54f), 352f, Palette.PlayerDark, Palette.FactionHelixAccent, UnitArchetype.ExpArachnoKraken);
-            AddUnitBtn(_tabExp, "EXP CELESTIAL HALO (T4)\nSolaris Luftfestung | 1600E/600A", new Vector2(736f, -54f), 352f, Palette.PlayerDark, Palette.FactionSolarisAccent, UnitArchetype.ExpValkyrie);
-            AddUnitBtn(_tabExp, "EXP HELLFIRE SOVEREIGN (T4)\nSuper-Belagerung | 1750E/720A", new Vector2(1098f, -54f), 352f, Palette.PlayerDark, Palette.AlloyAccent, UnitArchetype.ExpHellfire);
-
-            SwitchDeckTab(0);
+            var gridGo = new GameObject("DynamicActionGrid");
+            _dynamicActionGrid = gridGo.AddComponent<RectTransform>();
+            _dynamicActionGrid.SetParent(ctxPanel, false);
+            _dynamicActionGrid.anchorMin = new Vector2(0f, 0f);
+            _dynamicActionGrid.anchorMax = new Vector2(1f, 1f);
+            _dynamicActionGrid.offsetMin = new Vector2(12f, 10f);
+            _dynamicActionGrid.offsetMax = new Vector2(-12f, -38f);
         }
 
         private void BuildTacticalMinimap(RectTransform hudRect)
@@ -495,10 +435,10 @@ namespace OutbreakCommander.UI
             mapPanel.anchorMin = new Vector2(1f, 0f);
             mapPanel.anchorMax = new Vector2(1f, 0f);
             mapPanel.pivot = new Vector2(1f, 0f);
-            mapPanel.anchoredPosition = new Vector2(-14f, 206f);
-            mapPanel.sizeDelta = new Vector2(216f, 232f);
+            mapPanel.anchoredPosition = new Vector2(-14f, 218f);
+            mapPanel.sizeDelta = new Vector2(224f, 240f);
 
-            CreateLabel(mapPanel, "MapTitle", new Vector2(8f, -4f), new Vector2(200f, 20f), "TAKTIK-RADAR (KLICK)", 12, Palette.UiTextMuted, TextAlignmentOptions.Center);
+            CreateLabel(mapPanel, "MapTitle", new Vector2(8f, -4f), new Vector2(208f, 20f), "600m TAKTIK-RADAR (KLICK)", 12, Palette.UiTextMuted, TextAlignmentOptions.Center);
 
             var rawGo = new GameObject("MinimapImage");
             var rRect = rawGo.AddComponent<RectTransform>();
@@ -507,14 +447,13 @@ namespace OutbreakCommander.UI
             rRect.anchorMax = new Vector2(0.5f, 0f);
             rRect.pivot = new Vector2(0.5f, 0f);
             rRect.anchoredPosition = new Vector2(0f, 8f);
-            rRect.sizeDelta = new Vector2(198f, 198f);
+            rRect.sizeDelta = new Vector2(206f, 206f);
 
             _minimapImage = rawGo.AddComponent<UnityEngine.UI.RawImage>();
-            _minimapTex = new Texture2D(110, 110, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-            _minimapPixels = new Color32[110 * 110];
+            _minimapTex = new Texture2D(150, 150, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+            _minimapPixels = new Color32[150 * 150];
             _minimapImage.texture = _minimapTex;
 
-            // Click on minimap to jump camera!
             var trigger = rawGo.AddComponent<EventTrigger>();
             var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
             entry.callback.AddListener(ev =>
@@ -524,35 +463,191 @@ namespace OutbreakCommander.UI
                 {
                     float nx = Mathf.Clamp01((local.x / rRect.rect.width) + 0.5f);
                     float nz = Mathf.Clamp01((local.y / rRect.rect.height) + 0.5f);
-                    Vector3 world = new Vector3(Mathf.Lerp(-110f, 110f, nx), 0f, Mathf.Lerp(-110f, 110f, nz));
+                    Vector3 world = new Vector3(Mathf.Lerp(-300f, 300f, nx), 0f, Mathf.Lerp(-300f, 300f, nz));
                     StrategicCameraController.Instance?.FocusOn(world);
                 }
             });
             trigger.triggers.Add(entry);
         }
 
-        private void SwitchDeckTab(int index)
+        private void RebuildContextButtonsIfNeeded()
         {
-            _activeTab = index;
-            _tabBuild.SetActive(index == 0);
-            _tabLand.SetActive(index == 1);
-            _tabAirNaval.SetActive(index == 2);
-            _tabExp.SetActive(index == 3);
+            var ctrl = RtsPlayerController.Instance;
+            var sim = MatchSimulation.Instance;
+            if (ctrl == null || sim == null) return;
 
-            for (int i = 0; i < 4; i++)
+            string sig = ComputeContextSignature(ctrl, sim);
+            if (sig == _lastContextSignature) return;
+            _lastContextSignature = sig;
+
+            for (int i = 0; i < _dynamicButtons.Count; i++) Destroy(_dynamicButtons[i]);
+            _dynamicButtons.Clear();
+
+            int col = 0;
+            int row = 0;
+            void AddSlot(string label, Color bg, Color txt, UnityEngine.Events.UnityAction act)
             {
-                if (_tabBtnImages[i] != null)
-                    _tabBtnImages[i].color = (i == index) ? Palette.PlayerDark : Palette.UiPanel;
+                float w = 172f;
+                float h = 62f;
+                float x = col * (w + 8f);
+                float y = -row * (h + 8f);
+                var btn = CreateButton(_dynamicActionGrid, $"CtxBtn_{col}_{row}", label, bg, txt, act);
+                var r = btn.GetComponent<RectTransform>();
+                r.anchorMin = new Vector2(0f, 1f);
+                r.anchorMax = new Vector2(0f, 1f);
+                r.pivot = new Vector2(0f, 1f);
+                r.anchoredPosition = new Vector2(x, y);
+                r.sizeDelta = new Vector2(w, h);
+                _dynamicButtons.Add(btn.gameObject);
+
+                col++;
+                if (col >= 8) { col = 0; row++; }
             }
+
+            if (ctrl.SelectedBridge != null)
+            {
+                var b = ctrl.SelectedBridge;
+                _contextHeaderText.text = $"BRÜCKEN-KONTROLLE: {b.DisplayName.ToUpper()}";
+                AddSlot(b.IsIntact ? "C4 SPRENGEN [B]\n600E / 120M" : "PONTON BAUEN [B]\n1200E / 350M",
+                    b.IsIntact ? Palette.UiDanger : Palette.PlayerPrimary, Palette.UiTextLight, () => ctrl.ToggleSelectedBridge());
+                return;
+            }
+
+            if (ctrl.SelectedDistrict != null)
+            {
+                var d = ctrl.SelectedDistrict;
+                _contextHeaderText.text = $"STADT-SEKTOR: {d.DistrictName.ToUpper()}";
+                if (!d.IsEvacuated && !d.IsFallen)
+                    AddSlot("LUFT-EVAKUIERUNG\n1200E / 220M", Palette.CivilianAccent, Palette.ShadowDeep, () => ctrl.EvacuateSelectedDistrict());
+                return;
+            }
+
+            // 1. Builder (ACU or T1/T2/T3 Engineer) Selected -> Context-Sensitive Build Menu!
+            int bTier = ctrl.GetHighestSelectedBuilderTier();
+            if (bTier >= 1)
+            {
+                bool hasAcu = ctrl.SelectedUnits.Exists(u => u.Archetype == UnitArchetype.Commander);
+                _contextHeaderText.text = hasAcu
+                    ? $"ACU COMMANDER (TECH {bTier} BAUMENÜ • SHIFT = BAUKETTE • RECHTSKLICK BAUM/FELS = RECLAIM)"
+                    : $"TECHNIKER (TECH {bTier} BAUMENÜ • SHIFT = BAUKETTE • RECHTSKLICK FABRIK = ASSIST)";
+
+                // Row 1: T1 Core Economy & 3 Domain Factories
+                AddSlot("1 MASSE-EXTRAKTOR\n36M / 360E", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.AlloyExtractor));
+                AddSlot("2 T1 ENERGIE-GEN\n75M / 750E", Palette.UiPanel, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGenerator));
+                AddSlot("3 MASSESPEICHER\n+500M & +12.5% Adj", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.MassStorage));
+                AddSlot("4 ENERGIESPEICHER\n+5000E Kapazität", Palette.UiPanel, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.EnergyStorage));
+                AddSlot("5 LAND-FABRIK\n220M / 1800E", Palette.UiPanel, Palette.PlayerPrimary, () => ctrl.BeginBuildPlacement(UnitArchetype.LandFactory));
+                AddSlot("6 LUFT-FABRIK\n240M / 2100E", Palette.UiPanel, Palette.SelectionRing, () => ctrl.BeginBuildPlacement(UnitArchetype.AirFactory));
+                AddSlot("7 MARINE-WERFT\nKüste | 280M", Palette.UiPanel, Palette.BuildingGlass, () => ctrl.BeginBuildPlacement(UnitArchetype.NavalShipyard));
+                AddSlot("8 T1 ABWEHR-TURM\n190M / 1400E", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.BeginBuildPlacement(UnitArchetype.DefenseTurret));
+
+                // Row 2: Radar + Tier-gated T2/T3/T4 Buildings + ACU Self-Upgrades!
+                AddSlot("T1 BIO-RADAR\nEvo-Intel | 110M", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.BioScanner));
+
+                if (bTier >= 2)
+                {
+                    AddSlot("T2 KRAFTWERK\n+260 E/s | 620M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGeneratorT2));
+                    AddSlot("T2 KUPPELSCHILD\n480M / 3800E", Palette.PlayerDark, Palette.SelectionRing, () => ctrl.BeginBuildPlacement(UnitArchetype.ShieldGenerator));
+                }
+                if (bTier >= 3)
+                {
+                    AddSlot("T3 FUSION (+1200E)\n1850M / 14kE", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGeneratorT3));
+                    var sigExp = sim.LocalFaction.SignatureExperimental;
+                    AddSlot($"T4 {sim.LocalFaction.ExperimentalName}\nDirektbau!", Palette.PlayerDark, sim.LocalFaction.AccentColor, () => ctrl.BeginBuildPlacement(sigExp));
+                    AddSlot("T4 HELLFIRE ARTY\n3800M / 30kE", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.ExpHellfire));
+                }
+
+                if (hasAcu && sim.LocalCommander != null)
+                {
+                    var acu = sim.LocalCommander;
+                    AddSlot("OVERCHARGE [O]\nPlasma-Fläche", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginOverchargeTargeting());
+                    if (acu.AcuEngineeringTier < 3 && !acu.IsUpgrading)
+                        AddSlot($"ACU → T{acu.AcuEngineeringTier + 1} SUITE\nEigen-Upgrade", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.TriggerAcuUpgrade(AcuUpgradeType.EngineeringSuite));
+                    if (!acu.AcuHasHeavyWeapon && !acu.IsUpgrading)
+                        AddSlot("ACU WAFFEN-UP\n+65% DMG & Splash", Palette.AlloyAccent, Palette.ShadowDeep, () => ctrl.TriggerAcuUpgrade(AcuUpgradeType.HeavyWeapon));
+                    if (!acu.AcuHasPersonalShield && !acu.IsUpgrading)
+                        AddSlot("ACU SCHILD-DOM\n+2200 Schild", Palette.SelectionRing, Palette.ShadowDeep, () => ctrl.TriggerAcuUpgrade(AcuUpgradeType.PersonalShield));
+                }
+                return;
+            }
+
+            // 2. Single Factory Selected -> Domain & Tier-Specific Production + T1->T2->T3 Self-Upgrade!
+            if (ctrl.SelectedUnits.Count == 1 && ctrl.SelectedUnits[0].IsFactory)
+            {
+                var f = ctrl.SelectedUnits[0];
+                _contextHeaderText.text = $"{f.Stats.DisplayName.ToUpper()} (TECH {f.UpgradeTier} • BP {f.EffectiveBuildPower:0} • RECHTSKLICK = SAMMELPUNKT)";
+
+                if (f.Archetype == UnitArchetype.LandFactory)
+                {
+                    AddSlot("T1 TECHNIKER\nBaut T1 | 52M", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.Pioneer));
+                    AddSlot("T1 PULS-BOTS\n48M / 240E", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.RifleSquad));
+                    AddSlot("T1 KAMPFPANZER\n84M / 420E", Palette.UiPanel, Palette.PlayerPrimary, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.LightTank));
+                    if (f.UpgradeTier >= 2)
+                    {
+                        AddSlot("T2 TECHNIKER\nBaut T2 | 130M", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT2));
+                        AddSlot("T2 HORDEN-BRECHER\n260M / 1400E", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.FlameTank));
+                    }
+                    if (f.UpgradeTier >= 3)
+                    {
+                        AddSlot("T3 TECHNIKER\nBaut T3/T4 | 310M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT3));
+                        AddSlot("T3 STURM-MECH\n720M / 4800E", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.SiegeMech));
+                        AddSlot("T3 ARTILLERIE\n820M / 5400E", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.MobileArtillery));
+                    }
+                }
+                else if (f.Archetype == UnitArchetype.AirFactory)
+                {
+                    AddSlot("T1 TECHNIKER\n52M", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.Pioneer));
+                    AddSlot("T1 ABFANG-DROHNE\n70M / 650E", Palette.UiPanel, Palette.SelectionRing, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.ScoutDrone));
+                    if (f.UpgradeTier >= 2)
+                    {
+                        AddSlot("T2 TECHNIKER\n130M", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT2));
+                        AddSlot("T2 KAMPF-GUNSHIP\n300M / 2600E", Palette.PlayerDark, Palette.SelectionRing, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.Gunship));
+                    }
+                    if (f.UpgradeTier >= 3)
+                    {
+                        AddSlot("T3 TECHNIKER\n310M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT3));
+                        AddSlot("T3 PLASMA-BOMBER\n920M / 8200E", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.PlasmaBomber));
+                    }
+                }
+                else if (f.Archetype == UnitArchetype.NavalShipyard)
+                {
+                    AddSlot("T1 KANONENBOOT\n145M / 1100E", Palette.UiPanel, Palette.BuildingGlass, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.PatrolBoat));
+                    if (f.UpgradeTier >= 2)
+                        AddSlot("T2 RAKETEN-FREGATTE\n480M / 3600E", Palette.PlayerDark, Palette.BuildingGlass, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.MissileFrigate));
+                    if (f.UpgradeTier >= 3)
+                        AddSlot("T3 SCHLACHTKREUZER\n1450M / 11.5kE", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.BattleCruiser));
+                }
+
+                if (f.CanUpgradeTier())
+                {
+                    f.GetTierUpgradeCosts(out float e, out float m, out _);
+                    AddSlot($"FABRIK → TECH {f.UpgradeTier + 1} [U]\n{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
+                }
+                AddSlot(f.RepeatProduction ? "ENDLOS-BAU: AN" : "ENDLOS-BAU: AUS", f.RepeatProduction ? Palette.CivilianAccent : Palette.UiPanel, f.RepeatProduction ? Palette.ShadowDeep : Palette.UiTextLight, () => ctrl.ToggleFactoryRepeat());
+                return;
+            }
+
+            // 3. Mass Extractor or Turret Selected -> Self-Upgrade T1->T2->T3!
+            if (ctrl.SelectedUnits.Count >= 1 && ctrl.SelectedUnits[0].CanUpgradeTier())
+            {
+                var u = ctrl.SelectedUnits[0];
+                _contextHeaderText.text = $"{u.Stats.DisplayName.ToUpper()} (TECH {u.UpgradeTier} • ADJACENCY: +{Mathf.Min(4, u.AdjacentMassStorages) * 12.5f:0}% MASSE)";
+                u.GetTierUpgradeCosts(out float e, out float m, out _);
+                AddSlot($"AUF TECH {u.UpgradeTier + 1} [U]\n{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
+                return;
+            }
+
+            // 4. Default / Combat Force Selected
+            _contextHeaderText.text = "TIPP: WÄHLE DEINEN ACU [Tab] ODER EINEN TECHNIKER [.], UM T1–T3 GEBÄUDE & FABRIKEN ZU BAUEN!";
         }
 
-        private GameObject CreateTabContainer(string name, RectTransform parent)
+        private static string ComputeContextSignature(RtsPlayerController ctrl, MatchSimulation sim)
         {
-            var go = new GameObject(name);
-            var r = go.AddComponent<RectTransform>();
-            r.SetParent(parent, false);
-            Stretch(r);
-            return go;
+            if (ctrl.SelectedBridge != null) return $"B_{ctrl.SelectedBridge.BridgeId}_{ctrl.SelectedBridge.IsIntact}";
+            if (ctrl.SelectedDistrict != null) return $"D_{ctrl.SelectedDistrict.DistrictId}_{ctrl.SelectedDistrict.IsEvacuated}";
+            if (ctrl.SelectedUnits.Count == 0) return "NONE";
+            var u = ctrl.SelectedUnits[0];
+            return $"U_{ctrl.SelectedUnits.Count}_{u.UnitId}_{u.Archetype}_{u.UpgradeTier}_{u.AcuEngineeringTier}_{u.AcuHasHeavyWeapon}_{u.AcuHasPersonalShield}_{u.IsUpgrading}_{u.RepeatProduction}_{ctrl.GetHighestSelectedBuilderTier()}";
         }
 
         private void BuildPauseScreen(Transform root)
@@ -668,16 +763,13 @@ namespace OutbreakCommander.UI
 
                 var sim = MatchSimulation.Instance;
                 var loop = GameLoop.Instance;
-                int civAlive = sim != null ? sim.TotalCiviliansAlive : 0;
-                int civMax = sim != null ? sim.TotalCiviliansMax : 0;
-                int evos = sim != null && sim.EvolutionManager != null ? sim.EvolutionManager.ActiveEvolutions.Count : 0;
                 int mins = loop != null ? Mathf.FloorToInt(loop.MatchElapsedSeconds / 60f) : 0;
                 int secs = loop != null ? Mathf.FloorToInt(loop.MatchElapsedSeconds % 60f) : 0;
 
                 _endSummaryText.text =
                     $"{loop?.EndReason}\n\n" +
-                    $"Fraktion: {FactionDefinitions.Current.Name}   •   Zivilisten: {civAlive} / {civMax}\n" +
-                    $"Zombies eliminiert: {loop?.ZombiesKilled ?? 0}   •   Evolutionen: {evos}   •   Zeit: {mins:00}:{secs:00}";
+                    $"Fraktion: {FactionDefinitions.Current.Name}   •   Zivilisten: {sim?.TotalCiviliansAlive ?? 0} / {sim?.TotalCiviliansMax ?? 0}\n" +
+                    $"Zombies eliminiert: {loop?.ZombiesKilled ?? 0}   •   Zeit: {mins:00}:{secs:00}";
             }
         }
 
@@ -712,15 +804,6 @@ namespace OutbreakCommander.UI
             _milestonePanel.gameObject.SetActive(false);
         }
 
-        private void OnContextActionClicked()
-        {
-            var ctrl = RtsPlayerController.Instance;
-            if (ctrl == null) return;
-            if (ctrl.SelectedBridge != null) ctrl.ToggleSelectedBridge();
-            else if (ctrl.SelectedDistrict != null) ctrl.EvacuateSelectedDistrict();
-            else ctrl.UpgradeSelectedStructures();
-        }
-
         private void Update()
         {
             var loop = GameLoop.Instance;
@@ -742,7 +825,8 @@ namespace OutbreakCommander.UI
             }
 
             UpdateTopBar();
-            UpdateBottomDeck();
+            UpdateSelectionInfo();
+            RebuildContextButtonsIfNeeded();
             UpdateSelectionBoxVisual();
 
             _minimapRefreshTimer -= Time.unscaledDeltaTime;
@@ -760,16 +844,16 @@ namespace OutbreakCommander.UI
             var grid = sim.MapGrid;
 
             Color32 cOcean = Palette.OceanDeep;
-            Color32 cLand = Palette.GroundUrban;
+            Color32 cLand = Palette.GroundPark;
             Color32 cBridge = Palette.BridgeDeck;
             Color32 cBlown = Palette.UiDanger;
 
-            for (int z = 0; z < 110; z++)
+            for (int z = 0; z < 150; z++)
             {
-                for (int x = 0; x < 110; x++)
+                for (int x = 0; x < 150; x++)
                 {
                     var t = grid.GetCell(x, z);
-                    _minimapPixels[z * 110 + x] = t switch
+                    _minimapPixels[z * 150 + x] = t switch
                     {
                         CellTerrain.Land => cLand,
                         CellTerrain.Road => cLand,
@@ -786,12 +870,12 @@ namespace OutbreakCommander.UI
                 for (int dz = -r; dz <= r; dz++)
                     for (int dx = -r; dx <= r; dx++)
                         if (grid.InBounds(c.x + dx, c.y + dz))
-                            _minimapPixels[(c.y + dz) * 110 + (c.x + dx)] = col;
+                            _minimapPixels[(c.y + dz) * 150 + (c.x + dx)] = col;
             }
 
-            Color32 cAlloy = Palette.AlloyAccent;
+            Color32 cMass = Palette.AlloyAccent;
             for (int i = 0; i < sim.AlloyDeposits.Count; i++)
-                if (!sim.AlloyDeposits[i].IsClaimed) Dot(sim.AlloyDeposits[i].transform.position, cAlloy, 1);
+                if (!sim.AlloyDeposits[i].IsClaimed) Dot(sim.AlloyDeposits[i].transform.position, cMass, 1);
 
             for (int i = 0; i < sim.Districts.Count; i++)
                 Dot(sim.Districts[i].transform.position, sim.Districts[i].IsFallen ? (Color32)Palette.UiDanger : (Color32)Palette.CivilianAccent, 2);
@@ -799,7 +883,7 @@ namespace OutbreakCommander.UI
             Color32 cPlayer = sim.LocalFaction.PrimaryColor;
             for (int i = 0; i < sim.Units.Count; i++)
                 if (sim.Units[i] != null && sim.Units[i].IsAlive)
-                    Dot(sim.Units[i].transform.position, sim.Units[i].Archetype == UnitArchetype.Commander ? (Color32)Palette.EnergyAccent : cPlayer, sim.Units[i].Stats.TechTier >= 4 ? 2 : 1);
+                    Dot(sim.Units[i].transform.position, sim.Units[i].Archetype == UnitArchetype.Commander ? (Color32)Palette.EnergyAccent : cPlayer, sim.Units[i].Stats.IsExperimental ? 2 : 1);
 
             Color32 cZombie = Palette.ZombieRunner;
             var zs = sim.HordeManager?.ActiveZombies;
@@ -822,16 +906,19 @@ namespace OutbreakCommander.UI
             var eco = sim.LocalEconomy;
 
             float dt = Time.deltaTime;
+            _displayMassRatio = Mathf.Lerp(_displayMassRatio, eco.MassStored / Mathf.Max(1f, eco.MassCapacity), dt * 6f);
             _displayEnergyRatio = Mathf.Lerp(_displayEnergyRatio, eco.EnergyStored / Mathf.Max(1f, eco.EnergyCapacity), dt * 6f);
-            _displayAlloyRatio = Mathf.Lerp(_displayAlloyRatio, eco.AlloyStored / Mathf.Max(1f, eco.AlloyCapacity), dt * 6f);
 
+            _massFill.fillAmount = Mathf.Clamp01(_displayMassRatio);
             _energyFill.fillAmount = Mathf.Clamp01(_displayEnergyRatio);
-            _alloyFill.fillAmount = Mathf.Clamp01(_displayAlloyRatio);
 
+            string mNet = eco.MassNet >= 0f ? $"+{eco.MassNet:0.0}" : $"{eco.MassNet:0.0}";
             string eNet = eco.EnergyNet >= 0f ? $"+{eco.EnergyNet:0}" : $"{eco.EnergyNet:0}";
-            string aNet = eco.AlloyNet >= 0f ? $"+{eco.AlloyNet:0}" : $"{eco.AlloyNet:0}";
-            _energyText.text = $"ENERGIE {eco.EnergyStored:0}/{eco.EnergyCapacity:0} ({eNet}/s) {(eco.Efficiency * 100f):0}%";
-            _alloyText.text = $"LEGIERUNG {eco.AlloyStored:0}/{eco.AlloyCapacity:0} ({aNet}/s)";
+            string stallTag = eco.IsEnergyStalled ? " [STALL!]" : $" {(eco.Efficiency * 100f):0}%";
+
+            _massText.text = $"MASSE {eco.MassStored:0}/{eco.MassCapacity:0} ({mNet}/s)";
+            _energyText.text = $"ENERGIE {eco.EnergyStored:0}/{eco.EnergyCapacity:0} ({eNet}/s){stallTag}";
+            _energyText.color = eco.IsEnergyStalled ? Palette.UiDanger : Palette.EnergyAccent;
 
             _civiliansText.text = $"STADT-EINWOHNER\n{sim.TotalCiviliansAlive} / {sim.TotalCiviliansMax} LEBEND";
 
@@ -840,7 +927,7 @@ namespace OutbreakCommander.UI
             {
                 _displayHiveRatio = Mathf.Lerp(_displayHiveRatio, hive.CurrentHp / Mathf.Max(1f, hive.MaxHp), dt * 6f);
                 _hiveFill.fillAmount = Mathf.Clamp01(_displayHiveRatio);
-                _hiveText.text = $"ZIEL: URSPRUNGS-NEST {hive.CurrentHp:0}/{hive.MaxHp:0}";
+                _hiveText.text = $"URSPRUNGS-NEST {hive.CurrentHp:0}/{hive.MaxHp:0}";
             }
 
             var evo = sim.EvolutionManager;
@@ -848,7 +935,7 @@ namespace OutbreakCommander.UI
             {
                 bool hasScanner = sim.HasActiveBioScanner();
                 string nextLine = evo.UpcomingEvolution.HasValue
-                    ? (hasScanner ? $"NÄCHSTE: {evo.UpcomingEvolution.Value.Title} ({evo.TimeUntilNextEvolution:0}s)" : $"MUTATION IN {evo.TimeUntilNextEvolution:0}s (Bio-Radar bauen)")
+                    ? (hasScanner ? $"NÄCHSTE: {evo.UpcomingEvolution.Value.Title} ({evo.TimeUntilNextEvolution:0}s)" : $"MUTATION IN {evo.TimeUntilNextEvolution:0}s (Bio-Radar)")
                     : "ALLE APEX-MUTATIONEN AKTIV";
 
                 var sb = new StringBuilder();
@@ -872,60 +959,48 @@ namespace OutbreakCommander.UI
                 _zoomModeText.text = cam.IsStrategicIconMode ? $"TAKTIK-ICONS\n{cam.CurrentHeight:0}m" : $"3D ANSICHT\n{cam.CurrentHeight:0}m";
         }
 
-        private void UpdateBottomDeck()
+        private void UpdateSelectionInfo()
         {
             var sim = MatchSimulation.Instance;
             var ctrl = RtsPlayerController.Instance;
             if (sim == null || ctrl == null) return;
 
-            _techButtonLabel.text = sim.UnlockedTechTier switch
-            {
-                1 => "TECH 2 FREISCHALTEN (500E / 260A)",
-                2 => "TECH 3 & T4 EXP (1100E / 540A)",
-                _ => "TECH 3 + EXPERIMENTALS AKTIV"
-            };
-
-            _overchargeLabel.text = sim.OverchargeCooldown > 0.1f ? $"OVERCHARGE ({sim.OverchargeCooldown:0}s)" : "OVERCHARGE [O]";
-
             if (ctrl.SelectedBridge != null)
             {
                 var b = ctrl.SelectedBridge;
-                _selectionInfoText.text = $"{b.DisplayName.ToUpper()}\nStatus: {(b.IsIntact ? "INTAKT — Zombies können queren" : "GESPRENGT — Boden-Horde gestoppt")}";
-                _contextActionLabel.text = b.IsIntact ? "SPRENGEN [B]" : "BAUEN [B]";
+                _selectionInfoText.text = $"{b.DisplayName.ToUpper()}\nStatus: {(b.IsIntact ? "INTAKT" : "GESPRENGT (Boden-Horde gestoppt)")}";
             }
             else if (ctrl.SelectedDistrict != null)
             {
                 var d = ctrl.SelectedDistrict;
                 _selectionInfoText.text = $"{d.DistrictName.ToUpper()}\nEinwohner: {d.CiviliansAlive}/{d.MaxCivilians} | Bonus: +{d.EnergySupportPerSec:0} E/s";
-                _contextActionLabel.text = d.IsEvacuated ? "EVAKUIERT" : "EVAKUIEREN";
             }
             else if (ctrl.SelectedUnits.Count == 1)
             {
                 var u = ctrl.SelectedUnits[0];
+                string extra = u.IsUpgrading ? $"\nUPGRADE LÄUFT: {(u.UpgradeProgress * 100f):0}%"
+                    : (!u.IsConstructed ? $"\nBAUPLAN: {(u.BuildProgress * 100f):0}% (Techniker nötig!)"
+                    : (u.IsFactory && u.ProductionQueue.Count > 0 ? $"\nPRODUZIERT: {u.ProductionQueue.Peek()} ({(u.CurrentProductionProgress * 100f):0}%)"
+                    : (u.Archetype == UnitArchetype.AlloyExtractor ? $"\nERTRAG: +{u.EffectiveMassIncome:0.0} M/s (Adj: {u.AdjacentMassStorages}/4 Speicher)"
+                    : (u.Stats.CanBuild ? $"\nBUILD POWER: {u.EffectiveBuildPower:0} | TECH-STUFE: T{u.EffectiveBuilderTier}" : ""))));
+
                 string vet = u.VeteranRank > 0 ? $" ★{u.VeteranRank}" : "";
-                _selectionInfoText.text = $"{u.Stats.DisplayName} (T{u.UpgradeTier}){vet}\nHP: {u.CurrentHp:0}/{u.MaxHp:0} | Schild: {u.CurrentShield:0}/{u.MaxShield:0}";
-                _contextActionLabel.text = u.CanUpgradeTier() ? $"UP T{u.UpgradeTier + 1} [U]" : "UPGRADE [U]";
+                _selectionInfoText.text = $"{u.Stats.DisplayName} (T{u.UpgradeTier}){vet}\nHP: {u.CurrentHp:0}/{u.MaxHp:0} | Schild: {u.CurrentShield:0}/{u.MaxShield:0}{extra}";
             }
             else if (ctrl.SelectedUnits.Count > 1)
             {
-                _selectionInfoText.text = $"AUSWAHL: {ctrl.SelectedUnits.Count} EINHEITEN\nRechtsklick-Ziehen für SupCom-Linienformation";
-                _contextActionLabel.text = "UPGRADE [U]";
+                _selectionInfoText.text = $"AUSWAHL: {ctrl.SelectedUnits.Count} EINHEITEN\nRechtsklick-Ziehen: Formation | Rechtsklick Bauplan/Wald: Assist/Reclaim";
             }
             else
             {
-                _selectionInfoText.text = $"{sim.LocalFaction.Name} (Tech {sim.UnlockedTechTier}) | Zombies: {sim.HordeManager?.ActiveCount ?? 0}\nAusbruch: {sim.OutbreakIslandName} • Brücken per Klick sprengen";
-                _contextActionLabel.text = "UPGRADE [U]";
+                _selectionInfoText.text = $"{sim.LocalFaction.Name} | 600×600m Archipel\nAusbruch: {sim.OutbreakIslandName} • Zombies: {sim.HordeManager?.ActiveCount ?? 0}";
             }
         }
 
         private void UpdateSelectionBoxVisual()
         {
             var ctrl = RtsPlayerController.Instance;
-            if (ctrl == null || !ctrl.IsBoxSelecting)
-            {
-                _selectionBoxRect.gameObject.SetActive(false);
-                return;
-            }
+            if (ctrl == null || !ctrl.IsBoxSelecting) { _selectionBoxRect.gameObject.SetActive(false); return; }
             _selectionBoxRect.gameObject.SetActive(true);
             float scale = _canvas.scaleFactor > 0.001f ? _canvas.scaleFactor : 1f;
             Vector2 min = Vector2.Min(ctrl.BoxStartScreen, ctrl.BoxCurrentScreen) / scale;
@@ -934,7 +1009,7 @@ namespace OutbreakCommander.UI
             _selectionBoxRect.sizeDelta = max - min;
         }
 
-        // --- UI Builder Helpers ---
+        // --- UI Helpers ---
         private void BuildResourceMeter(RectTransform parent, string name, Vector2 pos, Vector2 size, Color accent, out UnityEngine.UI.Image fillImg, out TextMeshProUGUI label)
         {
             var box = CreatePanel(name, parent, Palette.ShadowDeep, Palette.UiBorder);
@@ -965,33 +1040,11 @@ namespace OutbreakCommander.UI
             fillImg.sprite = _whiteSprite;
             fillImg.type = UnityEngine.UI.Image.Type.Filled;
             fillImg.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
-            fillImg.fillAmount = 0.5f;
+            fillImg.fillAmount = 1f;
             fillImg.color = accent;
             fillImg.raycastTarget = false;
 
             label = CreateLabel(box, "Text", new Vector2(8f, -4f), new Vector2(size.x - 16f, 30f), name, 14, accent, TextAlignmentOptions.Left);
-        }
-
-        private void AddBuildBtn(GameObject tabParent, string label, Vector2 pos, float width, Color textCol, UnitArchetype type)
-        {
-            var btn = CreateButton(tabParent.transform, $"Build_{type}", label, Palette.UiPanel, textCol, () => RtsPlayerController.Instance?.BeginBuildPlacement(type));
-            var r = btn.GetComponent<RectTransform>();
-            r.anchorMin = new Vector2(0f, 1f);
-            r.anchorMax = new Vector2(0f, 1f);
-            r.pivot = new Vector2(0f, 1f);
-            r.anchoredPosition = pos;
-            r.sizeDelta = new Vector2(width, 96f);
-        }
-
-        private void AddUnitBtn(GameObject tabParent, string label, Vector2 pos, float width, Color bg, Color textCol, UnitArchetype type)
-        {
-            var btn = CreateButton(tabParent.transform, $"Unit_{type}", label, bg, textCol, () => RtsPlayerController.Instance?.QueueUnitFromDeck(type));
-            var r = btn.GetComponent<RectTransform>();
-            r.anchorMin = new Vector2(0f, 1f);
-            r.anchorMax = new Vector2(0f, 1f);
-            r.pivot = new Vector2(0f, 1f);
-            r.anchoredPosition = pos;
-            r.sizeDelta = new Vector2(width, 96f);
         }
 
         private void BuildVolumeSlider(RectTransform parent, string labelText, Vector2 pos, float initialValue, UnityEngine.Events.UnityAction<float> onChanged)
@@ -1097,7 +1150,7 @@ namespace OutbreakCommander.UI
             Stretch(lRect);
             var tmp = lbl.AddComponent<TextMeshProUGUI>();
             tmp.text = labelText;
-            tmp.fontSize = 14;
+            tmp.fontSize = 13;
             tmp.fontStyle = FontStyles.Bold;
             tmp.color = textColor;
             tmp.alignment = TextAlignmentOptions.Center;

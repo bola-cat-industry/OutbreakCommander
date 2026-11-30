@@ -11,15 +11,24 @@ namespace OutbreakCommander.Core
         BuildStructure,
         QueueUnit,
         UpgradeStructure,
+        AcuSelfUpgrade,
+        AssistUnit,
+        ReclaimNearest,
         DetonateBridge,
         RebuildBridge,
         CommanderOvercharge,
         EvacuateDistrict
     }
 
+    public enum AcuUpgradeType
+    {
+        EngineeringSuite = 0, // T1 -> T2 -> T3 Build Suite & Build Power
+        HeavyWeapon = 1,      // Heavy Cannon + Splash + Cheaper Overcharge
+        PersonalShield = 2    // Personal Energy Shield Dome
+    }
+
     /// <summary>
-    /// Serializable command envelope for all player actions.
-    /// Currently executed locally for Player 0; directly networkable via Unity Netcode / Relay for 4-player Co-op.
+    /// Serializable command envelope for all player actions (4-player Co-op ready).
     /// </summary>
     [Serializable]
     public struct GameCommand
@@ -38,10 +47,7 @@ namespace OutbreakCommander.Core
         private readonly Queue<GameCommand> _pending = new Queue<GameCommand>();
         public event Action<GameCommand> CommandExecuted;
 
-        public void Submit(GameCommand cmd)
-        {
-            _pending.Enqueue(cmd);
-        }
+        public void Submit(GameCommand cmd) => _pending.Enqueue(cmd);
 
         public void ProcessPending()
         {
@@ -52,9 +58,6 @@ namespace OutbreakCommander.Core
             }
         }
 
-        public void Clear()
-        {
-            _pending.Clear();
-        }
+        public void Clear() => _pending.Clear();
     }
 }

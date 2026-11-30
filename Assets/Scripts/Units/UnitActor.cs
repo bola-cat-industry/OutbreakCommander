@@ -3,16 +3,20 @@ using UnityEngine;
 using OutbreakCommander.Audio;
 using OutbreakCommander.CameraSystem;
 using OutbreakCommander.Core;
+using OutbreakCommander.Economy;
 using OutbreakCommander.VFX;
 using OutbreakCommander.World;
 
 namespace OutbreakCommander.Units
 {
     /// <summary>
-    /// Runtime actor for all player military units (Land, Air, Naval, Amphibious), structures,
-    /// Commander ACU, and Experimental titans.
-    /// Features Supreme-Commander physical Nano-Beam building & Assist, Faction traits (Hover/Nano-Repair),
-    /// and Veterancy ranks (0..5 stars from kills).
+    /// Authentic Supreme Commander Unit & Structure Actor:
+    /// - Real BuildPower & BuilderTier (T1/T2/T3 Engineers & ACU)
+    /// - Physical Blueprint construction queue & Assist (NO self-building without a builder!)
+    /// - Reclaim beam for harvesting 3D Forest Trees & Mass Rocks
+    /// - Streaming Factory / Mass Extractor / Turret self-upgrades (T1 -> T2 -> T3)
+    /// - 3 ACU Self-Upgrade Enhancements (Engineering Suite T2/T3, Heavy Weapon, Personal Shield)
+    /// - Real 3D Terrain height conformance & Energy-Stall Shield shutdown
     /// </summary>
     public class UnitActor : MonoBehaviour
     {
@@ -22,6 +26,19 @@ namespace OutbreakCommander.Units
         public UnitArchetype Archetype { get; private set; }
         public UnitStats Stats { get; private set; }
         public int UpgradeTier { get; private set; } = 1;
+
+        // ACU Self-Upgrade state
+        public int AcuEngineeringTier { get; private set; } = 1; // 1 -> 2 -> 3
+        public bool AcuHasHeavyWeapon { get; private set; }
+        public bool AcuHasPersonalShield { get; private set; }
+
+        // Live streaming upgrade state (for Factories, Extractors, Turrets, and ACU!)
+        public bool IsUpgrading { get; private set; }
+        public float UpgradeProgress { get; private set; }
+        public float UpgradeWorkTotal { get; private set; }
+        public float UpgradeEnergyCost { get; private set; }
+        public float UpgradeMassCost { get; private set; }
+        public AcuUpgradeType? PendingAcuUpgrade { get; private set; }
 
         public float MaxHp { get; private set; }
         public float CurrentHp { get; private set; }
@@ -36,16 +53,22 @@ namespace OutbreakCommander.Units
         public bool IsSelected { get; private set; }
         public float EmpDisabledTimer { get; set; }
 
-        // SupCom Veterancy
+        // Adjacency bonuses computed each tick
+        public int AdjacentMassStorages { get; set; }
+        public float EnergyDrainDiscount { get; set; } = 1f;
+
+        // Veterancy
         public int KillCount { get; private set; }
         public int VeteranRank { get; private set; }
 
-        // SupCom Physical Nano-Beam Building
+        // SupCom Engineer / ACU Build Queue, Assist & Reclaim
+        public readonly Queue<UnitActor> BuildQueue = new Queue<UnitActor>();
         public UnitActor BuildAssistTarget { get; set; }
-        public const float NanoBuildRange = 24f;
+        public ReclaimableProp ReclaimTarget { get; set; }
+        public const float NanoBuildRange = 28f;
         private LineRenderer _nanoBeam;
 
-        // Factory Queue + Repeat Toggle
+        // Factory Production Queue
         public readonly Queue<UnitArchetype> ProductionQueue = new Queue<UnitArchetype>();
         public float CurrentProductionProgress { get; private set; }
         public bool RepeatProduction { get; set; }
@@ -72,6 +95,30 @@ namespace OutbreakCommander.Units
             Archetype == UnitArchetype.AirFactory ||
             Archetype == UnitArchetype.NavalShipyard;
 
+        public int EffectiveBuilderTier => Archetype == UnitArchetype.Commander ? AcuEngineeringTier : Stats.BuilderTier;
+
+        public float EffectiveBuildPower
+        {
+            get
+            {
+                if (Archetype == UnitArchetype.Commander)
+                {
+                    float bp = AcuEngineeringTier == 3 ? 42f : (AcuEngineeringTier == 2 ? 22f : 10f);
+                    return bp * Faction.BuildSpeedMultiplier;
+                }
+                if (IsFactory)
+                {
+                    float mult = UpgradeTier == 3 ? 2.6f : (UpgradeTier == 2 ? 1.7f : 1.0f);
+                    return Stats.BuildPower * mult * Faction.BuildSpeedMultiplier;
+                }
+                return Stats.BuildPower * Faction.BuildSpeedMultiplier;
+            }
+        }
+
+        public bool IsIdleEngineer =>
+            Stats.CanBuild && !Stats.IsBuilding && IsAlive && IsConstructed &&
+            BuildAssistTarget == null && BuildQueue.Count == 0 && ReclaimTarget == null && !_currentMoveTarget.HasValue;
+
         public void Initialize(int unitId, int playerId, UnitArchetype archetype, FactionConfig faction, Vector3 position, bool startConstructed)
         {
             UnitId = unitId;
@@ -84,12 +131,12 @@ namespace OutbreakCommander.Units
             MaxHp = Stats.MaxHp * faction.HpMultiplier;
             MaxShield = Stats.MaxShield * faction.ShieldMultiplier;
             IsConstructed = startConstructed;
-            BuildProgress = startConstructed ? 1f : 0.06f;
-            CurrentHp = startConstructed ? MaxHp : MaxHp * 0.15f;
+            BuildProgress = startConstructed ? 1f : 0.03f;
+            CurrentHp = startConstructed ? MaxHp : MaxHp * 0.12f;
             CurrentShield = startConstructed ? MaxShield : 0f;
 
             transform.position = position;
-            RallyPoint = position + new Vector3(10f, 0f, 0f);
+            RallyPoint = position + new Vector3(14f, 0f, 0f);
             _bobPhase = Random.Range(0f, Mathf.PI * 2f);
 
             var built = UnitMeshFactory.BuildUnitVisuals(transform, archetype, faction);
@@ -107,8 +154,8 @@ namespace OutbreakCommander.Units
                 _nanoBeam = beamGo.AddComponent<LineRenderer>();
                 _nanoBeam.positionCount = 2;
                 _nanoBeam.useWorldSpace = true;
-                _nanoBeam.startWidth = 0.28f;
-                _nanoBeam.endWidth = 0.12f;
+                _nanoBeam.startWidth = 0.32f;
+                _nanoBeam.endWidth = 0.14f;
                 _nanoBeam.sharedMaterial = MaterialLibrary.GetParticleMaterial("NanoBeam", Palette.NanoBeam);
                 _nanoBeam.startColor = faction.AccentColor;
                 _nanoBeam.endColor = Palette.NanoBeam;
@@ -116,9 +163,9 @@ namespace OutbreakCommander.Units
             }
 
             var col = gameObject.AddComponent<CapsuleCollider>();
-            col.radius = Mathf.Max(1.3f, Stats.Radius);
-            col.height = Stats.IsAir ? 10f : 4.2f;
-            col.center = new Vector3(0f, Stats.IsAir ? 5f : 1.8f, 0f);
+            col.radius = Mathf.Max(1.4f, Stats.Radius);
+            col.height = Stats.IsAir ? 10f : 4.6f;
+            col.center = new Vector3(0f, Stats.IsAir ? 5f : 2.0f, 0f);
 
             UpdateBuildScale();
             UpdateHealthBar();
@@ -127,8 +174,7 @@ namespace OutbreakCommander.Units
         public void SetSelected(bool selected)
         {
             IsSelected = selected;
-            if (_selectionRing != null)
-                _selectionRing.gameObject.SetActive(selected);
+            if (_selectionRing != null) _selectionRing.gameObject.SetActive(selected);
         }
 
         public void IssueMove(Vector3 target, bool queueShift)
@@ -139,25 +185,197 @@ namespace OutbreakCommander.Units
                 return;
             }
 
-            BuildAssistTarget = null;
             if (!queueShift)
             {
+                BuildQueue.Clear();
+                BuildAssistTarget = null;
+                ReclaimTarget = null;
                 _waypoints.Clear();
                 _currentMoveTarget = target;
             }
             else
             {
-                if (!_currentMoveTarget.HasValue) _currentMoveTarget = target;
-                else _waypoints.Enqueue(target);
+                if (!_currentMoveTarget.HasValue && BuildAssistTarget == null && ReclaimTarget == null)
+                    _currentMoveTarget = target;
+                else
+                    _waypoints.Enqueue(target);
             }
         }
 
-        public void AssignBuildTarget(UnitActor structure)
+        public void QueueBlueprint(UnitActor blueprint, bool append)
         {
-            if (!Stats.CanBuild || Stats.IsBuilding || structure == null) return;
-            BuildAssistTarget = structure;
+            if (!Stats.CanBuild || Stats.IsBuilding || blueprint == null) return;
+            if (!append)
+            {
+                BuildQueue.Clear();
+                BuildAssistTarget = blueprint;
+                ReclaimTarget = null;
+                _waypoints.Clear();
+                _currentMoveTarget = null;
+            }
+            else
+            {
+                if (BuildAssistTarget == null) BuildAssistTarget = blueprint;
+                else BuildQueue.Enqueue(blueprint);
+            }
+        }
+
+        public void AssignAssist(UnitActor target)
+        {
+            if (!Stats.CanBuild || Stats.IsBuilding || target == null || target == this) return;
+            BuildQueue.Clear();
+            ReclaimTarget = null;
+            BuildAssistTarget = target;
             _waypoints.Clear();
             _currentMoveTarget = null;
+        }
+
+        public void AssignReclaim(ReclaimableProp prop)
+        {
+            if (!Stats.CanBuild || Stats.IsBuilding || prop == null || prop.IsDepleted) return;
+            BuildQueue.Clear();
+            BuildAssistTarget = null;
+            ReclaimTarget = prop;
+            _waypoints.Clear();
+            _currentMoveTarget = null;
+        }
+
+        public bool CanUpgradeTier()
+        {
+            if (!IsConstructed || IsUpgrading || UpgradeTier >= 3) return false;
+            return Archetype == UnitArchetype.AlloyExtractor
+                || IsFactory
+                || Archetype == UnitArchetype.DefenseTurret;
+        }
+
+        public void GetTierUpgradeCosts(out float energyCost, out float massCost, out float workTotal)
+        {
+            if (Archetype == UnitArchetype.AlloyExtractor)
+            {
+                energyCost = UpgradeTier == 1 ? 3600f : 18000f;
+                massCost = UpgradeTier == 1 ? 450f : 2200f;
+                workTotal = UpgradeTier == 1 ? 140f : 380f;
+            }
+            else if (IsFactory)
+            {
+                energyCost = UpgradeTier == 1 ? 4800f : 19000f;
+                massCost = UpgradeTier == 1 ? 650f : 2400f;
+                workTotal = UpgradeTier == 1 ? 180f : 420f;
+            }
+            else
+            {
+                energyCost = UpgradeTier == 1 ? 2600f : 8500f;
+                massCost = UpgradeTier == 1 ? 360f : 1100f;
+                workTotal = UpgradeTier == 1 ? 110f : 240f;
+            }
+        }
+
+        public bool StartStructureTierUpgrade()
+        {
+            if (!CanUpgradeTier()) return false;
+            GetTierUpgradeCosts(out float e, out float m, out float w);
+            IsUpgrading = true;
+            UpgradeProgress = 0f;
+            UpgradeEnergyCost = e;
+            UpgradeMassCost = m;
+            UpgradeWorkTotal = w;
+            PendingAcuUpgrade = null;
+            return true;
+        }
+
+        public bool CanStartAcuUpgrade(AcuUpgradeType type, out float eCost, out float mCost, out float work)
+        {
+            eCost = 0f; mCost = 0f; work = 120f;
+            if (Archetype != UnitArchetype.Commander || !IsConstructed || IsUpgrading) return false;
+            switch (type)
+            {
+                case AcuUpgradeType.EngineeringSuite:
+                    if (AcuEngineeringTier >= 3) return false;
+                    eCost = AcuEngineeringTier == 1 ? 5500f : 18000f;
+                    mCost = AcuEngineeringTier == 1 ? 650f : 2200f;
+                    work = AcuEngineeringTier == 1 ? 150f : 340f;
+                    return true;
+                case AcuUpgradeType.HeavyWeapon:
+                    if (AcuHasHeavyWeapon) return false;
+                    eCost = 6200f; mCost = 750f; work = 160f;
+                    return true;
+                case AcuUpgradeType.PersonalShield:
+                    if (AcuHasPersonalShield) return false;
+                    eCost = 7500f; mCost = 850f; work = 180f;
+                    return true;
+            }
+            return false;
+        }
+
+        public bool StartAcuUpgrade(AcuUpgradeType type)
+        {
+            if (!CanStartAcuUpgrade(type, out float e, out float m, out float w)) return false;
+            IsUpgrading = true;
+            UpgradeProgress = 0f;
+            UpgradeEnergyCost = e;
+            UpgradeMassCost = m;
+            UpgradeWorkTotal = w;
+            PendingAcuUpgrade = type;
+            _currentMoveTarget = null;
+            BuildAssistTarget = null;
+            return true;
+        }
+
+        public bool AdvanceSelfUpgrade(float dt, float totalBuildPower, float ecoEfficiency)
+        {
+            if (!IsUpgrading) return false;
+            float delta = (totalBuildPower * dt / Mathf.Max(1f, UpgradeWorkTotal)) * ecoEfficiency;
+            UpgradeProgress = Mathf.Clamp01(UpgradeProgress + delta);
+            if (UpgradeProgress >= 1f)
+            {
+                IsUpgrading = false;
+                UpgradeProgress = 0f;
+                if (PendingAcuUpgrade.HasValue)
+                {
+                    var up = PendingAcuUpgrade.Value;
+                    PendingAcuUpgrade = null;
+                    if (up == AcuUpgradeType.EngineeringSuite) AcuEngineeringTier++;
+                    else if (up == AcuUpgradeType.HeavyWeapon) AcuHasHeavyWeapon = true;
+                    else if (up == AcuUpgradeType.PersonalShield)
+                    {
+                        AcuHasPersonalShield = true;
+                        MaxShield = 2200f * Faction.ShieldMultiplier;
+                        CurrentShield = MaxShield;
+                    }
+                }
+                else
+                {
+                    UpgradeTier++;
+                    MaxHp *= 1.5f;
+                    CurrentHp = MaxHp;
+                    if (_modelRoot != null) _modelRoot.localScale *= 1.12f;
+                }
+
+                CombatVfxManager.Instance?.SpawnMilestoneBurst(transform.position, Faction.AccentColor);
+                SynthAudioManager.Instance?.PlayMilestoneSting(true);
+                UpdateHealthBar();
+                return true;
+            }
+            return false;
+        }
+
+        public void AdvanceConstruction(float dt, float totalBuildPower, float ecoEfficiency)
+        {
+            if (IsConstructed || totalBuildPower <= 0.01f) return;
+            float delta = (totalBuildPower * dt / Mathf.Max(1f, Stats.BuildTime)) * ecoEfficiency;
+            BuildProgress = Mathf.Clamp01(BuildProgress + delta);
+            CurrentHp = Mathf.Min(MaxHp, CurrentHp + MaxHp * delta);
+            UpdateBuildScale();
+
+            if (BuildProgress >= 1f)
+            {
+                IsConstructed = true;
+                CurrentHp = MaxHp;
+                CurrentShield = MaxShield;
+                UpdateBuildScale();
+                SynthAudioManager.Instance?.PlayBuildComplete();
+                CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 1.5f, Faction.AccentColor, 14, 7f, 0.8f);
+            }
         }
 
         public void RegisterKill()
@@ -175,74 +393,59 @@ namespace OutbreakCommander.Units
             }
         }
 
-        public void AdvanceConstruction(float dt, float efficiency, float buildRateMultiplier)
-        {
-            if (IsConstructed) return;
-            float delta = (dt / Mathf.Max(0.5f, Stats.BuildTime)) * efficiency * buildRateMultiplier;
-            BuildProgress = Mathf.Clamp01(BuildProgress + delta);
-            CurrentHp = Mathf.Min(MaxHp, CurrentHp + MaxHp * delta);
-            UpdateBuildScale();
+        public float EffectiveEnergyIncome => !IsConstructed ? 0f : Stats.EnergyIncome * Faction.EnergyIncomeMultiplier;
 
-            if (BuildProgress >= 1f)
+        public float EffectiveMassIncome
+        {
+            get
             {
-                IsConstructed = true;
-                CurrentHp = MaxHp;
-                CurrentShield = MaxShield;
-                UpdateBuildScale();
-                SynthAudioManager.Instance?.PlayBuildComplete();
-                CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 1.5f, Faction.AccentColor, 12, 6f, 0.75f);
+                if (!IsConstructed) return 0f;
+                if (Archetype == UnitArchetype.AlloyExtractor)
+                {
+                    float tierBase = UpgradeTier switch { 2 => 6.5f, 3 => 19.0f, _ => 2.5f };
+                    float adjBonus = 1f + Mathf.Min(4, AdjacentMassStorages) * 0.125f; // up to +50% Mass!
+                    return tierBase * adjBonus;
+                }
+                return Stats.AlloyIncome;
             }
         }
 
-        public bool CanUpgradeTier()
+        public float EffectiveEnergyUpkeep
         {
-            if (!IsConstructed || UpgradeTier >= 3) return false;
-            return Archetype == UnitArchetype.PowerGenerator
-                || Archetype == UnitArchetype.AlloyExtractor
-                || IsFactory
-                || Archetype == UnitArchetype.DefenseTurret;
+            get
+            {
+                if (!IsConstructed) return 0f;
+                if (Archetype == UnitArchetype.AlloyExtractor)
+                    return UpgradeTier switch { 2 => 9f, 3 => 54f, _ => 2f };
+                return Stats.EnergyUpkeep * EnergyDrainDiscount;
+            }
         }
 
-        public void GetUpgradeCost(out float energyCost, out float alloyCost)
-        {
-            float mult = UpgradeTier == 1 ? 1.5f : 2.8f;
-            energyCost = Mathf.Round(Stats.EnergyCost * mult + 140f);
-            alloyCost = Mathf.Round(Stats.AlloyCost * mult + 85f);
-        }
-
-        public void ApplyTierUpgrade()
-        {
-            if (!CanUpgradeTier()) return;
-            UpgradeTier++;
-            MaxHp *= 1.45f;
-            CurrentHp = MaxHp;
-            if (_modelRoot != null) _modelRoot.localScale *= 1.12f;
-            CombatVfxManager.Instance?.SpawnMilestoneBurst(transform.position, Faction.AccentColor);
-            SynthAudioManager.Instance?.PlayBuildComplete();
-            UpdateHealthBar();
-        }
-
-        public float EffectiveEnergyIncome => !IsConstructed ? 0f : Stats.EnergyIncome * TierIncomeMultiplier() * Faction.EnergyIncomeMultiplier;
-        public float EffectiveAlloyIncome => !IsConstructed ? 0f : Stats.AlloyIncome * TierIncomeMultiplier();
-        public float EffectiveAttackDamage => Stats.AttackDamage
-            * (Archetype == UnitArchetype.DefenseTurret ? (1f + (UpgradeTier - 1) * 0.55f) : 1f)
+        public float EffectiveAttackDamage =>
+            Stats.AttackDamage
+            * (Archetype == UnitArchetype.DefenseTurret ? (1f + (UpgradeTier - 1) * 0.65f) : 1f)
+            * (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 1.65f : 1f)
             * (1f + VeteranRank * 0.10f);
-        public float EffectiveAttackRange => Stats.AttackRange + (Archetype == UnitArchetype.DefenseTurret ? (UpgradeTier - 1) * 5f : 0f);
-        public float EffectiveMoveSpeed => Stats.MoveSpeed * Faction.MoveSpeedMultiplier;
 
-        private float TierIncomeMultiplier() => UpgradeTier switch { 2 => 2.2f, 3 => 4.0f, _ => 1.0f };
+        public float EffectiveAttackRange =>
+            Stats.AttackRange
+            + (Archetype == UnitArchetype.DefenseTurret ? (UpgradeTier - 1) * 8f : 0f)
+            + (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 12f : 0f);
+
+        public float EffectiveSplashRadius =>
+            Stats.SplashRadius + (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 3.5f : 0f);
+
+        public float EffectiveMoveSpeed => Stats.MoveSpeed * Faction.MoveSpeedMultiplier;
 
         public void TakeDamage(float dmg)
         {
             if (!IsAlive) return;
-
             if (CurrentShield > 0f && EmpDisabledTimer <= 0f)
             {
                 float absorbed = Mathf.Min(CurrentShield, dmg);
                 CurrentShield -= absorbed;
                 dmg -= absorbed;
             }
-
             if (dmg > 0f) CurrentHp = Mathf.Max(0f, CurrentHp - dmg);
             UpdateHealthBar();
 
@@ -250,8 +453,8 @@ namespace OutbreakCommander.Units
             {
                 if (ClaimedDeposit != null) ClaimedDeposit.IsClaimed = false;
                 CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 1.5f, Palette.AlloyAccent, 18, 11f, 1.1f);
-                SynthAudioManager.Instance?.PlayExplosion(Archetype == UnitArchetype.Commander || Stats.TechTier >= 4 ? 1f : 0.45f);
-                if (Archetype == UnitArchetype.Commander || Stats.TechTier >= 4)
+                SynthAudioManager.Instance?.PlayExplosion(Archetype == UnitArchetype.Commander || Stats.IsExperimental ? 1f : 0.45f);
+                if (Archetype == UnitArchetype.Commander || Stats.IsExperimental)
                     StrategicCameraController.Instance?.TriggerShake(1.8f);
             }
         }
@@ -264,25 +467,39 @@ namespace OutbreakCommander.Units
 
         public bool IsActivelyBeamingTarget(UnitActor target)
         {
-            return IsAlive && IsConstructed && BuildAssistTarget == target && target != null && target.IsAlive
-                && Vector3.Distance(transform.position, target.transform.position) <= NanoBuildRange + target.Stats.Radius;
+            if (!IsAlive || !IsConstructed || target == null || !target.IsAlive || BuildAssistTarget != target)
+                return false;
+            float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(target.transform.position.x, target.transform.position.z));
+            return d <= NanoBuildRange + target.Stats.Radius;
         }
 
-        public void TickUnit(float dt, MapGrid grid, out bool spawnProducedUnit, out UnitArchetype producedArchetype, float ecoEfficiency, float speedBonus)
+        public void TickUnit(
+            float dt,
+            MapGrid grid,
+            PlayerEconomy eco,
+            float assistFactoryBuildPower,
+            out bool spawnProducedUnit,
+            out UnitArchetype producedArchetype,
+            float speedBonus)
         {
             spawnProducedUnit = false;
             producedArchetype = UnitArchetype.RifleSquad;
 
             if (!IsAlive) return;
 
-            if (EmpDisabledTimer > 0f)
-                EmpDisabledTimer = Mathf.Max(0f, EmpDisabledTimer - dt);
+            if (EmpDisabledTimer > 0f) EmpDisabledTimer = Mathf.Max(0f, EmpDisabledTimer - dt);
 
-            // Shield regen + Commander/Helix/Veteran self-repair
-            if (IsConstructed && EmpDisabledTimer <= 0f)
+            // Shields collapse when Energy Stalled (true SupCom Energy Stall!)
+            bool shieldsPowered = eco != null && eco.ShieldsPowered && EmpDisabledTimer <= 0f;
+            if (IsConstructed)
             {
-                if (MaxShield > 0f && CurrentShield < MaxShield)
-                    CurrentShield = Mathf.Min(MaxShield, CurrentShield + (MaxShield * 0.065f) * dt);
+                if (MaxShield > 0f)
+                {
+                    if (shieldsPowered && CurrentShield < MaxShield)
+                        CurrentShield = Mathf.Min(MaxShield, CurrentShield + (MaxShield * 0.06f) * dt);
+                    else if (!shieldsPowered)
+                        CurrentShield = Mathf.Max(0f, CurrentShield - MaxShield * 0.45f * dt);
+                }
 
                 float regen = (Archetype == UnitArchetype.Commander ? 22f : 0f)
                     + (Faction.HasNanoSelfRepair ? MaxHp * 0.025f : 0f)
@@ -295,27 +512,27 @@ namespace OutbreakCommander.Units
             }
 
             if (_shieldVisual != null)
-                _shieldVisual.gameObject.SetActive(IsConstructed && CurrentShield > 1f && EmpDisabledTimer <= 0f);
+                _shieldVisual.gameObject.SetActive(IsConstructed && MaxShield > 0f && CurrentShield > 10f && shieldsPowered);
 
             if (_strategicIcon != null && StrategicCameraController.Instance != null)
                 _strategicIcon.gameObject.SetActive(StrategicCameraController.Instance.IsStrategicIconMode);
 
-            // Idle life / hover bob / drill spin / naval gentle rock
+            // Idle animations
             _bobPhase += dt * 2.8f;
             if (IsConstructed && _modelRoot != null)
             {
                 if (Stats.IsAir)
                 {
-                    float baseY = Archetype == UnitArchetype.ExpValkyrie ? 9.2f : (Archetype == UnitArchetype.PlasmaBomber ? 7.8f : 6.6f);
+                    float baseY = Archetype == UnitArchetype.ExpValkyrie ? 11.5f : (Archetype == UnitArchetype.PlasmaBomber ? 9.5f : 8.0f);
                     _modelRoot.localPosition = new Vector3(0f, baseY + Mathf.Sin(_bobPhase) * 0.35f, 0f);
                 }
                 else if (Stats.IsNaval)
                 {
-                    _modelRoot.localPosition = new Vector3(0f, -0.35f + Mathf.Sin(_bobPhase * 0.7f) * 0.14f, 0f);
+                    _modelRoot.localPosition = new Vector3(0f, -0.25f + Mathf.Sin(_bobPhase * 0.7f) * 0.14f, 0f);
                 }
                 else if (Archetype == UnitArchetype.AlloyExtractor && _turretRoot != null)
                 {
-                    _turretRoot.Rotate(0f, 65f * dt, 0f, Space.Self);
+                    _turretRoot.Rotate(0f, (65f * UpgradeTier) * dt, 0f, Space.Self);
                 }
                 else if (Archetype == UnitArchetype.BioScanner && _turretRoot != null)
                 {
@@ -323,18 +540,31 @@ namespace OutbreakCommander.Units
                 }
             }
 
-            // Physical Nano-Beam Construction Logic (SupCom style!)
-            if (_nanoBeam != null)
+            // Engineer / ACU Nano-Beam (Build / Assist / Reclaim)
+            if (_nanoBeam != null && !IsUpgrading)
             {
-                if (BuildAssistTarget != null && BuildAssistTarget.IsAlive && !BuildAssistTarget.IsConstructed)
+                // Advance build queue if current target finished or died
+                if (BuildAssistTarget != null && (!BuildAssistTarget.IsAlive || (BuildAssistTarget.IsConstructed && !BuildAssistTarget.IsFactory && !BuildAssistTarget.IsUpgrading)))
                 {
-                    float d = Vector3.Distance(transform.position, BuildAssistTarget.transform.position);
+                    BuildAssistTarget = null;
+                    while (BuildQueue.Count > 0 && BuildAssistTarget == null)
+                    {
+                        var next = BuildQueue.Dequeue();
+                        if (next != null && next.IsAlive && !next.IsConstructed) BuildAssistTarget = next;
+                    }
+                }
+
+                if (BuildAssistTarget != null)
+                {
+                    float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(BuildAssistTarget.transform.position.x, BuildAssistTarget.transform.position.z));
                     if (d <= NanoBuildRange + BuildAssistTarget.Stats.Radius)
                     {
                         _currentMoveTarget = null;
                         _nanoBeam.enabled = true;
+                        _nanoBeam.startColor = Faction.AccentColor;
+                        _nanoBeam.endColor = Palette.NanoBeam;
                         _nanoBeam.SetPosition(0, GetMuzzlePosition());
-                        _nanoBeam.SetPosition(1, BuildAssistTarget.transform.position + Vector3.up * 1.4f);
+                        _nanoBeam.SetPosition(1, BuildAssistTarget.transform.position + Vector3.up * 1.6f);
                     }
                     else
                     {
@@ -342,19 +572,44 @@ namespace OutbreakCommander.Units
                         _currentMoveTarget = BuildAssistTarget.transform.position;
                     }
                 }
+                else if (ReclaimTarget != null && !ReclaimTarget.IsDepleted)
+                {
+                    float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(ReclaimTarget.transform.position.x, ReclaimTarget.transform.position.z));
+                    if (d <= NanoBuildRange)
+                    {
+                        _currentMoveTarget = null;
+                        _nanoBeam.enabled = true;
+                        _nanoBeam.startColor = Palette.CivilianAccent;
+                        _nanoBeam.endColor = Palette.AlloyAccent;
+                        _nanoBeam.SetPosition(0, GetMuzzlePosition());
+                        _nanoBeam.SetPosition(1, ReclaimTarget.transform.position + Vector3.up * 1.2f);
+                        ReclaimTarget.Harvest(EffectiveBuildPower, dt, out float mGain, out float eGain);
+                        eco?.AddReclaim(eGain, mGain);
+                        if (ReclaimTarget.IsDepleted) ReclaimTarget = null;
+                    }
+                    else
+                    {
+                        _nanoBeam.enabled = false;
+                        _currentMoveTarget = ReclaimTarget.transform.position;
+                    }
+                }
                 else
                 {
-                    BuildAssistTarget = null;
                     _nanoBeam.enabled = false;
                 }
             }
+            else if (_nanoBeam != null)
+            {
+                _nanoBeam.enabled = false;
+            }
 
-            // Factory unit production queue (Land, Air & Naval!)
-            if (IsConstructed && IsFactory && ProductionQueue.Count > 0)
+            // Factory production (paused while factory is upgrading itself T1->T2->T3!)
+            if (IsConstructed && IsFactory && !IsUpgrading && ProductionQueue.Count > 0)
             {
                 var nextType = ProductionQueue.Peek();
                 var nextStats = UnitDefinitions.Get(nextType);
-                CurrentProductionProgress += (dt / Mathf.Max(0.5f, nextStats.BuildTime)) * ecoEfficiency * (1f + speedBonus) * Faction.BuildSpeedMultiplier;
+                float totalBP = EffectiveBuildPower + assistFactoryBuildPower;
+                CurrentProductionProgress += (totalBP * dt / Mathf.Max(1f, nextStats.BuildTime)) * (eco != null ? eco.Efficiency : 1f) * (1f + speedBonus);
                 if (CurrentProductionProgress >= 1f)
                 {
                     CurrentProductionProgress = 0f;
@@ -364,16 +619,14 @@ namespace OutbreakCommander.Units
                 }
             }
 
-            // Movement (Land / Naval / Air / Hover / Amphibious)
-            if (IsConstructed && !Stats.IsBuilding && _currentMoveTarget.HasValue)
+            // Movement with 3D Terrain height conformance
+            if (IsConstructed && !Stats.IsBuilding && !IsUpgrading && _currentMoveTarget.HasValue)
             {
                 Vector3 target = _currentMoveTarget.Value;
-                target.y = 0f;
-                Vector3 toTarget = target - transform.position;
-                toTarget.y = 0f;
+                Vector3 toTarget = new Vector3(target.x - transform.position.x, 0f, target.z - transform.position.z);
                 float dist = toTarget.magnitude;
 
-                if (dist <= 1.4f)
+                if (dist <= 1.8f)
                 {
                     if (_waypoints.Count > 0) _currentMoveTarget = _waypoints.Dequeue();
                     else _currentMoveTarget = null;
@@ -382,6 +635,7 @@ namespace OutbreakCommander.Units
                 {
                     Vector3 dir = toTarget / dist;
                     Vector3 candidate = transform.position + dir * (EffectiveMoveSpeed * dt);
+                    candidate.y = grid.SampleSurfaceY(candidate, Stats.IsNaval);
 
                     if (CanMoveTo(grid, candidate))
                     {
@@ -390,7 +644,9 @@ namespace OutbreakCommander.Units
                     else
                     {
                         Vector3 slideX = transform.position + new Vector3(dir.x, 0f, 0f) * (EffectiveMoveSpeed * dt);
+                        slideX.y = grid.SampleSurfaceY(slideX, Stats.IsNaval);
                         Vector3 slideZ = transform.position + new Vector3(0f, 0f, dir.z) * (EffectiveMoveSpeed * dt);
+                        slideZ.y = grid.SampleSurfaceY(slideZ, Stats.IsNaval);
                         if (CanMoveTo(grid, slideZ)) transform.position = slideZ;
                         else if (CanMoveTo(grid, slideX)) transform.position = slideX;
                     }
@@ -410,7 +666,7 @@ namespace OutbreakCommander.Units
             return grid.IsWalkableGround(pos, amphibious: CanCrossWater);
         }
 
-        public bool IsReadyToFire => IsConstructed && IsAlive && EmpDisabledTimer <= 0f && Stats.AttackDamage > 0f && _attackTimer <= 0f;
+        public bool IsReadyToFire => IsConstructed && IsAlive && !IsUpgrading && EmpDisabledTimer <= 0f && Stats.AttackDamage > 0f && _attackTimer <= 0f;
 
         public void AimAndRecordFire(Vector3 targetPos)
         {
@@ -423,15 +679,15 @@ namespace OutbreakCommander.Units
 
         public Vector3 GetMuzzlePosition()
         {
-            float y = Stats.IsAir ? (Archetype == UnitArchetype.ExpValkyrie ? 8.6f : 6.0f)
-                : (Stats.TechTier >= 4 ? 4.8f : (Stats.IsNaval ? 1.8f : 2.1f));
+            float y = Stats.IsAir ? (Archetype == UnitArchetype.ExpValkyrie ? 10.5f : 7.2f)
+                : (Stats.IsExperimental ? 5.2f : (Stats.IsNaval ? 1.8f : 2.3f));
             return transform.position + Vector3.up * y + transform.forward * (Stats.Radius * 0.7f);
         }
 
         private void UpdateBuildScale()
         {
             if (_modelRoot == null) return;
-            float yScale = Mathf.Lerp(0.15f, 1f, BuildProgress);
+            float yScale = Mathf.Lerp(0.18f, 1f, BuildProgress);
             _modelRoot.localScale = new Vector3(1f, yScale, 1f);
         }
 

@@ -13,9 +13,8 @@ namespace OutbreakCommander.World
     }
 
     /// <summary>
-    /// 220m x 220m Island Archipelago Grid & BFS Flow-Field pathfinding.
-    /// Supports Land units, Naval warships (Ocean navigation + Coastal Shipyard placement),
-    /// Hover/Amphibious units, and dynamic Bridge demolition rerouting.
+    /// 600m x 600m 3D Archipelago Grid & BFS Flow-Field pathfinding with live Unity Terrain height sampling.
+    /// Supports Land units, Naval warships, Amphibious/Hover units, and dynamic Bridge demolitions.
     /// </summary>
     public sealed class MapGrid
     {
@@ -23,6 +22,7 @@ namespace OutbreakCommander.World
         public readonly int Height;
         public readonly float CellSize;
         public readonly Vector2 Origin;
+        public readonly float WaterLevel;
 
         private readonly CellTerrain[] _terrain;
         private readonly Vector2[] _groundFlow;
@@ -30,18 +30,42 @@ namespace OutbreakCommander.World
         private readonly int[] _distBuffer;
         private readonly Queue<int> _bfsQueue = new Queue<int>();
 
-        public MapGrid(int width, int height, float cellSize)
+        private Terrain _unityTerrain;
+
+        public MapGrid(int width, int height, float cellSize, float waterLevel = 6.0f)
         {
             Width = width;
             Height = height;
             CellSize = cellSize;
+            WaterLevel = waterLevel;
             Origin = new Vector2(-width * cellSize * 0.5f, -height * cellSize * 0.5f);
 
             int total = width * height;
-            _terrain = new CellTerrain[total]; // defaults to Ocean!
+            _terrain = new CellTerrain[total];
             _groundFlow = new Vector2[total];
             _amphibiousFlow = new Vector2[total];
             _distBuffer = new int[total];
+        }
+
+        public void AttachTerrain(Terrain terrain)
+        {
+            _unityTerrain = terrain;
+        }
+
+        public float SampleHeight(float worldX, float worldZ)
+        {
+            if (_unityTerrain == null) return WaterLevel;
+            float h = _unityTerrain.SampleHeight(new Vector3(worldX, 0f, worldZ)) + _unityTerrain.transform.position.y;
+            return h;
+        }
+
+        public float SampleSurfaceY(Vector3 pos, bool isNaval)
+        {
+            if (isNaval) return WaterLevel;
+            var t = GetTerrainAt(pos);
+            if (t == CellTerrain.BridgeIntact) return WaterLevel + 2.8f;
+            float h = SampleHeight(pos.x, pos.z);
+            return Mathf.Max(WaterLevel, h);
         }
 
         public bool InBounds(int x, int z) => x >= 0 && x < Width && z >= 0 && z < Height;
@@ -56,11 +80,23 @@ namespace OutbreakCommander.World
 
         public Vector3 CellToWorld(int x, int z)
         {
-            return new Vector3(
-                Origin.x + (x + 0.5f) * CellSize,
-                0f,
-                Origin.y + (z + 0.5f) * CellSize
-            );
+            float wx = Origin.x + (x + 0.5f) * CellSize;
+            float wz = Origin.y + (z + 0.5f) * CellSize;
+            return new Vector3(wx, SampleHeight(wx, wz), wz);
+        }
+
+        public void BakeFromTerrainHeight()
+        {
+            for (int z = 0; z < Height; z++)
+            {
+                for (int x = 0; x < Width; x++)
+                {
+                    float wx = Origin.x + (x + 0.5f) * CellSize;
+                    float wz = Origin.y + (z + 0.5f) * CellSize;
+                    float h = SampleHeight(wx, wz);
+                    _terrain[Idx(x, z)] = h >= WaterLevel + 0.45f ? CellTerrain.Land : CellTerrain.Ocean;
+                }
+            }
         }
 
         public void SetRectTerrain(float minX, float maxX, float minZ, float maxZ, CellTerrain terrain)
@@ -72,6 +108,44 @@ namespace OutbreakCommander.World
                 for (int x = cMin.x; x <= cMax.x; x++)
                 {
                     _terrain[Idx(x, z)] = terrain;
+                }
+            }
+        }
+
+        public void SetOrientedSegmentTerrain(Vector3 start, Vector3 end, float width, CellTerrain terrain)
+        {
+            Vector2 a = new Vector2(start.x, start.z);
+            Vector2 b = new Vector2(end.x, end.z);
+            Vector2 ab = b - a;
+            float len = ab.magnitude;
+            if (len < 0.1f) return;
+            Vector2 dir = ab / len;
+            float halfW = width * 0.5f + CellSize * 0.5f;
+
+            float minX = Mathf.Min(a.x, b.x) - halfW;
+            float maxX = Mathf.Max(a.x, b.x) + halfW;
+            float minZ = Mathf.Min(a.y, b.y) - halfW;
+            float maxZ = Mathf.Max(a.y, b.y) + halfW;
+
+            var cMin = WorldToCell(new Vector3(minX, 0f, minZ));
+            var cMax = WorldToCell(new Vector3(maxX, 0f, maxZ));
+
+            for (int z = cMin.y; z <= cMax.y; z++)
+            {
+                for (int x = cMin.x; x <= cMax.x; x++)
+                {
+                    float wx = Origin.x + (x + 0.5f) * CellSize;
+                    float wz = Origin.y + (z + 0.5f) * CellSize;
+                    Vector2 ap = new Vector2(wx, wz) - a;
+                    float proj = Vector2.Dot(ap, dir);
+                    if (proj < -CellSize * 0.5f || proj > len + CellSize * 0.5f) continue;
+                    float perp = Mathf.Abs(ap.x * (-dir.y) + ap.y * dir.x);
+                    if (perp > halfW) continue;
+
+                    if (terrain == CellTerrain.BridgeDestroyed && SampleHeight(wx, wz) >= WaterLevel + 0.45f)
+                        _terrain[Idx(x, z)] = CellTerrain.Land;
+                    else
+                        _terrain[Idx(x, z)] = terrain;
                 }
             }
         }
@@ -98,7 +172,7 @@ namespace OutbreakCommander.World
             return t == CellTerrain.Ocean || t == CellTerrain.BridgeDestroyed;
         }
 
-        public bool IsCoastalWater(Vector3 worldPos, float maxDistFromShore = 10f)
+        public bool IsCoastalWater(Vector3 worldPos, float maxDistFromShore = 22f)
         {
             if (!IsNavigableWater(worldPos)) return false;
             int radiusCells = Mathf.CeilToInt(maxDistFromShore / CellSize);

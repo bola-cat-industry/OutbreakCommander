@@ -61,6 +61,36 @@ namespace OutbreakCommander.Units
                     }
                     break;
 
+                case UnitArchetype.PowerGeneratorT2:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.6f, 0f), new Vector3(5.2f, 1.2f, 5.2f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(-1.3f, 2.3f, 0f), new Vector3(1.8f, 1.8f, 1.8f), energyGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(1.3f, 2.3f, 0f), new Vector3(1.8f, 1.8f, 1.8f), energyGlow);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 3.4f, 0f), new Vector3(5.0f, 0.5f, 2.2f), primary);
+                    break;
+
+                case UnitArchetype.PowerGeneratorT3:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.8f, 0f), new Vector3(7.2f, 0.8f, 7.2f), dark);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 3.6f, 0f), Vector3.one * 3.8f, energyGlow);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float a = i * 90f + 45f;
+                        Part(PrimitiveType.Cube, modelRoot, new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * 2.8f, 3.2f, Mathf.Sin(a * Mathf.Deg2Rad) * 2.8f), new Vector3(0.9f, 5.0f, 0.9f), primary);
+                    }
+                    break;
+
+                case UnitArchetype.MassStorage:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.5f, 0f), new Vector3(3.4f, 1.0f, 3.4f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(-0.75f, 1.55f, -0.75f), new Vector3(1.1f, 0.8f, 1.1f), alloyGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0.75f, 1.55f, 0.75f), new Vector3(1.1f, 0.8f, 1.1f), alloyGlow);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.4f, 0f), new Vector3(3.6f, 0.35f, 0.6f), secondary);
+                    break;
+
+                case UnitArchetype.EnergyStorage:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.5f, 0f), new Vector3(3.4f, 1.0f, 3.4f), dark);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 1.9f, 0f), Vector3.one * 2.1f, energyGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.9f, 0f), new Vector3(2.8f, 0.25f, 2.8f), primary);
+                    break;
+
                 case UnitArchetype.AlloyExtractor:
                     Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.55f, 0f), new Vector3(3.8f, 0.55f, 3.8f), dark);
                     Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.8f, 0f), new Vector3(1.4f, 1.6f, 1.4f), alloyGlow);
@@ -122,11 +152,14 @@ namespace OutbreakCommander.Units
                     break;
 
                 case UnitArchetype.Pioneer:
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.55f, 0f), new Vector3(1.5f, 0.7f, 1.9f), alloyGlow);
+                case UnitArchetype.EngineerT2:
+                case UnitArchetype.EngineerT3:
+                    float es = archetype == UnitArchetype.EngineerT3 ? 1.38f : (archetype == UnitArchetype.EngineerT2 ? 1.18f : 1.0f);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.55f * es, 0f), new Vector3(1.5f * es, 0.7f * es, 1.9f * es), archetype == UnitArchetype.EngineerT3 ? accentGlow : (archetype == UnitArchetype.EngineerT2 ? primary : alloyGlow));
                     turretRoot = new GameObject("Crane").transform;
                     turretRoot.SetParent(modelRoot, false);
-                    turretRoot.localPosition = new Vector3(0f, 1.05f, 0.1f);
-                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0.2f, 0.45f), new Vector3(0.5f, 0.45f, 1.35f), secondary);
+                    turretRoot.localPosition = new Vector3(0f, 1.05f * es, 0.1f);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0.2f * es, 0.45f * es), new Vector3(0.55f * es, 0.48f * es, 1.45f * es), secondary);
                     break;
 
                 case UnitArchetype.RifleSquad:
@@ -293,18 +326,19 @@ namespace OutbreakCommander.Units
                     break;
             }
 
-            // Optional Shield Dome visual
+            // Optional Shield Dome visual (also pre-built for ACU Commander self-upgrade!)
             Transform shieldVis = null;
-            if (stats.MaxShield > 0f)
+            if (stats.MaxShield > 0f || archetype == UnitArchetype.Commander)
             {
                 var dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 Object.Destroy(dome.GetComponent<Collider>());
                 dome.name = "ShieldDome";
                 dome.transform.SetParent(parent, false);
-                float domeRadius = archetype == UnitArchetype.ShieldGenerator ? 10.5f : stats.Radius * 1.9f;
-                dome.transform.localPosition = new Vector3(0f, stats.IsAir ? 9.0f : 1.0f, 0f);
+                float domeRadius = archetype == UnitArchetype.ShieldGenerator ? 14f : stats.Radius * 2.0f;
+                dome.transform.localPosition = new Vector3(0f, stats.IsAir ? 9.0f : 1.4f, 0f);
                 dome.transform.localScale = Vector3.one * domeRadius * 2f;
-                dome.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit($"Shield_{fk}", Palette.WithAlpha(faction.AccentColor, 0.10f), transparent: true);
+                dome.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit($"Shield_{fk}", Palette.WithAlpha(faction.AccentColor, 0.11f), transparent: true);
+                dome.SetActive(stats.MaxShield > 0f);
                 shieldVis = dome.transform;
             }
 

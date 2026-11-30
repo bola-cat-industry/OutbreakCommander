@@ -249,8 +249,9 @@ namespace OutbreakCommander.Zombies
                 }
 
                 z.BobPhase += dt * (z.Kind == ZombieKind.Runner ? 12f : 6.5f);
-                float yPos = z.IsAir ? (5.8f + Mathf.Sin(z.BobPhase * 0.7f) * 0.45f)
-                    : (grid.GetTerrainAt(z.Position) == CellTerrain.Ocean ? -0.35f : Mathf.Abs(Mathf.Sin(z.BobPhase)) * 0.22f);
+                float groundY = grid.SampleSurfaceY(z.Position, false);
+                float yPos = z.IsAir ? (groundY + 7.5f + Mathf.Sin(z.BobPhase * 0.7f) * 0.45f)
+                    : (grid.GetTerrainAt(z.Position) == CellTerrain.Ocean ? grid.WaterLevel - 0.35f : groundY + Mathf.Abs(Mathf.Sin(z.BobPhase)) * 0.22f);
                 z.Root.position = new Vector3(z.Position.x, yPos, z.Position.z);
             }
         }
