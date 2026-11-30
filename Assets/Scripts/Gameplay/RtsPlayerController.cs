@@ -41,6 +41,7 @@ namespace OutbreakCommander.Gameplay
         private GameObject _placementGhost;
         private Renderer _ghostRenderer;
         private LineRenderer _formationPreviewLine;
+        private LineRenderer _rangePreviewCircle;
         private readonly List<LineRenderer> _adjacencyPreviewLines = new List<LineRenderer>(6);
 
         private readonly Dictionary<int, List<UnitActor>> _controlGroups = new Dictionary<int, List<UnitActor>>();
@@ -93,6 +94,17 @@ namespace OutbreakCommander.Gameplay
 
         private void CreateAdjacencyPreviewLine()
         {
+            var rGo = new GameObject("RangePreviewCircle");
+            rGo.transform.SetParent(transform, false);
+            _rangePreviewCircle = rGo.AddComponent<LineRenderer>();
+            _rangePreviewCircle.useWorldSpace = true;
+            _rangePreviewCircle.loop = true;
+            _rangePreviewCircle.positionCount = 48;
+            _rangePreviewCircle.startWidth = 0.45f;
+            _rangePreviewCircle.endWidth = 0.45f;
+            _rangePreviewCircle.sharedMaterial = MaterialLibrary.GetParticleMaterial("RangeCircleMat", Palette.PlayerPrimary);
+            _rangePreviewCircle.enabled = false;
+
             for (int i = 0; i < 6; i++)
             {
                 var go = new GameObject($"AdjacencyPreviewLine_{i}");
@@ -111,6 +123,13 @@ namespace OutbreakCommander.Gameplay
         {
             for (int i = 0; i < _adjacencyPreviewLines.Count; i++)
                 if (_adjacencyPreviewLines[i] != null) _adjacencyPreviewLines[i].enabled = false;
+            if (_rangePreviewCircle != null) _rangePreviewCircle.enabled = false;
+        }
+
+        public void CancelSelectedUpgrades()
+        {
+            for (int i = 0; i < SelectedUnits.Count; i++)
+                SelectedUnits[i]?.CancelUpgrade();
         }
 
         public void BeginBuildPlacement(UnitArchetype archetype)
@@ -654,8 +673,8 @@ namespace OutbreakCommander.Gameplay
                         _formationPreviewLine.enabled = false;
                         var arch = PendingBuildArchetype.Value;
                         var stats = UnitDefinitions.Get(arch);
-                        float spacing = Mathf.Max(6.5f, stats.Radius * 2.35f);
-                        int count = dist > spacing ? Mathf.Clamp(Mathf.FloorToInt(dist / spacing) + 1, 1, 10) : 1;
+                        float spacing = Mathf.Max(3.0f, stats.Radius * 2.0f);
+                        int count = dist >= spacing ? Mathf.Clamp(Mathf.FloorToInt(dist / spacing) + 1, 1, 10) : 1;
 
                         for (int k = 0; k < count; k++)
                         {
@@ -749,7 +768,7 @@ namespace OutbreakCommander.Gameplay
             var sim = MatchSimulation.Instance;
             var stats = UnitDefinitions.Get(PendingBuildArchetype.Value);
             bool valid = true;
-            Vector3 snapPos = new Vector3(Mathf.Round(worldPos.x * 0.5f) * 2f, worldPos.y, Mathf.Round(worldPos.z * 0.5f) * 2f);
+            Vector3 snapPos = new Vector3(Mathf.Round(worldPos.x / 3f) * 3f, worldPos.y, Mathf.Round(worldPos.z / 3f) * 3f);
 
             if (stats.RequiresAlloyDeposit)
             {
@@ -784,6 +803,28 @@ namespace OutbreakCommander.Gameplay
             if (valid && sim != null)
             {
                 var arch = PendingBuildArchetype.Value;
+
+                // Range / Shield Dome Preview Circle on the ground for Turrets & Shield Generators!
+                float previewRadius = arch == UnitArchetype.ShieldGeneratorT3 ? 42f
+                    : (arch == UnitArchetype.ShieldGenerator ? 26f
+                    : (arch == UnitArchetype.DefenseTurret ? stats.AttackRange : 0f));
+                if (previewRadius > 1f && _rangePreviewCircle != null)
+                {
+                    _rangePreviewCircle.enabled = true;
+                    Color rCol = arch == UnitArchetype.DefenseTurret ? Palette.UiDanger : Palette.PlayerPrimary;
+                    _rangePreviewCircle.startColor = rCol;
+                    _rangePreviewCircle.endColor = rCol;
+                    int segs = _rangePreviewCircle.positionCount;
+                    for (int s = 0; s < segs; s++)
+                    {
+                        float ang = (s / (float)segs) * Mathf.PI * 2f;
+                        float px = snapPos.x + Mathf.Cos(ang) * previewRadius;
+                        float pz = snapPos.z + Mathf.Sin(ang) * previewRadius;
+                        float py = sim.MapGrid.SampleSurfaceY(new Vector3(px, 0f, pz), false) + 0.6f;
+                        _rangePreviewCircle.SetPosition(s, new Vector3(px, py, pz));
+                    }
+                }
+
                 int used = 0;
                 for (int i = 0; i < sim.Units.Count && used < _adjacencyPreviewLines.Count; i++)
                 {

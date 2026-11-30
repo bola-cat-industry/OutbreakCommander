@@ -65,6 +65,14 @@ namespace OutbreakCommander.Units
             Archetype == UnitArchetype.PowerGeneratorT2 ||
             Archetype == UnitArchetype.PowerGeneratorT3;
 
+        public bool IsAreaShieldGenerator =>
+            Archetype == UnitArchetype.ShieldGenerator ||
+            Archetype == UnitArchetype.ShieldGeneratorT3;
+
+        public float AreaShieldRadius =>
+            Archetype == UnitArchetype.ShieldGeneratorT3 || (Archetype == UnitArchetype.ShieldGenerator && UpgradeTier >= 3) ? 42f
+            : (Archetype == UnitArchetype.ShieldGenerator ? 26f : 0f);
+
         // Veterancy
         public int KillCount { get; private set; }
         public int VeteranRank { get; private set; }
@@ -354,7 +362,8 @@ namespace OutbreakCommander.Units
             if (!IsConstructed || IsUpgrading || UpgradeTier >= 3) return false;
             return Archetype == UnitArchetype.AlloyExtractor
                 || IsFactory
-                || Archetype == UnitArchetype.DefenseTurret;
+                || Archetype == UnitArchetype.DefenseTurret
+                || Archetype == UnitArchetype.ShieldGenerator;
         }
 
         public void GetTierUpgradeCosts(out float energyCost, out float massCost, out float workTotal)
@@ -430,6 +439,16 @@ namespace OutbreakCommander.Units
             return true;
         }
 
+        public bool CancelUpgrade()
+        {
+            if (!IsUpgrading) return false;
+            IsUpgrading = false;
+            UpgradeProgress = 0f;
+            PendingAcuUpgrade = null;
+            SynthAudioManager.Instance?.PlayUiClick();
+            return true;
+        }
+
         public bool AdvanceSelfUpgrade(float dt, float totalBuildPower, float ecoEfficiency)
         {
             if (!IsUpgrading) return false;
@@ -443,7 +462,11 @@ namespace OutbreakCommander.Units
                 {
                     var up = PendingAcuUpgrade.Value;
                     PendingAcuUpgrade = null;
-                    if (up == AcuUpgradeType.EngineeringSuite) AcuEngineeringTier++;
+                    if (up == AcuUpgradeType.EngineeringSuite)
+                    {
+                        AcuEngineeringTier++;
+                        SpawnTechTierRing(AcuEngineeringTier);
+                    }
                     else if (up == AcuUpgradeType.HeavyWeapon) AcuHasHeavyWeapon = true;
                     else if (up == AcuUpgradeType.PersonalShield)
                     {
@@ -457,7 +480,14 @@ namespace OutbreakCommander.Units
                     UpgradeTier++;
                     MaxHp *= 1.5f;
                     CurrentHp = MaxHp;
-                    if (_modelRoot != null) _modelRoot.localScale *= 1.12f;
+                    if (Archetype == UnitArchetype.ShieldGenerator && UpgradeTier >= 3)
+                    {
+                        MaxShield = 5500f * Faction.ShieldMultiplier;
+                        CurrentShield = MaxShield;
+                        if (_shieldVisual != null) _shieldVisual.localScale = Vector3.one * 84f;
+                    }
+                    if (_modelRoot != null) _modelRoot.localScale *= 1.08f;
+                    SpawnTechTierRing(UpgradeTier);
                 }
 
                 CombatVfxManager.Instance?.SpawnMilestoneBurst(transform.position, Faction.AccentColor);
@@ -466,6 +496,20 @@ namespace OutbreakCommander.Units
                 return true;
             }
             return false;
+        }
+
+        private void SpawnTechTierRing(int tier)
+        {
+            if (_modelRoot == null) return;
+            var ring = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(ring.GetComponent<Collider>());
+            ring.name = $"TechRing_T{tier}";
+            ring.transform.SetParent(_modelRoot, false);
+            ring.transform.localPosition = new Vector3(0f, tier == 3 ? 4.8f : 3.6f, 0f);
+            float r = Mathf.Max(2.2f, Stats.Radius * 1.45f);
+            ring.transform.localScale = new Vector3(r, 0.14f, r);
+            Color col = tier >= 3 ? Palette.PlayerPrimary : Palette.EnergyAccent;
+            ring.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetLit($"TechRingMat_T{tier}", col, 0.7f, 0.2f, col, 2.5f);
         }
 
         public void AdvanceConstruction(float dt, float totalBuildPower, float ecoEfficiency)
@@ -561,8 +605,30 @@ namespace OutbreakCommander.Units
 
         public void TakeDamage(float dmg)
         {
-            if (!IsAlive) return;
-            if (CurrentShield > 0f && EmpDisabledTimer <= 0f)
+            if (!IsAlive || dmg <= 0f) return;
+
+            // True SupCom Area Shield Dome Absorption: nearby Shield Generators absorb hits first!
+            if (!IsAreaShieldGenerator && OutbreakCommander.Gameplay.MatchSimulation.Instance != null)
+            {
+                var allUnits = OutbreakCommander.Gameplay.MatchSimulation.Instance.Units;
+                for (int i = 0; i < allUnits.Count && dmg > 0f; i++)
+                {
+                    var s = allUnits[i];
+                    if (s == null || !s.IsAlive || !s.IsConstructed || s.PlayerId != PlayerId || !s.IsAreaShieldGenerator) continue;
+                    if (s.CurrentShield <= 1f || s.EmpDisabledTimer > 0f) continue;
+                    float rad = s.AreaShieldRadius;
+                    Vector2 d2 = new Vector2(transform.position.x - s.transform.position.x, transform.position.z - s.transform.position.z);
+                    if (d2.sqrMagnitude <= rad * rad)
+                    {
+                        float absorbed = Mathf.Min(s.CurrentShield, dmg);
+                        s.CurrentShield -= absorbed;
+                        dmg -= absorbed;
+                        CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 2.2f, Palette.PlayerPrimary, 4, 4f, 0.3f);
+                    }
+                }
+            }
+
+            if (dmg > 0f && CurrentShield > 0f && EmpDisabledTimer <= 0f)
             {
                 float absorbed = Mathf.Min(CurrentShield, dmg);
                 CurrentShield -= absorbed;

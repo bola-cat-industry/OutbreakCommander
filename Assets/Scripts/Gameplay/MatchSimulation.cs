@@ -552,7 +552,7 @@ namespace OutbreakCommander.Gameplay
                 return;
             }
 
-            Vector3 buildPos = new Vector3(Mathf.Round(cmd.WorldPosition.x * 0.5f) * 2f, 0f, Mathf.Round(cmd.WorldPosition.z * 0.5f) * 2f);
+            Vector3 buildPos = new Vector3(Mathf.Round(cmd.WorldPosition.x / 3f) * 3f, 0f, Mathf.Round(cmd.WorldPosition.z / 3f) * 3f);
             AlloyDeposit deposit = null;
 
             if (stats.RequiresAlloyDeposit)

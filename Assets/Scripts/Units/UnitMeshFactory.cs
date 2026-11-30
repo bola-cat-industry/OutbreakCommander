@@ -52,92 +52,101 @@ namespace OutbreakCommander.Units
                     break;
 
                 case UnitArchetype.PowerGenerator:
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.45f, 0f), new Vector3(3.6f, 0.9f, 3.6f), dark);
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.85f, 0f), new Vector3(1.8f, 1.4f, 1.8f), energyGlow);
+                    // Compact 3m x 3m footprint -> exactly 3 fit flush on each side of a 9m x 9m Factory!
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.35f, 0f), new Vector3(2.6f, 0.7f, 2.6f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.45f, 0f), new Vector3(1.35f, 1.1f, 1.35f), energyGlow);
                     for (int i = 0; i < 4; i++)
                     {
                         float a = i * 90f;
-                        Part(PrimitiveType.Cube, modelRoot, new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * 1.45f, 1.7f, Mathf.Sin(a * Mathf.Deg2Rad) * 1.45f), new Vector3(0.45f, 2.4f, 0.45f), secondary);
+                        Part(PrimitiveType.Cube, modelRoot, new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * 1.05f, 1.3f, Mathf.Sin(a * Mathf.Deg2Rad) * 1.05f), new Vector3(0.32f, 1.8f, 0.32f), secondary);
                     }
                     break;
 
                 case UnitArchetype.PowerGeneratorT2:
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.6f, 0f), new Vector3(5.2f, 1.2f, 5.2f), dark);
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(-1.3f, 2.3f, 0f), new Vector3(1.8f, 1.8f, 1.8f), energyGlow);
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(1.3f, 2.3f, 0f), new Vector3(1.8f, 1.8f, 1.8f), energyGlow);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 3.4f, 0f), new Vector3(5.0f, 0.5f, 2.2f), primary);
+                    // 6m x 6m footprint (2/3 factory width)
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.6f, 0f), new Vector3(5.4f, 1.2f, 5.4f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(-1.35f, 2.3f, 0f), new Vector3(1.8f, 1.8f, 1.8f), energyGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(1.35f, 2.3f, 0f), new Vector3(1.8f, 1.8f, 1.8f), energyGlow);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 3.5f, 0f), new Vector3(5.2f, 0.55f, 2.4f), primary);
                     break;
 
                 case UnitArchetype.PowerGeneratorT3:
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.8f, 0f), new Vector3(7.2f, 0.8f, 7.2f), dark);
-                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 3.6f, 0f), Vector3.one * 3.8f, energyGlow);
+                    // Massive 12m x 12m SupCom Fusion Reactor (larger & grander than a 9m x 9m Factory!)
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.9f, 0f), new Vector3(11.0f, 0.9f, 11.0f), dark);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 4.8f, 0f), Vector3.one * 5.6f, energyGlow);
                     for (int i = 0; i < 4; i++)
                     {
                         float a = i * 90f + 45f;
-                        Part(PrimitiveType.Cube, modelRoot, new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * 2.8f, 3.2f, Mathf.Sin(a * Mathf.Deg2Rad) * 2.8f), new Vector3(0.9f, 5.0f, 0.9f), primary);
+                        Part(PrimitiveType.Cube, modelRoot, new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * 4.2f, 4.0f, Mathf.Sin(a * Mathf.Deg2Rad) * 4.2f), new Vector3(1.25f, 6.8f, 1.25f), primary);
                     }
                     break;
 
                 case UnitArchetype.MassStorage:
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.5f, 0f), new Vector3(3.4f, 1.0f, 3.4f), dark);
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(-0.75f, 1.55f, -0.75f), new Vector3(1.1f, 0.8f, 1.1f), alloyGlow);
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0.75f, 1.55f, 0.75f), new Vector3(1.1f, 0.8f, 1.1f), alloyGlow);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.4f, 0f), new Vector3(3.6f, 0.35f, 0.6f), secondary);
+                    // Compact 3m x 3m footprint
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.4f, 0f), new Vector3(2.6f, 0.8f, 2.6f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(-0.55f, 1.25f, -0.55f), new Vector3(0.85f, 0.65f, 0.85f), alloyGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0.55f, 1.25f, 0.55f), new Vector3(0.85f, 0.65f, 0.85f), alloyGlow);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.15f, 0f), new Vector3(2.7f, 0.3f, 0.5f), secondary);
                     break;
 
                 case UnitArchetype.EnergyStorage:
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.5f, 0f), new Vector3(3.4f, 1.0f, 3.4f), dark);
-                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 1.9f, 0f), Vector3.one * 2.1f, energyGlow);
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.9f, 0f), new Vector3(2.8f, 0.25f, 2.8f), primary);
+                    // Compact 3m x 3m footprint
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.4f, 0f), new Vector3(2.6f, 0.8f, 2.6f), dark);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 1.55f, 0f), Vector3.one * 1.65f, energyGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.55f, 0f), new Vector3(2.2f, 0.22f, 2.2f), primary);
                     break;
 
                 case UnitArchetype.AlloyExtractor:
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.55f, 0f), new Vector3(3.8f, 0.55f, 3.8f), dark);
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.8f, 0f), new Vector3(1.4f, 1.6f, 1.4f), alloyGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.5f, 0f), new Vector3(2.8f, 0.5f, 2.8f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.55f, 0f), new Vector3(1.1f, 1.35f, 1.1f), alloyGlow);
                     turretRoot = new GameObject("DrillArms").transform;
                     turretRoot.SetParent(modelRoot, false);
-                    turretRoot.localPosition = new Vector3(0f, 2.9f, 0f);
-                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(3.6f, 0.45f, 0.7f), secondary);
-                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(0.7f, 0.45f, 3.6f), primary);
+                    turretRoot.localPosition = new Vector3(0f, 2.5f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(2.8f, 0.4f, 0.55f), secondary);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(0.55f, 0.4f, 2.8f), primary);
                     break;
 
                 case UnitArchetype.LandFactory:
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.4f, 0f), new Vector3(6.2f, 0.8f, 6.2f), dark);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-2.3f, 2.1f, 0f), new Vector3(1.3f, 3.2f, 5.4f), secondary);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(2.3f, 2.1f, 0f), new Vector3(1.3f, 3.2f, 5.4f), secondary);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 3.4f, -1.6f), new Vector3(6.0f, 0.9f, 2.4f), primary);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 3.95f, -1.6f), new Vector3(3.4f, 0.35f, 0.8f), accentGlow);
+                    // True 9m x 9m SupCom Factory!
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.45f, 0f), new Vector3(8.6f, 0.9f, 8.6f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-3.3f, 2.4f, 0f), new Vector3(1.7f, 3.8f, 7.6f), secondary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(3.3f, 2.4f, 0f), new Vector3(1.7f, 3.8f, 7.6f), secondary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 4.0f, -2.2f), new Vector3(8.4f, 1.0f, 3.2f), primary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 4.65f, -2.2f), new Vector3(4.8f, 0.4f, 1.0f), accentGlow);
                     break;
 
                 case UnitArchetype.AirFactory:
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.35f, 0f), new Vector3(6.8f, 0.35f, 6.8f), dark);
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.65f, 0f), new Vector3(4.6f, 0.15f, 4.6f), secondary);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-2.6f, 2.4f, -1.8f), new Vector3(1.1f, 4.2f, 1.4f), primary);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-2.6f, 4.6f, -1.8f), new Vector3(1.6f, 0.5f, 1.8f), accentGlow);
+                    // True 9m x 9m Air Factory!
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.4f, 0f), new Vector3(8.8f, 0.4f, 8.8f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.75f, 0f), new Vector3(6.2f, 0.18f, 6.2f), secondary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-3.3f, 2.7f, -2.3f), new Vector3(1.4f, 4.8f, 1.8f), primary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-3.3f, 5.2f, -2.3f), new Vector3(2.0f, 0.6f, 2.2f), accentGlow);
                     break;
 
                 case UnitArchetype.NavalShipyard:
-                    // Floating coastal drydock piers
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-2.8f, 0.55f, 0f), new Vector3(1.4f, 1.3f, 7.6f), dark);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(2.8f, 0.55f, 0f), new Vector3(1.4f, 1.3f, 7.6f), dark);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 2.6f, -2.2f), new Vector3(7.0f, 0.7f, 1.6f), primary);
-                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 3.1f, -2.2f), new Vector3(4.2f, 0.35f, 0.6f), accentGlow);
+                    // True 9m x 9m Floating Drydock!
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-3.5f, 0.6f, 0f), new Vector3(1.6f, 1.4f, 8.8f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(3.5f, 0.6f, 0f), new Vector3(1.6f, 1.4f, 8.8f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 2.9f, -2.6f), new Vector3(8.6f, 0.8f, 1.8f), primary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 3.5f, -2.6f), new Vector3(5.0f, 0.4f, 0.7f), accentGlow);
                     break;
 
                 case UnitArchetype.DefenseTurret:
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.75f, 0f), new Vector3(2.5f, 0.75f, 2.5f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.65f, 0f), new Vector3(2.4f, 0.65f, 2.4f), dark);
                     turretRoot = new GameObject("Turret").transform;
                     turretRoot.SetParent(modelRoot, false);
-                    turretRoot.localPosition = new Vector3(0f, 1.75f, 0f);
-                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(1.6f, 0.95f, 1.6f), primary);
-                    Part(PrimitiveType.Cube, turretRoot, new Vector3(-0.35f, 0.05f, 1.25f), new Vector3(0.28f, 0.28f, 1.85f), secondary);
-                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0.35f, 0.05f, 1.25f), new Vector3(0.28f, 0.28f, 1.85f), secondary);
+                    turretRoot.localPosition = new Vector3(0f, 1.6f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(1.5f, 0.9f, 1.5f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(-0.32f, 0.05f, 1.15f), new Vector3(0.26f, 0.26f, 1.75f), secondary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0.32f, 0.05f, 1.15f), new Vector3(0.26f, 0.26f, 1.75f), secondary);
                     break;
 
                 case UnitArchetype.ShieldGenerator:
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.5f, 0f), new Vector3(3.6f, 0.5f, 3.6f), dark);
-                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.9f, 0f), new Vector3(1.2f, 1.5f, 1.2f), secondary);
-                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 3.7f, 0f), Vector3.one * 1.6f, accentGlow);
+                case UnitArchetype.ShieldGeneratorT3:
+                    float ss = archetype == UnitArchetype.ShieldGeneratorT3 ? 1.32f : 1.0f;
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.55f, 0f), new Vector3(4.8f * ss, 0.55f, 4.8f * ss), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 2.2f * ss, 0f), new Vector3(1.5f * ss, 1.8f * ss, 1.5f * ss), secondary);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 4.3f * ss, 0f), Vector3.one * (2.0f * ss), archetype == UnitArchetype.ShieldGeneratorT3 ? energyGlow : accentGlow);
                     break;
 
                 case UnitArchetype.BioScanner:
@@ -334,10 +343,11 @@ namespace OutbreakCommander.Units
                 Object.Destroy(dome.GetComponent<Collider>());
                 dome.name = "ShieldDome";
                 dome.transform.SetParent(parent, false);
-                float domeRadius = archetype == UnitArchetype.ShieldGenerator ? 14f : stats.Radius * 2.0f;
+                float domeRadius = archetype == UnitArchetype.ShieldGeneratorT3 ? 42f
+                    : (archetype == UnitArchetype.ShieldGenerator ? 26f : stats.Radius * 2.0f);
                 dome.transform.localPosition = new Vector3(0f, stats.IsAir ? 9.0f : 1.4f, 0f);
                 dome.transform.localScale = Vector3.one * domeRadius * 2f;
-                dome.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit($"Shield_{fk}", Palette.WithAlpha(faction.AccentColor, 0.11f), transparent: true);
+                dome.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit($"Shield_{fk}_{archetype}", Palette.WithAlpha(Palette.PlayerPrimary, archetype == UnitArchetype.ShieldGenerator || archetype == UnitArchetype.ShieldGeneratorT3 ? 0.14f : 0.11f), transparent: true);
                 dome.SetActive(stats.MaxShield > 0f);
                 shieldVis = dome.transform;
             }

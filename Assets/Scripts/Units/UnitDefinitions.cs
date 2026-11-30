@@ -32,7 +32,8 @@ namespace OutbreakCommander.Units
 
         // Defense & Intel
         DefenseTurret,     // T1 -> T2 -> T3 Abwehrturm
-        ShieldGenerator,   // T2 Kuppelschild
+        ShieldGenerator,   // T2 Kuppelschild (26m Flächenschutz)
+        ShieldGeneratorT3, // T3 Schwere Schildkuppel (42m Flächenschutz)
         BioScanner,        // T1 Bio-Radar
 
         // Engineers (T1, T2, T3 — core SupCom tech unlocking!)
@@ -147,81 +148,87 @@ namespace OutbreakCommander.Units
                 3200f, 0f, 10.5f, 26f, 52f, 0.72f, 1.5f, 0f,
                 1f, 0f, 0f, 20f, 1.5f, 0f, 2.2f),
 
-            // T1 Economy & Storages
+            // T1 Economy & Storages (3m x 3m SupCom grid -> 3 fit flush on each side of a 9m x 9m Factory!)
             [UnitArchetype.PowerGenerator] = new UnitStats(
                 UnitArchetype.PowerGenerator, "T1 Energie-Gen", 1, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 420f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                55f, 750f, 75f, 22f, 0f, 0f, 2.4f),
+                55f, 750f, 75f, 22f, 0f, 0f, 1.5f),
 
             [UnitArchetype.AlloyExtractor] = new UnitStats(
                 UnitArchetype.AlloyExtractor, "Masse-Extraktor", 1, 0, 0f, UnitDomain.Amphibious,
                 true, true, false, false,
                 520f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                48f, 360f, 36f, 0f, 2.5f, 2f, 2.6f),
+                48f, 360f, 36f, 0f, 2.5f, 2f, 1.5f),
 
             [UnitArchetype.MassStorage] = new UnitStats(
                 UnitArchetype.MassStorage, "Massespeicher", 1, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 580f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                60f, 1200f, 180f, 0f, 0f, 0f, 2.2f),
+                60f, 1200f, 180f, 0f, 0f, 0f, 1.5f),
 
             [UnitArchetype.EnergyStorage] = new UnitStats(
                 UnitArchetype.EnergyStorage, "Energiespeicher", 1, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 520f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                60f, 1200f, 200f, 0f, 0f, 0f, 2.2f),
+                60f, 1200f, 200f, 0f, 0f, 0f, 1.5f),
 
-            // T2 & T3 Power Plants (require T2 / T3 Engineer!)
+            // T2 (6m x 6m) & T3 Power Plants (12m x 12m — larger than a 9m Factory like Supreme Commander!)
             [UnitArchetype.PowerGeneratorT2] = new UnitStats(
                 UnitArchetype.PowerGeneratorT2, "T2 Kraftwerk", 2, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 1100f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                180f, 4500f, 620f, 260f, 0f, 0f, 3.4f),
+                180f, 4500f, 620f, 260f, 0f, 0f, 3.0f),
 
             [UnitArchetype.PowerGeneratorT3] = new UnitStats(
                 UnitArchetype.PowerGeneratorT3, "T3 Fusionsreaktor", 3, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 2200f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                420f, 14000f, 1850f, 1200f, 0f, 0f, 4.4f),
+                420f, 14000f, 1850f, 1200f, 0f, 0f, 6.0f),
 
-            // 3 Domain Factories (start T1, self-upgrade T1->T2->T3!)
+            // 3 Domain Factories (9m x 9m SupCom grid, start T1, self-upgrade T1->T2->T3!)
             [UnitArchetype.LandFactory] = new UnitStats(
                 UnitArchetype.LandFactory, "Land-Fabrik", 1, 0, 12f, UnitDomain.Land,
                 true, false, false, false,
                 1400f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                90f, 1800f, 220f, 0f, 0f, 4f, 4.2f),
+                90f, 1800f, 220f, 0f, 0f, 4f, 4.5f),
 
             [UnitArchetype.AirFactory] = new UnitStats(
                 UnitArchetype.AirFactory, "Luft-Fabrik", 1, 0, 12f, UnitDomain.Land,
                 true, false, false, false,
                 1250f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                95f, 2100f, 240f, 0f, 0f, 6f, 4.2f),
+                95f, 2100f, 240f, 0f, 0f, 6f, 4.5f),
 
             [UnitArchetype.NavalShipyard] = new UnitStats(
                 UnitArchetype.NavalShipyard, "Marine-Werft", 1, 0, 14f, UnitDomain.Naval,
                 true, false, true, false,
                 1650f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                105f, 2400f, 280f, 0f, 0f, 6f, 4.8f),
+                105f, 2400f, 280f, 0f, 0f, 6f, 4.5f),
 
-            // Defense & Intel
+            // Defense & Area Shields
             [UnitArchetype.DefenseTurret] = new UnitStats(
                 UnitArchetype.DefenseTurret, "Abwehr-Turm", 1, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 820f, 0f, 0f, 34f, 30f, 0.42f, 0.9f, 0f,
-                65f, 1400f, 190f, 0f, 0f, 5f, 2.0f),
+                65f, 1400f, 190f, 0f, 0f, 5f, 1.5f),
 
             [UnitArchetype.ShieldGenerator] = new UnitStats(
                 UnitArchetype.ShieldGenerator, "T2 Kuppelschild", 2, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
-                750f, 2400f, 0f, 0f, 0f, 99f, 0f, 0f,
-                160f, 3800f, 480f, 0f, 0f, 85f, 2.8f),
+                750f, 2000f, 0f, 0f, 0f, 99f, 0f, 0f,
+                160f, 3800f, 480f, 0f, 0f, 75f, 3.0f),
+
+            [UnitArchetype.ShieldGeneratorT3] = new UnitStats(
+                UnitArchetype.ShieldGeneratorT3, "T3 Schwere Kuppel", 3, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                1400f, 5500f, 0f, 0f, 0f, 99f, 0f, 0f,
+                340f, 12500f, 1650f, 0f, 0f, 220f, 3.0f),
 
             [UnitArchetype.BioScanner] = new UnitStats(
                 UnitArchetype.BioScanner, "T1 Bio-Radar", 1, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 500f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
-                55f, 900f, 110f, 0f, 0f, 18f, 2.2f),
+                55f, 900f, 110f, 0f, 0f, 18f, 1.5f),
 
             // Engineers T1 / T2 / T3
             [UnitArchetype.Pioneer] = new UnitStats(

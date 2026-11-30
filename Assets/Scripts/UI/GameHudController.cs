@@ -89,6 +89,10 @@ namespace OutbreakCommander.UI
         private string _lastQueueSig = string.Empty;
 
         private TextMeshProUGUI _contextHeaderText;
+        private GameObject _techTabBarRoot;
+        private readonly UnityEngine.UI.Image[] _techTabImgs = new UnityEngine.UI.Image[5];
+        private readonly TextMeshProUGUI[] _techTabLabels = new TextMeshProUGUI[5];
+        private int _activeTechTab = 1; // 1=T1, 2=T2, 3=T3, 4=T4, 5=UPGRADES
         private RectTransform _dynamicActionGrid;
         private readonly List<GameObject> _dynamicButtons = new List<GameObject>();
         private string _lastContextSignature = string.Empty;
@@ -520,8 +524,42 @@ namespace OutbreakCommander.UI
             ctxPanel.anchoredPosition = new Vector2(440f, 0f);
             ctxPanel.sizeDelta = new Vector2(-450f, -16f);
 
-            _contextHeaderText = CreateLabel(ctxPanel, "ContextHeader", new Vector2(14f, -6f), new Vector2(920f, 24f),
-                "SUPREME COMMANDER BAUMENÜ  •  SHIFT / STRG / ⌘ = BAUKETTE (+5)", 14, Palette.EnergyAccent, TextAlignmentOptions.Left);
+            _contextHeaderText = CreateLabel(ctxPanel, "ContextHeader", new Vector2(14f, -4f), new Vector2(520f, 24f),
+                "SUPREME COMMANDER BAUMENÜ", 13, Palette.EnergyAccent, TextAlignmentOptions.Left);
+
+            // TRUE SUPCOM TECH TAB BAR: [ T1 ] [ T2 ] [ T3 ] [ T4 ] [ UPGRADES ]
+            var tabGo = new GameObject("TechTabBar");
+            var tabRect = tabGo.AddComponent<RectTransform>();
+            tabRect.SetParent(ctxPanel, false);
+            tabRect.anchorMin = new Vector2(0f, 1f);
+            tabRect.anchorMax = new Vector2(0f, 1f);
+            tabRect.pivot = new Vector2(0f, 1f);
+            tabRect.anchoredPosition = new Vector2(540f, -4f);
+            tabRect.sizeDelta = new Vector2(455f, 26f);
+            _techTabBarRoot = tabGo;
+
+            string[] tabTitles = { "T1", "T2", "T3", "T4", "UPGRADES" };
+            float[] tabWidths = { 74f, 74f, 74f, 74f, 126f };
+            float tx = 0f;
+            for (int t = 0; t < 5; t++)
+            {
+                int tabId = t + 1;
+                var tb = CreateButton(tabRect, $"TechTab_{tabId}", tabTitles[t], Palette.PlayerDark, Palette.UiTextLight, () =>
+                {
+                    _activeTechTab = tabId;
+                    _lastContextSignature = string.Empty;
+                    SynthAudioManager.Instance?.PlayUiClick();
+                });
+                var tr = tb.GetComponent<RectTransform>();
+                tr.anchorMin = new Vector2(0f, 0.5f);
+                tr.anchorMax = new Vector2(0f, 0.5f);
+                tr.pivot = new Vector2(0f, 0.5f);
+                tr.anchoredPosition = new Vector2(tx, 0f);
+                tr.sizeDelta = new Vector2(tabWidths[t], 24f);
+                _techTabImgs[t] = tb.GetComponent<UnityEngine.UI.Image>();
+                _techTabLabels[t] = tb.GetComponentInChildren<TextMeshProUGUI>();
+                tx += tabWidths[t] + 6f;
+            }
 
             // Live Factory Queue Strip on top-right of ContextCommandArea
             var qGo = new GameObject("QueueStrip");
@@ -531,7 +569,7 @@ namespace OutbreakCommander.UI
             _queueStripRoot.anchorMax = new Vector2(1f, 1f);
             _queueStripRoot.pivot = new Vector2(1f, 1f);
             _queueStripRoot.anchoredPosition = new Vector2(-12f, -4f);
-            _queueStripRoot.sizeDelta = new Vector2(490f, 28f);
+            _queueStripRoot.sizeDelta = new Vector2(420f, 28f);
 
             var gridGo = new GameObject("DynamicActionGrid");
             _dynamicActionGrid = gridGo.AddComponent<RectTransform>();
@@ -659,6 +697,7 @@ namespace OutbreakCommander.UI
 
             if (ctrl.SelectedBridge != null)
             {
+                if (_techTabBarRoot != null) _techTabBarRoot.SetActive(false);
                 var b = ctrl.SelectedBridge;
                 _contextHeaderText.text = $"BRÜCKEN-KONTROLLE: {b.DisplayName.ToUpper()}";
                 AddSlot(b.IsIntact ? "C4 SPRENGEN [B]\n600E / 120M" : "PONTON BAUEN [B]\n1200E / 350M",
@@ -668,6 +707,7 @@ namespace OutbreakCommander.UI
 
             if (ctrl.SelectedDistrict != null)
             {
+                if (_techTabBarRoot != null) _techTabBarRoot.SetActive(false);
                 var d = ctrl.SelectedDistrict;
                 _contextHeaderText.text = $"STADT-SEKTOR: {d.DistrictName.ToUpper()}";
                 if (!d.IsEvacuated && !d.IsFallen)
@@ -675,132 +715,229 @@ namespace OutbreakCommander.UI
                 return;
             }
 
-            // 1. Builder (ACU or T1/T2/T3 Engineer) Selected -> Context-Sensitive Build Menu!
+            // 1. Builder (ACU or T1/T2/T3 Engineer) Selected -> Tabbed SupCom Build Menu (T1 | T2 | T3 | T4 | UPGRADES)!
             int bTier = ctrl.GetHighestSelectedBuilderTier();
             if (bTier >= 1)
             {
                 bool hasAcu = ctrl.SelectedUnits.Exists(u => u.Archetype == UnitArchetype.Commander);
+                bool anyUpgrading = ctrl.SelectedUnits.Exists(u => u.IsUpgrading);
+                if (_techTabBarRoot != null) _techTabBarRoot.SetActive(true);
+                RefreshTechTabVisuals(maxTier: bTier, showT4: true, showUpgrades: hasAcu);
+
                 _contextHeaderText.text = hasAcu
-                    ? $"ACU COMMANDER (TECH {bTier} BAUMENÜ • SHIFT = BAUKETTE • RECHTSKLICK BAUM/FELS = RECLAIM)"
-                    : $"TECHNIKER (TECH {bTier} BAUMENÜ • SHIFT = BAUKETTE • RECHTSKLICK FABRIK = ASSIST)";
+                    ? $"ACU COMMANDER (TECH {bTier})  •  SHIFT/STRG/⌘ = BAUKETTE"
+                    : $"TECHNIKER (TECH {bTier})  •  SHIFT/STRG/⌘ = BAUKETTE";
 
-                // Row 1: T1 Core Economy & 3 Domain Factories
-                AddSlot("1 MASSE-EXTRAKTOR\n36M / 360E", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.AlloyExtractor));
-                AddSlot("2 T1 ENERGIE-GEN\n75M / 750E", Palette.UiPanel, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGenerator));
-                AddSlot("3 MASSESPEICHER\n+500M & +12.5% Adj", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.MassStorage));
-                AddSlot("4 ENERGIESPEICHER\n+5000E Kapazität", Palette.UiPanel, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.EnergyStorage));
-                AddSlot("5 LAND-FABRIK\n220M / 1800E", Palette.UiPanel, Palette.PlayerPrimary, () => ctrl.BeginBuildPlacement(UnitArchetype.LandFactory));
-                AddSlot("6 LUFT-FABRIK\n240M / 2100E", Palette.UiPanel, Palette.SelectionRing, () => ctrl.BeginBuildPlacement(UnitArchetype.AirFactory));
-                AddSlot("7 MARINE-WERFT\nKüste | 280M", Palette.UiPanel, Palette.BuildingGlass, () => ctrl.BeginBuildPlacement(UnitArchetype.NavalShipyard));
-                AddSlot("8 T1 ABWEHR-TURM\n190M / 1400E", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.BeginBuildPlacement(UnitArchetype.DefenseTurret));
+                // Always offer instant UPGRADE ABBRECHEN if ACU is upgrading!
+                if (anyUpgrading)
+                    AddSlot("UPGRADE ABBRECHEN\nSofort stoppen", Palette.UiDanger, Palette.UiTextLight, () => ctrl.CancelSelectedUpgrades());
 
-                // Row 2: Radar + Tier-gated T2/T3/T4 Buildings + ACU Self-Upgrades!
-                AddSlot("T1 BIO-RADAR\nEvo-Intel | 110M", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.BioScanner));
-
-                if (bTier >= 2)
+                if (_activeTechTab == 1)
                 {
-                    AddSlot("T2 KRAFTWERK\n+260 E/s | 620M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGeneratorT2));
-                    AddSlot("T2 KUPPELSCHILD\n480M / 3800E", Palette.PlayerDark, Palette.SelectionRing, () => ctrl.BeginBuildPlacement(UnitArchetype.ShieldGenerator));
+                    AddSlot("1 MASSE-EXTRAKTOR\n3×3m | 36M / 360E", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.AlloyExtractor));
+                    AddSlot("2 T1 ENERGIE-GEN\n3×3m | 75M / 750E", Palette.UiPanel, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGenerator));
+                    AddSlot("3 MASSESPEICHER\n+500M · +12.5% Adj", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.MassStorage));
+                    AddSlot("4 ENERGIESPEICHER\n+5000E · +12.5% Adj", Palette.UiPanel, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.EnergyStorage));
+                    AddSlot("5 LAND-FABRIK\n9×9m | 220M / 1800E", Palette.UiPanel, Palette.PlayerPrimary, () => ctrl.BeginBuildPlacement(UnitArchetype.LandFactory));
+                    AddSlot("6 LUFT-FABRIK\n9×9m | 240M / 2100E", Palette.UiPanel, Palette.SelectionRing, () => ctrl.BeginBuildPlacement(UnitArchetype.AirFactory));
+                    AddSlot("7 MARINE-WERFT\nKüste 9×9m | 280M", Palette.UiPanel, Palette.BuildingGlass, () => ctrl.BeginBuildPlacement(UnitArchetype.NavalShipyard));
+                    AddSlot("8 T1 ABWEHR-TURM\n34m | 190M / 1400E", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.BeginBuildPlacement(UnitArchetype.DefenseTurret));
+                    AddSlot("T1 BIO-RADAR\nEvo-Intel | 110M", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.BioScanner));
+                    if (hasAcu)
+                        AddSlot("OVERCHARGE [O]\nPlasma-Fläche", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginOverchargeTargeting());
                 }
-                if (bTier >= 3)
+                else if (_activeTechTab == 2)
                 {
-                    AddSlot("T3 FUSION (+1200E)\n1850M / 14kE", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGeneratorT3));
-                    var sigExp = sim.LocalFaction.SignatureExperimental;
-                    AddSlot($"T4 {sim.LocalFaction.ExperimentalName}\nDirektbau!", Palette.PlayerDark, sim.LocalFaction.AccentColor, () => ctrl.BeginBuildPlacement(sigExp));
-                    AddSlot("T4 HELLFIRE ARTY\n3800M / 30kE", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.ExpHellfire));
+                    if (bTier < 2)
+                    {
+                        AddSlot("TECH 2 GESPERRT\nBaue T2 Techniker\noder ACU T2 Suite!", Palette.ShadowDeep, Palette.UiWarning, () => { if (hasAcu) { _activeTechTab = 5; _lastContextSignature = string.Empty; } });
+                    }
+                    else
+                    {
+                        AddSlot("T2 KRAFTWERK\n6×6m | +260 E/s · 620M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGeneratorT2));
+                        AddSlot("T2 KUPPELSCHILD\n26m Schutz | 480M", Palette.PlayerDark, Palette.SelectionRing, () => ctrl.BeginBuildPlacement(UnitArchetype.ShieldGenerator));
+                        AddSlot("T1→T2 EXTRAKTOR\nUpgrade auf Karte!", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.AlloyExtractor));
+                        AddSlot("T1→T2 ABWEHR-TURM\nUpgrade auf Karte!", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.BeginBuildPlacement(UnitArchetype.DefenseTurret));
+                    }
                 }
-
-                if (hasAcu && sim.LocalCommander != null)
+                else if (_activeTechTab == 3)
+                {
+                    if (bTier < 3)
+                    {
+                        AddSlot("TECH 3 GESPERRT\nBaue T3 Techniker\noder ACU T3 Suite!", Palette.ShadowDeep, Palette.UiWarning, () => { if (hasAcu) { _activeTechTab = 5; _lastContextSignature = string.Empty; } });
+                    }
+                    else
+                    {
+                        AddSlot("T3 FUSIONSREAKTOR\n12×12m | +1200E · 1850M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.PowerGeneratorT3));
+                        AddSlot("T3 SCHWERE KUPPEL\n42m Schutz | 1650M", Palette.PlayerDark, Palette.PlayerPrimary, () => ctrl.BeginBuildPlacement(UnitArchetype.ShieldGeneratorT3));
+                    }
+                }
+                else if (_activeTechTab == 4)
+                {
+                    if (bTier < 3)
+                    {
+                        AddSlot("T4 EXPERIMENTAL\nBenötigt T3 Techniker\noder ACU T3 Suite!", Palette.ShadowDeep, Palette.UiWarning, () => { if (hasAcu) { _activeTechTab = 5; _lastContextSignature = string.Empty; } });
+                    }
+                    else
+                    {
+                        var sigExp = sim.LocalFaction.SignatureExperimental;
+                        AddSlot($"T4 {sim.LocalFaction.ExperimentalName}\nDirektbau auf Karte!", Palette.PlayerDark, sim.LocalFaction.AccentColor, () => ctrl.BeginBuildPlacement(sigExp));
+                        AddSlot("T4 HELLFIRE ARTY\n3800M / 30kE", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.ExpHellfire));
+                    }
+                }
+                else if (_activeTechTab == 5 && hasAcu && sim.LocalCommander != null)
                 {
                     var acu = sim.LocalCommander;
+                    if (!acu.IsUpgrading)
+                    {
+                        if (acu.AcuEngineeringTier < 3)
+                            AddSlot($"ACU → TECH {acu.AcuEngineeringTier + 1} SUITE\nSchaltet T{acu.AcuEngineeringTier + 1} Bau frei!", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.TriggerAcuUpgrade(AcuUpgradeType.EngineeringSuite));
+                        if (!acu.AcuHasHeavyWeapon)
+                            AddSlot("ACU WAFFEN-UPGRADE\n+65% DMG & Splash", Palette.AlloyAccent, Palette.ShadowDeep, () => ctrl.TriggerAcuUpgrade(AcuUpgradeType.HeavyWeapon));
+                        if (!acu.AcuHasPersonalShield)
+                            AddSlot("ACU SCHILD-DOM\n+2200 Energieschild", Palette.SelectionRing, Palette.ShadowDeep, () => ctrl.TriggerAcuUpgrade(AcuUpgradeType.PersonalShield));
+                    }
                     AddSlot("OVERCHARGE [O]\nPlasma-Fläche", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginOverchargeTargeting());
-                    if (acu.AcuEngineeringTier < 3 && !acu.IsUpgrading)
-                        AddSlot($"ACU → T{acu.AcuEngineeringTier + 1} SUITE\nEigen-Upgrade", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.TriggerAcuUpgrade(AcuUpgradeType.EngineeringSuite));
-                    if (!acu.AcuHasHeavyWeapon && !acu.IsUpgrading)
-                        AddSlot("ACU WAFFEN-UP\n+65% DMG & Splash", Palette.AlloyAccent, Palette.ShadowDeep, () => ctrl.TriggerAcuUpgrade(AcuUpgradeType.HeavyWeapon));
-                    if (!acu.AcuHasPersonalShield && !acu.IsUpgrading)
-                        AddSlot("ACU SCHILD-DOM\n+2200 Schild", Palette.SelectionRing, Palette.ShadowDeep, () => ctrl.TriggerAcuUpgrade(AcuUpgradeType.PersonalShield));
                 }
                 return;
             }
 
-            // 2. Single Factory Selected -> Domain & Tier-Specific Production + T1->T2->T3 Self-Upgrade!
+            // 2. Single Factory Selected -> Tabbed T1 | T2 | T3 Production + Factory Self-Upgrade & Cancel!
             if (ctrl.SelectedUnits.Count == 1 && ctrl.SelectedUnits[0].IsFactory)
             {
                 var f = ctrl.SelectedUnits[0];
-                _contextHeaderText.text = $"{f.Stats.DisplayName.ToUpper()} (TECH {f.UpgradeTier} • BP {f.EffectiveBuildPower:0} • RECHTSKLICK = SAMMELPUNKT)";
+                if (_techTabBarRoot != null) _techTabBarRoot.SetActive(true);
+                if (_activeTechTab == 4) _activeTechTab = f.UpgradeTier;
+                RefreshTechTabVisuals(maxTier: f.UpgradeTier, showT4: false, showUpgrades: true);
 
-                if (f.Archetype == UnitArchetype.LandFactory)
-                {
-                    AddSlot("T1 TECHNIKER\nBaut T1 | 52M", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.Pioneer));
-                    AddSlot("T1 PULS-BOTS\n48M / 240E", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.RifleSquad));
-                    AddSlot("T1 KAMPFPANZER\n84M / 420E", Palette.UiPanel, Palette.PlayerPrimary, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.LightTank));
-                    if (f.UpgradeTier >= 2)
-                    {
-                        AddSlot("T2 TECHNIKER\nBaut T2 | 130M", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT2));
-                        AddSlot("T2 HORDEN-BRECHER\n260M / 1400E", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.FlameTank));
-                    }
-                    if (f.UpgradeTier >= 3)
-                    {
-                        AddSlot("T3 TECHNIKER\nBaut T3/T4 | 310M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT3));
-                        AddSlot("T3 STURM-MECH\n720M / 4800E", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.SiegeMech));
-                        AddSlot("T3 ARTILLERIE\n820M / 5400E", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.MobileArtillery));
-                    }
-                }
-                else if (f.Archetype == UnitArchetype.AirFactory)
-                {
-                    AddSlot("T1 TECHNIKER\n52M", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.Pioneer));
-                    AddSlot("T1 ABFANG-DROHNE\n70M / 650E", Palette.UiPanel, Palette.SelectionRing, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.ScoutDrone));
-                    if (f.UpgradeTier >= 2)
-                    {
-                        AddSlot("T2 TECHNIKER\n130M", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT2));
-                        AddSlot("T2 KAMPF-GUNSHIP\n300M / 2600E", Palette.PlayerDark, Palette.SelectionRing, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.Gunship));
-                    }
-                    if (f.UpgradeTier >= 3)
-                    {
-                        AddSlot("T3 TECHNIKER\n310M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT3));
-                        AddSlot("T3 PLASMA-BOMBER\n920M / 8200E", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.PlasmaBomber));
-                    }
-                }
-                else if (f.Archetype == UnitArchetype.NavalShipyard)
-                {
-                    AddSlot("T1 KANONENBOOT\n145M / 1100E", Palette.UiPanel, Palette.BuildingGlass, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.PatrolBoat));
-                    if (f.UpgradeTier >= 2)
-                        AddSlot("T2 RAKETEN-FREGATTE\n480M / 3600E", Palette.PlayerDark, Palette.BuildingGlass, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.MissileFrigate));
-                    if (f.UpgradeTier >= 3)
-                        AddSlot("T3 SCHLACHTKREUZER\n1450M / 11.5kE", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.BattleCruiser));
-                }
+                _contextHeaderText.text = $"{f.Stats.DisplayName.ToUpper()} (TECH {f.UpgradeTier} · BP {f.EffectiveBuildPower:0})";
 
-                if (f.CanUpgradeTier())
+                if (f.IsUpgrading)
+                    AddSlot("UPGRADE ABBRECHEN\nFabrik freigeben", Palette.UiDanger, Palette.UiTextLight, () => ctrl.CancelSelectedUpgrades());
+
+                if (_activeTechTab == 5)
                 {
-                    f.GetTierUpgradeCosts(out float e, out float m, out _);
-                    AddSlot($"FABRIK → TECH {f.UpgradeTier + 1} [U]\n{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
+                    if (f.CanUpgradeTier())
+                    {
+                        f.GetTierUpgradeCosts(out float e, out float m, out _);
+                        AddSlot($"FABRIK → TECH {f.UpgradeTier + 1} [U]\n{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
+                    }
+                    AddSlot(f.RepeatProduction ? "ENDLOS-BAU: AN [R]" : "ENDLOS-BAU: AUS [R]", f.RepeatProduction ? Palette.CivilianAccent : Palette.UiPanel, f.RepeatProduction ? Palette.ShadowDeep : Palette.UiTextLight, () => ctrl.ToggleFactoryRepeat());
                 }
-                AddSlot(f.RepeatProduction ? "ENDLOS-BAU: AN" : "ENDLOS-BAU: AUS", f.RepeatProduction ? Palette.CivilianAccent : Palette.UiPanel, f.RepeatProduction ? Palette.ShadowDeep : Palette.UiTextLight, () => ctrl.ToggleFactoryRepeat());
+                else if (_activeTechTab > f.UpgradeTier)
+                {
+                    AddSlot($"TECH {_activeTechTab} GESPERRT\nRüste Fabrik erst\nauf Tech {_activeTechTab} auf!", Palette.ShadowDeep, Palette.UiWarning, () => { _activeTechTab = 5; _lastContextSignature = string.Empty; });
+                }
+                else
+                {
+                    if (f.Archetype == UnitArchetype.LandFactory)
+                    {
+                        if (_activeTechTab == 1)
+                        {
+                            AddSlot("T1 TECHNIKER\nBaut T1 | 52M", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.Pioneer));
+                            AddSlot("T1 PULS-BOTS\n48M / 240E", Palette.UiPanel, Palette.PlayerSecondary, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.RifleSquad));
+                            AddSlot("T1 KAMPFPANZER\n84M / 420E", Palette.UiPanel, Palette.PlayerPrimary, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.LightTank));
+                        }
+                        else if (_activeTechTab == 2)
+                        {
+                            AddSlot("T2 TECHNIKER\nBaut T2 | 130M", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT2));
+                            AddSlot("T2 HORDEN-BRECHER\n260M / 1400E", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.FlameTank));
+                        }
+                        else if (_activeTechTab == 3)
+                        {
+                            AddSlot("T3 TECHNIKER\nBaut T3/T4 | 310M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT3));
+                            AddSlot("T3 STURM-MECH\n720M / 4800E", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.SiegeMech));
+                            AddSlot("T3 ARTILLERIE\n820M / 5400E", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.MobileArtillery));
+                        }
+                    }
+                    else if (f.Archetype == UnitArchetype.AirFactory)
+                    {
+                        if (_activeTechTab == 1)
+                        {
+                            AddSlot("T1 TECHNIKER\n52M", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.Pioneer));
+                            AddSlot("T1 ABFANG-DROHNE\n70M / 650E", Palette.UiPanel, Palette.SelectionRing, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.ScoutDrone));
+                        }
+                        else if (_activeTechTab == 2)
+                        {
+                            AddSlot("T2 TECHNIKER\n130M", Palette.PlayerDark, Palette.AlloyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT2));
+                            AddSlot("T2 KAMPF-GUNSHIP\n300M / 2600E", Palette.PlayerDark, Palette.SelectionRing, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.Gunship));
+                        }
+                        else if (_activeTechTab == 3)
+                        {
+                            AddSlot("T3 TECHNIKER\n310M", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.EngineerT3));
+                            AddSlot("T3 PLASMA-BOMBER\n920M / 8200E", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.PlasmaBomber));
+                        }
+                    }
+                    else if (f.Archetype == UnitArchetype.NavalShipyard)
+                    {
+                        if (_activeTechTab == 1)
+                            AddSlot("T1 KANONENBOOT\n145M / 1100E", Palette.UiPanel, Palette.BuildingGlass, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.PatrolBoat));
+                        else if (_activeTechTab == 2)
+                            AddSlot("T2 RAKETEN-FREGATTE\n480M / 3600E", Palette.PlayerDark, Palette.BuildingGlass, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.MissileFrigate));
+                        else if (_activeTechTab == 3)
+                            AddSlot("T3 SCHLACHTKREUZER\n1450M / 11.5kE", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.QueueUnitFromSelectedFactory(UnitArchetype.BattleCruiser));
+                    }
+
+                    if (f.CanUpgradeTier())
+                    {
+                        f.GetTierUpgradeCosts(out float e, out float m, out _);
+                        AddSlot($"FABRIK → TECH {f.UpgradeTier + 1} [U]\n{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
+                    }
+                    AddSlot(f.RepeatProduction ? "ENDLOS-BAU: AN [R]" : "ENDLOS-BAU: AUS [R]", f.RepeatProduction ? Palette.CivilianAccent : Palette.UiPanel, f.RepeatProduction ? Palette.ShadowDeep : Palette.UiTextLight, () => ctrl.ToggleFactoryRepeat());
+                }
                 return;
             }
 
-            // 3. Mass Extractor or Turret Selected -> Self-Upgrade T1->T2->T3!
-            if (ctrl.SelectedUnits.Count >= 1 && ctrl.SelectedUnits[0].CanUpgradeTier())
+            // 3. Upgradeable Structure (Extractor, Turret, T2 Shield) Selected -> Upgrade OR Cancel!
+            if (ctrl.SelectedUnits.Count >= 1 && (ctrl.SelectedUnits[0].CanUpgradeTier() || ctrl.SelectedUnits[0].IsUpgrading))
             {
+                if (_techTabBarRoot != null) _techTabBarRoot.SetActive(false);
                 var u = ctrl.SelectedUnits[0];
-                _contextHeaderText.text = $"{u.Stats.DisplayName.ToUpper()} (TECH {u.UpgradeTier} • ADJACENCY: +{Mathf.Min(4, u.AdjacentMassStorages) * 12.5f:0}% MASSE)";
-                u.GetTierUpgradeCosts(out float e, out float m, out _);
-                AddSlot($"AUF TECH {u.UpgradeTier + 1} [U]\n{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
+                _contextHeaderText.text = $"{u.Stats.DisplayName.ToUpper()} (TECH {u.UpgradeTier})";
+                if (u.IsUpgrading)
+                    AddSlot("UPGRADE ABBRECHEN\nSofort stoppen", Palette.UiDanger, Palette.UiTextLight, () => ctrl.CancelSelectedUpgrades());
+                else if (u.CanUpgradeTier())
+                {
+                    u.GetTierUpgradeCosts(out float e, out float m, out _);
+                    AddSlot($"AUF TECH {u.UpgradeTier + 1} [U]\n{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
+                }
                 return;
             }
 
             // 4. Default / Combat Force Selected
-            _contextHeaderText.text = "TIPP: WÄHLE DEINEN ACU [Tab] ODER EINEN TECHNIKER [.], UM T1–T3 GEBÄUDE & FABRIKEN ZU BAUEN!";
+            if (_techTabBarRoot != null) _techTabBarRoot.SetActive(false);
+            _contextHeaderText.text = "TIPP: WÄHLE DEINEN ACU [,] ODER EINEN TECHNIKER [.], UM T1–T4 GEBÄUDE ZU BAUEN!";
         }
 
-        private static string ComputeContextSignature(RtsPlayerController ctrl, MatchSimulation sim)
+        private void RefreshTechTabVisuals(int maxTier, bool showT4, bool showUpgrades)
+        {
+            string[] names = { "T1", "T2", "T3", "T4", "UPGRADES" };
+            Color[] activeCols = { Palette.CivilianAccent, Palette.EnergyAccent, Palette.PlayerPrimary, Palette.AlloyAccent, Palette.SelectionRing };
+
+            for (int i = 0; i < 5; i++)
+            {
+                if (_techTabImgs[i] == null) continue;
+                int tabId = i + 1;
+                bool visible = (tabId != 4 || showT4) && (tabId != 5 || showUpgrades);
+                _techTabImgs[i].gameObject.SetActive(visible);
+                if (!visible) continue;
+
+                bool unlocked = tabId == 5 || (tabId == 4 ? maxTier >= 3 : maxTier >= tabId);
+                bool active = _activeTechTab == tabId;
+
+                _techTabImgs[i].color = active ? activeCols[i] : (unlocked ? Palette.PlayerDark : Palette.ShadowDeep);
+                _techTabLabels[i].color = active ? Palette.ShadowDeep : (unlocked ? activeCols[i] : Palette.UiTextMuted);
+                _techTabLabels[i].text = unlocked ? names[i] : $"{names[i]} [X]";
+            }
+        }
+
+        private string ComputeContextSignature(RtsPlayerController ctrl, MatchSimulation sim)
         {
             if (ctrl.SelectedBridge != null) return $"B_{ctrl.SelectedBridge.BridgeId}_{ctrl.SelectedBridge.IsIntact}";
             if (ctrl.SelectedDistrict != null) return $"D_{ctrl.SelectedDistrict.DistrictId}_{ctrl.SelectedDistrict.IsEvacuated}";
             if (ctrl.SelectedUnits.Count == 0) return "NONE";
             var u = ctrl.SelectedUnits[0];
-            return $"U_{ctrl.SelectedUnits.Count}_{u.UnitId}_{u.Archetype}_{u.UpgradeTier}_{u.AcuEngineeringTier}_{u.AcuHasHeavyWeapon}_{u.AcuHasPersonalShield}_{u.IsUpgrading}_{u.RepeatProduction}_{ctrl.GetHighestSelectedBuilderTier()}";
+            return $"U_{_activeTechTab}_{ctrl.SelectedUnits.Count}_{u.UnitId}_{u.Archetype}_{u.UpgradeTier}_{u.AcuEngineeringTier}_{u.AcuHasHeavyWeapon}_{u.AcuHasPersonalShield}_{u.IsUpgrading}_{u.RepeatProduction}_{ctrl.GetHighestSelectedBuilderTier()}";
         }
 
         private void BuildPauseScreen(Transform root)
