@@ -62,8 +62,8 @@ namespace OutbreakCommander.CameraSystem
             _vcam = rigGo.AddComponent<CinemachineCamera>();
             _vcam.Priority = 20;
             _vcam.Lens.FieldOfView = 52f;
-            _vcam.Lens.NearClipPlane = 0.5f;
-            _vcam.Lens.FarClipPlane = 1600f;
+            _vcam.Lens.NearClipPlane = 0.8f;
+            _vcam.Lens.FarClipPlane = 2400f;
 
             var listener = rigGo.AddComponent<CinemachineImpulseListener>();
             listener.Gain = 1.2f;
@@ -131,8 +131,8 @@ namespace OutbreakCommander.CameraSystem
             var mouse = Mouse.current;
             float dt = Time.unscaledDeltaTime;
 
-            // Zoom-scaled pan speed (faster when zoomed out like Supreme Commander)
-            float panSpeed = Mathf.Lerp(32f, 155f, NormalizedZoom);
+            // Zoom-scaled pan speed (faster when zoomed out across 1000m world like Supreme Commander)
+            float panSpeed = Mathf.Lerp(40f, 340f, NormalizedZoom);
             Vector3 move = Vector3.zero;
 
             if (kb != null)

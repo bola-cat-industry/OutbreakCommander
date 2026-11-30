@@ -45,16 +45,16 @@ namespace OutbreakCommander.Economy
         public PlayerEconomy(int playerId)
         {
             PlayerId = playerId;
-            EnergyCapacity = 4000f;
-            MassCapacity = 650f;
-            EnergyStored = 4000f;
-            MassStored = 650f;
+            EnergyCapacity = 3000f;
+            MassCapacity = 500f;
+            EnergyStored = 1500f;
+            MassStored = 250f;
         }
 
         public void BeginTick(float baseEnergyIncome, float baseMassIncome, float civilianBonusEnergy, float extraEnergyCap, float extraMassCap)
         {
-            EnergyCapacity = 4000f + extraEnergyCap;
-            MassCapacity = 650f + extraMassCap;
+            EnergyCapacity = 3000f + extraEnergyCap;
+            MassCapacity = 500f + extraMassCap;
             _frameEnergyIncome = baseEnergyIncome + civilianBonusEnergy;
             _frameMassIncome = baseMassIncome;
             _frameEnergyDemand = 0f;

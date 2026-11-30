@@ -57,10 +57,10 @@ namespace OutbreakCommander.Gameplay
 
             var camCtrl = gameObject.AddComponent<StrategicCameraController>();
             camCtrl.minHeight = 16f;
-            camCtrl.maxHeight = 380f;
-            camCtrl.strategicIconThreshold = 135f;
-            camCtrl.mapMin = new Vector2(-290f, -290f);
-            camCtrl.mapMax = new Vector2(290f, 290f);
+            camCtrl.maxHeight = 620f;
+            camCtrl.strategicIconThreshold = 155f;
+            camCtrl.mapMin = new Vector2(-490f, -490f);
+            camCtrl.mapMax = new Vector2(490f, 490f);
             camCtrl.InitializeRig(Camera.main);
 
             gameObject.AddComponent<GameHudController>();
@@ -157,36 +157,46 @@ namespace OutbreakCommander.Gameplay
         private void BuildMassDeposits()
         {
             var sim = MatchSimulation.Instance;
-            // 20 Mass Deposits across the 600m world (4 classic SupCom starting mexes right beside your ACU!)
+            // 28 Mass Deposits across the 1000m Continental World (4 classic SupCom starting mexes + expansion spots!)
             Vector2[] coords =
             {
-                // 4 Starting Mass Deposits on Kommando-Halbinsel (classic SupCom cluster!)
-                new Vector2(-210f, -182f),
-                new Vector2(-210f, -148f),
-                new Vector2(-162f, -186f),
-                new Vector2(-156f, -144f),
+                // 4 Starting Mass Deposits right beside ACU on Kommando-Kontinent
+                new Vector2(-345f, -322f),
+                new Vector2(-345f, -278f),
+                new Vector2(-282f, -328f),
+                new Vector2(-280f, -274f),
 
-                // 4 Mid-Island & Central Metropolis Deposits
-                new Vector2(-46f, -34f),
-                new Vector2(12f, -36f),
-                new Vector2(-42f, 22f),
-                new Vector2(16f, 24f),
+                // 4 Expansion Deposits on Kommando-Kontinent (North peninsula & East headland)
+                new Vector2(-395f, -155f),
+                new Vector2(-350f, -135f),
+                new Vector2(-175f, -365f),
+                new Vector2(-145f, -335f),
 
-                // 4 Offshore Sea Deposits (defend with Ships!)
-                new Vector2(-195f, -20f),
-                new Vector2(-20f, -175f),
-                new Vector2(-15f, 165f),
-                new Vector2(125f, -10f),
+                // 4 Central Heartland Metropolis Deposits
+                new Vector2(-62f, -48f),
+                new Vector2(36f, -52f),
+                new Vector2(-60f, 38f),
+                new Vector2(42f, 40f),
 
-                // 8 Outer Island Deposits
-                new Vector2(-188f, 178f),
-                new Vector2(-132f, 134f),
-                new Vector2(174f, -182f),
-                new Vector2(118f, -138f),
-                new Vector2(198f, 168f),
-                new Vector2(142f, 122f),
-                new Vector2(244f, 10f),
-                new Vector2(212f, -32f)
+                // 4 Strategic Offshore Sea Deposits (Naval control!)
+                new Vector2(-340f, 60f),
+                new Vector2(40f, -340f),
+                new Vector2(20f, 340f),
+                new Vector2(250f, -15f),
+
+                // 12 Outer Continent & Atoll Deposits
+                new Vector2(-285f, 320f),
+                new Vector2(-205f, 265f),
+                new Vector2(-105f, 345f),
+                new Vector2(305f, -320f),
+                new Vector2(225f, -255f),
+                new Vector2(355f, -155f),
+                new Vector2(335f, 310f),
+                new Vector2(245f, 240f),
+                new Vector2(150f, 355f),
+                new Vector2(385f, 145f),
+                new Vector2(425f, 12f),
+                new Vector2(385f, -42f)
             };
 
             for (int i = 0; i < coords.Length; i++)
@@ -205,28 +215,28 @@ namespace OutbreakCommander.Gameplay
             var sim = MatchSimulation.Instance;
             Vector3 playerSpawn = sim.PlayerSpawnPoint;
 
-            // Guaranteed Minimum Safe Distance >= 280m on the 600m archipelago!
+            // Guaranteed Minimum Safe Distance >= 520m on the 1000m continental world!
             var candidates = new List<TerrainBuilder2120.IslandRegion>();
             for (int i = 0; i < TerrainBuilder2120.Regions.Length; i++)
             {
                 var r = TerrainBuilder2120.Regions[i];
                 if (!r.CanSpawnOutbreak) continue;
                 float dist = Vector2.Distance(r.Center, new Vector2(playerSpawn.x, playerSpawn.z));
-                if (dist >= 280f) candidates.Add(r);
+                if (dist >= 520f) candidates.Add(r);
             }
 
             var chosen = candidates.Count > 0 ? candidates[Random.Range(0, candidates.Count)] : TerrainBuilder2120.Regions[4];
             sim.OutbreakIslandName = chosen.Name;
 
-            Vector3 hiveCenter = new Vector3(chosen.Center.x + 14f, sim.MapGrid.SampleHeight(chosen.Center.x + 14f, chosen.Center.y + 14f), chosen.Center.y + 14f);
+            Vector3 hiveCenter = new Vector3(chosen.Center.x + 18f, sim.MapGrid.SampleHeight(chosen.Center.x + 18f, chosen.Center.y + 18f), chosen.Center.y + 18f);
 
             var primaryGo = new GameObject("PrimaryOriginHive");
             primaryGo.transform.SetParent(transform, false);
             var primary = primaryGo.AddComponent<OriginHive>();
-            primary.Initialize(hiveCenter, maxHp: 6500f, isPrimary: true);
+            primary.Initialize(hiveCenter, maxHp: 6800f, isPrimary: true);
             sim.RegisterHive(primary);
 
-            Vector2[] offsets = { new Vector2(-22f, 18f), new Vector2(18f, -24f) };
+            Vector2[] offsets = { new Vector2(-28f, 24f), new Vector2(24f, -30f) };
             for (int i = 0; i < offsets.Length; i++)
             {
                 float nx = chosen.Center.x + offsets[i].x;
@@ -239,12 +249,13 @@ namespace OutbreakCommander.Gameplay
                 sim.RegisterHive(nest);
             }
 
-            for (int i = 0; i < 12; i++)
+            // Modest initial outbreak guard (only 6 slow walkers during the 90s buildup phase!)
+            for (int i = 0; i < 6; i++)
             {
                 float zx = chosen.Center.x + Random.Range(-22f, 22f);
                 float zz = chosen.Center.y + Random.Range(-22f, 22f);
                 Vector3 zPos = new Vector3(zx, sim.MapGrid.SampleSurfaceY(new Vector3(zx, 0f, zz), false), zz);
-                sim.HordeManager.SpawnZombie(i % 4 == 0 ? ZombieKind.Brute : (i % 2 == 0 ? ZombieKind.Runner : ZombieKind.Walker), zPos, sim.EvolutionManager);
+                sim.HordeManager.SpawnZombie(ZombieKind.Walker, zPos, sim.EvolutionManager);
             }
         }
     }

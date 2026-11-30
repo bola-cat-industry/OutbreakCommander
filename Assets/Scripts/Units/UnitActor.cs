@@ -79,6 +79,16 @@ namespace OutbreakCommander.Units
         private float _attackTimer;
         private float _bobPhase;
 
+        public bool IsAttackMoving { get; set; }
+        public bool IsPatrolling { get; private set; }
+        public Vector3 PatrolPointA { get; private set; }
+        public Vector3 PatrolPointB { get; private set; }
+        public Vector3? CurrentMoveTarget => _currentMoveTarget;
+        public IReadOnlyCollection<Vector3> Waypoints => _waypoints;
+
+        private LineRenderer _orderLine;
+        private readonly List<Vector3> _orderLinePoints = new List<Vector3>(16);
+
         private Transform _modelRoot;
         private Transform _turretRoot;
         private Transform _shieldVisual;
@@ -117,7 +127,47 @@ namespace OutbreakCommander.Units
 
         public bool IsIdleEngineer =>
             Stats.CanBuild && !Stats.IsBuilding && IsAlive && IsConstructed &&
-            BuildAssistTarget == null && BuildQueue.Count == 0 && ReclaimTarget == null && !_currentMoveTarget.HasValue;
+            BuildAssistTarget == null && BuildQueue.Count == 0 && ReclaimTarget == null && !_currentMoveTarget.HasValue && !IsPatrolling;
+
+        public bool IsIdleFactory =>
+            IsFactory && IsAlive && IsConstructed && !IsUpgrading && ProductionQueue.Count == 0;
+
+        public bool TryGetActiveProgress(float economyEfficiency, out float ratio, out string label, out float secondsRemaining)
+        {
+            float eff = Mathf.Max(0.08f, economyEfficiency);
+            if (!IsConstructed)
+            {
+                ratio = Mathf.Clamp01(BuildProgress);
+                float remWork = Mathf.Max(0f, (1f - ratio) * Stats.BuildTime);
+                secondsRemaining = remWork / (10f * eff);
+                label = $"BAU {Mathf.RoundToInt(ratio * 100f)}%";
+                return true;
+            }
+            if (IsUpgrading)
+            {
+                ratio = Mathf.Clamp01(UpgradeProgress);
+                float remWork = Mathf.Max(0f, (1f - ratio) * UpgradeWorkTotal);
+                float bp = Mathf.Max(4f, EffectiveBuildPower);
+                secondsRemaining = remWork / (bp * eff);
+                label = PendingAcuUpgrade.HasValue ? $"ACU UPGRADE {Mathf.RoundToInt(ratio * 100f)}%" : $"UPGRADE T{UpgradeTier + 1} {Mathf.RoundToInt(ratio * 100f)}%";
+                return true;
+            }
+            if (IsFactory && ProductionQueue.Count > 0)
+            {
+                var nextType = ProductionQueue.Peek();
+                var nextStats = UnitDefinitions.Get(nextType);
+                ratio = Mathf.Clamp01(CurrentProductionProgress);
+                float remWork = Mathf.Max(0f, (1f - ratio) * nextStats.BuildTime);
+                float bp = Mathf.Max(5f, EffectiveBuildPower);
+                secondsRemaining = remWork / (bp * eff);
+                label = $"{nextStats.DisplayName} ({Mathf.RoundToInt(ratio * 100f)}%)";
+                return true;
+            }
+            ratio = 0f;
+            label = string.Empty;
+            secondsRemaining = 0f;
+            return false;
+        }
 
         public void Initialize(int unitId, int playerId, UnitArchetype archetype, FactionConfig faction, Vector3 position, bool startConstructed)
         {
@@ -162,6 +212,15 @@ namespace OutbreakCommander.Units
                 _nanoBeam.enabled = false;
             }
 
+            var orderGo = new GameObject("OrderLine");
+            orderGo.transform.SetParent(transform, false);
+            _orderLine = orderGo.AddComponent<LineRenderer>();
+            _orderLine.useWorldSpace = true;
+            _orderLine.startWidth = 0.45f;
+            _orderLine.endWidth = 0.45f;
+            _orderLine.sharedMaterial = MaterialLibrary.GetParticleMaterial("OrderLineMat", Palette.SelectionRing);
+            _orderLine.enabled = false;
+
             var col = gameObject.AddComponent<CapsuleCollider>();
             col.radius = Mathf.Max(1.4f, Stats.Radius);
             col.height = Stats.IsAir ? 10f : 4.6f;
@@ -177,7 +236,7 @@ namespace OutbreakCommander.Units
             if (_selectionRing != null) _selectionRing.gameObject.SetActive(selected);
         }
 
-        public void IssueMove(Vector3 target, bool queueShift)
+        public void IssueMove(Vector3 target, bool queueShift, bool attackMove = false)
         {
             if (Stats.IsBuilding)
             {
@@ -187,6 +246,8 @@ namespace OutbreakCommander.Units
 
             if (!queueShift)
             {
+                IsPatrolling = false;
+                IsAttackMoving = attackMove;
                 BuildQueue.Clear();
                 BuildAssistTarget = null;
                 ReclaimTarget = null;
@@ -195,11 +256,51 @@ namespace OutbreakCommander.Units
             }
             else
             {
+                if (attackMove) IsAttackMoving = true;
                 if (!_currentMoveTarget.HasValue && BuildAssistTarget == null && ReclaimTarget == null)
                     _currentMoveTarget = target;
                 else
                     _waypoints.Enqueue(target);
             }
+        }
+
+        public void IssuePatrol(Vector3 dest)
+        {
+            if (Stats.IsBuilding)
+            {
+                if (IsFactory) RallyPoint = dest;
+                return;
+            }
+            BuildQueue.Clear();
+            BuildAssistTarget = null;
+            ReclaimTarget = null;
+            _waypoints.Clear();
+            IsAttackMoving = true;
+            IsPatrolling = true;
+            PatrolPointA = transform.position;
+            PatrolPointB = dest;
+            _currentMoveTarget = dest;
+        }
+
+        public void StopAllOrders()
+        {
+            IsPatrolling = false;
+            IsAttackMoving = false;
+            BuildQueue.Clear();
+            BuildAssistTarget = null;
+            ReclaimTarget = null;
+            _waypoints.Clear();
+            _currentMoveTarget = null;
+        }
+
+        public void CancelProductionAtIndex(int index)
+        {
+            if (index < 0 || index >= ProductionQueue.Count) return;
+            var list = new List<UnitArchetype>(ProductionQueue);
+            list.RemoveAt(index);
+            ProductionQueue.Clear();
+            for (int i = 0; i < list.Count; i++) ProductionQueue.Enqueue(list[i]);
+            if (index == 0) CurrentProductionProgress = 0f;
         }
 
         public void QueueBlueprint(UnitActor blueprint, bool append)
@@ -626,9 +727,15 @@ namespace OutbreakCommander.Units
                 Vector3 toTarget = new Vector3(target.x - transform.position.x, 0f, target.z - transform.position.z);
                 float dist = toTarget.magnitude;
 
-                if (dist <= 1.8f)
+                if (dist <= 2.2f)
                 {
                     if (_waypoints.Count > 0) _currentMoveTarget = _waypoints.Dequeue();
+                    else if (IsPatrolling)
+                    {
+                        // Flip between PatrolPointA and PatrolPointB continuously!
+                        float dA = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(PatrolPointA.x, PatrolPointA.z));
+                        _currentMoveTarget = dA < 5f ? PatrolPointB : PatrolPointA;
+                    }
                     else _currentMoveTarget = null;
                 }
                 else
@@ -657,6 +764,74 @@ namespace OutbreakCommander.Units
             }
 
             if (_attackTimer > 0f) _attackTimer -= dt;
+            UpdateOrderLine();
+        }
+
+        private void UpdateOrderLine()
+        {
+            if (_orderLine == null) return;
+            if (!IsSelected || !IsAlive)
+            {
+                _orderLine.enabled = false;
+                return;
+            }
+
+            _orderLinePoints.Clear();
+            Vector3 startPos = transform.position + Vector3.up * 1.4f;
+            Color lineCol = Palette.CivilianAccent;
+
+            if (IsFactory && IsConstructed)
+            {
+                _orderLinePoints.Add(startPos);
+                _orderLinePoints.Add(RallyPoint + Vector3.up * 1.4f);
+                lineCol = Palette.PlayerPrimary;
+            }
+            else if (BuildAssistTarget != null && BuildAssistTarget.IsAlive)
+            {
+                _orderLinePoints.Add(startPos);
+                _orderLinePoints.Add(BuildAssistTarget.transform.position + Vector3.up * 1.6f);
+                foreach (var q in BuildQueue)
+                {
+                    if (q != null && q.IsAlive)
+                        _orderLinePoints.Add(q.transform.position + Vector3.up * 1.6f);
+                }
+                lineCol = Palette.EnergyAccent;
+            }
+            else if (ReclaimTarget != null && !ReclaimTarget.IsDepleted)
+            {
+                _orderLinePoints.Add(startPos);
+                _orderLinePoints.Add(ReclaimTarget.transform.position + Vector3.up * 1.4f);
+                lineCol = Palette.AlloyAccent;
+            }
+            else if (IsPatrolling)
+            {
+                _orderLinePoints.Add(startPos);
+                _orderLinePoints.Add(PatrolPointB + Vector3.up * 1.4f);
+                _orderLinePoints.Add(PatrolPointA + Vector3.up * 1.4f);
+                lineCol = Palette.PlayerPrimary;
+            }
+            else if (_currentMoveTarget.HasValue)
+            {
+                _orderLinePoints.Add(startPos);
+                _orderLinePoints.Add(_currentMoveTarget.Value + Vector3.up * 1.4f);
+                foreach (var wp in _waypoints)
+                    _orderLinePoints.Add(wp + Vector3.up * 1.4f);
+                lineCol = IsAttackMoving ? Palette.UiDanger : Palette.CivilianAccent;
+            }
+
+            if (_orderLinePoints.Count >= 2)
+            {
+                _orderLine.enabled = true;
+                _orderLine.positionCount = _orderLinePoints.Count;
+                for (int i = 0; i < _orderLinePoints.Count; i++)
+                    _orderLine.SetPosition(i, _orderLinePoints[i]);
+                _orderLine.startColor = lineCol;
+                _orderLine.endColor = lineCol;
+            }
+            else
+            {
+                _orderLine.enabled = false;
+            }
         }
 
         private bool CanMoveTo(MapGrid grid, Vector3 pos)

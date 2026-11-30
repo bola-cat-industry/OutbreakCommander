@@ -11,8 +11,8 @@ namespace OutbreakCommander.World
     /// </summary>
     public static class TerrainBuilder2120
     {
-        public const float MapSize = 600f;
-        public const float MaxTerrainHeight = 28f;
+        public const float MapSize = 1000f;
+        public const float MaxTerrainHeight = 36f;
         public const float WaterLevel = 6.0f;
 
         public readonly struct IslandRegion
@@ -33,20 +33,54 @@ namespace OutbreakCommander.World
             }
         }
 
+        private readonly struct ContinentLobe
+        {
+            public readonly Vector2 Center;
+            public readonly float Radius;
+            public readonly float HeightBoost;
+
+            public ContinentLobe(Vector2 center, float radius, float heightBoost = 0f)
+            {
+                Center = center;
+                Radius = radius;
+                HeightBoost = heightBoost;
+            }
+        }
+
+        // Major Continental Regions (1000m x 1000m Seton's-Clutch-inspired Continental Map!)
         public static readonly IslandRegion[] Regions =
         {
-            // Fixed Safe Player Start Island (Southwest)
-            new IslandRegion("Kommando-Halbinsel", new Vector2(-185f, -165f), 95f, false, 0),
-            // Central 2120 Metropolis Island
-            new IslandRegion("Neo-Zentrum 2120", new Vector2(-18f, -12f), 84f, false, 140),
-            // North Harbor Island
-            new IslandRegion("Nord-Hafen Arkologie", new Vector2(-160f, 155f), 82f, true, 100),
-            // South Bio-Dome Island
-            new IslandRegion("Süd-Hygiene-Park", new Vector2(145f, -160f), 82f, true, 95),
-            // Northeast Quarantine Continent
-            new IslandRegion("Ost-Quarantäne-Ring", new Vector2(170f, 145f), 88f, true, 110),
-            // Far-East Isolated Atoll (Naval / Air / Hover!)
-            new IslandRegion("Solaris-Außenatoll", new Vector2(225f, -10f), 58f, true, 65)
+            // Fixed Safe Player Start Continent (Huge Southwest Mainland!)
+            new IslandRegion("Kommando-Kontinent", new Vector2(-315f, -300f), 175f, false, 0),
+            // Huge Central Heartland Metropolis
+            new IslandRegion("Neo-Zentrum 2120", new Vector2(-15f, -10f), 160f, false, 160),
+            // Large North Peninsula
+            new IslandRegion("Nord-Hafen Arkologie", new Vector2(-245f, 290f), 150f, true, 110),
+            // Large South-East Peninsula
+            new IslandRegion("Süd-Hygiene-Park", new Vector2(265f, -285f), 150f, true, 105),
+            // Huge Northeast Quarantine Continent (>= 560m safe distance from player!)
+            new IslandRegion("Ost-Quarantäne-Kontinent", new Vector2(290f, 275f), 170f, true, 120),
+            // Strategic East Ocean Naval/Air Atoll
+            new IslandRegion("Solaris-Außenatoll", new Vector2(405f, -15f), 82f, true, 75)
+        };
+
+        // Secondary overlapping landmass lobes to sculpt authentic broad continents, bays, and peninsulas
+        private static readonly ContinentLobe[] ExtraLobes =
+        {
+            // Southwest Player Continent broad plains & headland
+            new ContinentLobe(new Vector2(-375f, -150f), 115f, 1.0f),
+            new ContinentLobe(new Vector2(-160f, -355f), 118f, 0.8f),
+            new ContinentLobe(new Vector2(-235f, -210f), 96f, 0.4f),
+            // Central Heartland extensions
+            new ContinentLobe(new Vector2(-110f, 75f), 95f, 1.2f),
+            new ContinentLobe(new Vector2(105f, -100f), 98f, 1.0f),
+            // North Peninsula extension
+            new ContinentLobe(new Vector2(-105f, 330f), 112f, 1.1f),
+            // South-East Peninsula extension
+            new ContinentLobe(new Vector2(340f, -155f), 110f, 1.0f),
+            // Northeast Quarantine Continent broad mainland
+            new ContinentLobe(new Vector2(150f, 340f), 118f, 1.2f),
+            new ContinentLobe(new Vector2(370f, 145f), 115f, 1.1f)
         };
 
         public static Terrain BuildArchipelagoTerrain(Transform parent, MapGrid grid, List<ReclaimableProp> reclaimOut)
@@ -131,13 +165,13 @@ namespace OutbreakCommander.World
             var baseTerrainMat = Resources.Load<Material>("Materials/BaseTerrain");
             if (baseTerrainMat != null) terrain.materialTemplate = baseTerrainMat;
 
-            // Expansive Ocean Water Plane at WaterLevel
+            // Expansive Ocean Water Plane at WaterLevel (1200m x 1200m)
             var ocean = GameObject.CreatePrimitive(PrimitiveType.Plane);
             Object.Destroy(ocean.GetComponent<Collider>());
             ocean.name = "OceanSurface";
             ocean.transform.SetParent(parent, false);
             ocean.transform.position = new Vector3(0f, WaterLevel, 0f);
-            ocean.transform.localScale = new Vector3(72f, 1f, 72f); // 720m x 720m
+            ocean.transform.localScale = new Vector3(120f, 1f, 120f);
             ocean.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetLit("OceanSurfaceMat", Palette.OceanDeep, 0.84f, 0.22f);
 
             grid.AttachTerrain(terrain);
@@ -150,24 +184,37 @@ namespace OutbreakCommander.World
         private static float EvaluateHeight(float wx, float wz)
         {
             float maxIsland = 1.2f; // deep seafloor
-            float n1 = Mathf.PerlinNoise((wx + 1000f) * 0.012f, (wz + 1000f) * 0.012f);
-            float n2 = Mathf.PerlinNoise((wx + 2500f) * 0.032f, (wz + 2500f) * 0.032f);
+            float n1 = Mathf.PerlinNoise((wx + 1200f) * 0.0085f, (wz + 1200f) * 0.0085f);
+            float n2 = Mathf.PerlinNoise((wx + 2800f) * 0.022f, (wz + 2800f) * 0.022f);
 
             for (int i = 0; i < Regions.Length; i++)
             {
                 var r = Regions[i];
                 float d = Vector2.Distance(new Vector2(wx, wz), r.Center);
-                // Organic coastline warp
-                float warpedRadius = r.Radius * (0.86f + n1 * 0.28f);
-                if (d < warpedRadius * 1.25f)
+                float warpedRadius = r.Radius * (0.88f + n1 * 0.24f);
+                if (d < warpedRadius * 1.2f)
                 {
                     float t = Mathf.Clamp01(1f - (d / warpedRadius));
-                    // Smooth coastal rise into flat buildable island plateau + gentle scenic hills
-                    float plateau = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 2.4f));
-                    float baseElev = WaterLevel + 2.6f * plateau;
-                    // Keep city & spawn centers fairly flat, add scenic rolling hills near rims/forests
-                    float hillFactor = Mathf.SmoothStep(0.15f, 0.65f, d / r.Radius) * plateau;
-                    float hills = (n2 * 6.5f + n1 * 3.5f) * hillFactor;
+                    float plateau = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 2.6f));
+                    float baseElev = WaterLevel + 2.8f * plateau;
+                    float hillFactor = Mathf.SmoothStep(0.22f, 0.72f, d / r.Radius) * plateau;
+                    float hills = (n2 * 6.8f + n1 * 3.8f) * hillFactor;
+                    float h = Mathf.Lerp(1.5f, baseElev + hills, Mathf.SmoothStep(0f, 1f, t * 3.0f));
+                    if (h > maxIsland) maxIsland = h;
+                }
+            }
+
+            for (int i = 0; i < ExtraLobes.Length; i++)
+            {
+                var lobe = ExtraLobes[i];
+                float d = Vector2.Distance(new Vector2(wx, wz), lobe.Center);
+                float warpedRadius = lobe.Radius * (0.86f + n1 * 0.26f);
+                if (d < warpedRadius * 1.2f)
+                {
+                    float t = Mathf.Clamp01(1f - (d / warpedRadius));
+                    float plateau = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 2.5f));
+                    float baseElev = WaterLevel + (2.7f + lobe.HeightBoost) * plateau;
+                    float hills = (n2 * 5.2f + n1 * 3.0f) * plateau;
                     float h = Mathf.Lerp(1.5f, baseElev + hills, Mathf.SmoothStep(0f, 1f, t * 3.0f));
                     if (h > maxIsland) maxIsland = h;
                 }

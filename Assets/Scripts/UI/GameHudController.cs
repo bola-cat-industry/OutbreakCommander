@@ -65,18 +65,43 @@ namespace OutbreakCommander.UI
         private TextMeshProUGUI _radioQuoteText;
         private float _radioTimer;
 
-        // Interactive 600m Minimap
+        // Interactive 1000m Minimap + Quick-Finder Bar
         private UnityEngine.UI.RawImage _minimapImage;
         private Texture2D _minimapTex;
         private Color32[] _minimapPixels;
         private float _minimapRefreshTimer;
+        private TextMeshProUGUI _idleTechBtnText;
+        private UnityEngine.UI.Image _idleTechBtnImg;
+        private TextMeshProUGUI _idleFacBtnText;
+        private UnityEngine.UI.Image _idleFacBtnImg;
 
         // Context-Sensitive Bottom Command Deck
         private TextMeshProUGUI _selectionInfoText;
+        private GameObject _singleProgressRoot;
+        private UnityEngine.UI.Image _singleProgressFill;
+        private TextMeshProUGUI _singleProgressLabel;
+        private RectTransform _multiSelectGrid;
+        private readonly List<GameObject> _multiSelectTiles = new List<GameObject>();
+        private string _lastMultiSelectSig = string.Empty;
+
+        private RectTransform _queueStripRoot;
+        private readonly List<GameObject> _queueChips = new List<GameObject>();
+        private string _lastQueueSig = string.Empty;
+
         private TextMeshProUGUI _contextHeaderText;
         private RectTransform _dynamicActionGrid;
         private readonly List<GameObject> _dynamicButtons = new List<GameObject>();
         private string _lastContextSignature = string.Empty;
+
+        // Floating World-Space Progress Bars (Blueprints, Upgrades, Factories!)
+        private struct WorldProgressBar
+        {
+            public GameObject Root;
+            public RectTransform Rect;
+            public UnityEngine.UI.Image Fill;
+            public TextMeshProUGUI Label;
+        }
+        private readonly List<WorldProgressBar> _worldBars = new List<WorldProgressBar>();
 
         // Selection Drag Box
         private RectTransform _selectionBoxRect;
@@ -276,7 +301,7 @@ namespace OutbreakCommander.UI
             dRect.sizeDelta = new Vector2(380f, 56f);
 
             _titlePromptText = CreateLabel(dock, "PromptText", new Vector2(0f, 8f), new Vector2(960f, 26f),
-                "LIVE-AUSBRUCH AUF DEM 600m-ARCHIPEL  •  ENTER ODER KLICK ZUM STARTEN",
+                "LIVE-AUSBRUCH AUF DEM 1000m-KONTINENT  •  ENTER ODER KLICK ZUM STARTEN",
                 14, Palette.UiTextMuted, TextAlignmentOptions.Center);
             _titlePromptText.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             _titlePromptText.rectTransform.anchorMax = new Vector2(0.5f, 0f);
@@ -378,67 +403,179 @@ namespace OutbreakCommander.UI
             Stretch(_milestoneText.rectTransform);
             _milestonePanel.gameObject.SetActive(false);
 
-            // 600m x 600m INTERACTIVE TACTICAL MINIMAP
+            // WORLD-SPACE FLOATING PROGRESS BAR POOL (16 crisp bars over active Blueprints, Factories & Upgrades!)
+            var worldBarsHost = new GameObject("WorldProgressBars");
+            var wbHostRect = worldBarsHost.AddComponent<RectTransform>();
+            wbHostRect.SetParent(hudRect, false);
+            Stretch(wbHostRect);
+            for (int i = 0; i < 16; i++)
+            {
+                var barPanel = CreatePanel($"WorldBar_{i}", wbHostRect, Palette.WithAlpha(Palette.ShadowDeep, 0.88f), Palette.PlayerPrimary);
+                barPanel.anchorMin = Vector2.zero;
+                barPanel.anchorMax = Vector2.zero;
+                barPanel.pivot = new Vector2(0.5f, 0f);
+                barPanel.sizeDelta = new Vector2(146f, 26f);
+
+                var fillGo = new GameObject("Fill");
+                var fRect = fillGo.AddComponent<RectTransform>();
+                fRect.SetParent(barPanel, false);
+                fRect.anchorMin = new Vector2(0f, 0f);
+                fRect.anchorMax = new Vector2(1f, 0f);
+                fRect.pivot = new Vector2(0f, 0f);
+                fRect.anchoredPosition = new Vector2(2f, 2f);
+                fRect.sizeDelta = new Vector2(-4f, 6f);
+                var fillImg = fillGo.AddComponent<UnityEngine.UI.Image>();
+                fillImg.sprite = _whiteSprite;
+                fillImg.type = UnityEngine.UI.Image.Type.Filled;
+                fillImg.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
+                fillImg.color = Palette.CivilianAccent;
+                fillImg.raycastTarget = false;
+
+                var lbl = CreateLabel(barPanel, "Lbl", new Vector2(0f, -1f), new Vector2(142f, 17f), "", 11, Palette.UiTextLight, TextAlignmentOptions.Center);
+                lbl.rectTransform.anchorMin = new Vector2(0.5f, 1f);
+                lbl.rectTransform.anchorMax = new Vector2(0.5f, 1f);
+                lbl.rectTransform.pivot = new Vector2(0.5f, 1f);
+
+                barPanel.gameObject.SetActive(false);
+                _worldBars.Add(new WorldProgressBar { Root = barPanel.gameObject, Rect = barPanel, Fill = fillImg, Label = lbl });
+            }
+
+            // 1000m x 1000m INTERACTIVE TACTICAL MINIMAP + QUICK-FINDER BAR
             BuildTacticalMinimap(hudRect);
 
-            // BOTTOM CONTEXT-SENSITIVE SUPCOM COMMAND DECK
-            var deck = CreatePanel("BottomCommandDeck", hudRect, Palette.UiPanel, Palette.UiBorder);
+            // BOTTOM CONTEXT-SENSITIVE SUPCOM COMMAND DECK (v4.0 Sleek 3-Zone Layout)
+            var deck = CreatePanel("BottomCommandDeck", hudRect, Palette.UiPanel, Palette.PlayerPrimary);
             deck.anchorMin = new Vector2(0f, 0f);
             deck.anchorMax = new Vector2(1f, 0f);
             deck.pivot = new Vector2(0.5f, 0f);
-            deck.anchoredPosition = new Vector2(0f, 10f);
-            deck.sizeDelta = new Vector2(-24f, 198f);
+            deck.anchoredPosition = new Vector2(0f, 8f);
+            deck.sizeDelta = new Vector2(-24f, 214f);
 
-            // Left Selection Info + Quick Jump Buttons
+            // ZONE 1 (Left): Selection Details + Single-Unit Live Progress Bar OR Multi-Select Group Tile Grid!
             var infoPanel = CreatePanel("SelectionPanel", deck, Palette.UiPanelAlt, Palette.UiBorder);
             infoPanel.anchorMin = new Vector2(0f, 0f);
             infoPanel.anchorMax = new Vector2(0f, 1f);
             infoPanel.pivot = new Vector2(0f, 0.5f);
-            infoPanel.anchoredPosition = new Vector2(12f, 0f);
-            infoPanel.sizeDelta = new Vector2(390f, -18f);
+            infoPanel.anchoredPosition = new Vector2(10f, 0f);
+            infoPanel.sizeDelta = new Vector2(420f, -16f);
 
-            _selectionInfoText = CreateLabel(infoPanel, "SelectionInfo", new Vector2(12f, -10f), new Vector2(366f, 108f),
-                "WÄHLE ACU ODER TECHNIKER ZUM BAUEN", 15, Palette.UiTextLight, TextAlignmentOptions.TopLeft);
+            _selectionInfoText = CreateLabel(infoPanel, "SelectionInfo", new Vector2(12f, -8f), new Vector2(396f, 78f),
+                "WÄHLE ACU ODER TECHNIKER ZUM BAUEN", 14, Palette.UiTextLight, TextAlignmentOptions.TopLeft);
 
-            var cmdBtn = CreateButton(infoPanel, "JumpAcuBtn", "ACU [Tab]", Palette.PlayerDark, Palette.PlayerPrimary, () => RtsPlayerController.Instance?.SelectCommander());
-            PlaceButton(cmdBtn, new Vector2(12f, 12f), new Vector2(114f, 44f));
+            // Single-Unit Build / Upgrade / Production Progress Bar inside SelectionPanel
+            var spBar = CreatePanel("SingleProgressBar", infoPanel, Palette.ShadowDeep, Palette.CivilianAccent);
+            spBar.anchorMin = new Vector2(0f, 0f);
+            spBar.anchorMax = new Vector2(1f, 0f);
+            spBar.pivot = new Vector2(0.5f, 0f);
+            spBar.anchoredPosition = new Vector2(0f, 54f);
+            spBar.sizeDelta = new Vector2(-24f, 34f);
+            _singleProgressRoot = spBar.gameObject;
 
-            var idleBtn = CreateButton(infoPanel, "IdleEngBtn", "TECHNIKER [.]", Palette.PlayerDark, Palette.AlloyAccent, () => RtsPlayerController.Instance?.SelectIdleEngineer());
-            PlaceButton(idleBtn, new Vector2(132f, 12f), new Vector2(126f, 44f));
+            var spFillGo = new GameObject("Fill");
+            var spFillRect = spFillGo.AddComponent<RectTransform>();
+            spFillRect.SetParent(spBar, false);
+            spFillRect.anchorMin = new Vector2(0f, 0f);
+            spFillRect.anchorMax = new Vector2(1f, 0f);
+            spFillRect.pivot = new Vector2(0f, 0f);
+            spFillRect.anchoredPosition = new Vector2(3f, 3f);
+            spFillRect.sizeDelta = new Vector2(-6f, 9f);
+            _singleProgressFill = spFillGo.AddComponent<UnityEngine.UI.Image>();
+            _singleProgressFill.sprite = _whiteSprite;
+            _singleProgressFill.type = UnityEngine.UI.Image.Type.Filled;
+            _singleProgressFill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
+            _singleProgressFill.color = Palette.CivilianAccent;
+            _singleProgressFill.raycastTarget = false;
+
+            _singleProgressLabel = CreateLabel(spBar, "ProgressLbl", new Vector2(8f, -2f), new Vector2(380f, 20f), "BAU 0% · 00:00", 12, Palette.EnergyAccent, TextAlignmentOptions.Left);
+            _singleProgressRoot.SetActive(false);
+
+            // Multi-Select Grouped Unit Tile Grid (visible when >1 unit selected!)
+            var msGo = new GameObject("MultiSelectGrid");
+            _multiSelectGrid = msGo.AddComponent<RectTransform>();
+            _multiSelectGrid.SetParent(infoPanel, false);
+            _multiSelectGrid.anchorMin = new Vector2(0f, 0f);
+            _multiSelectGrid.anchorMax = new Vector2(1f, 1f);
+            _multiSelectGrid.offsetMin = new Vector2(10f, 52f);
+            _multiSelectGrid.offsetMax = new Vector2(-10f, -34f);
+            msGo.SetActive(false);
+
+            // Tactical Order Buttons at bottom of Left Panel
+            var atkBtn = CreateButton(infoPanel, "AtkMoveBtn", "ANGRIFF [A]", Palette.PlayerDark, Palette.UiDanger, () => RtsPlayerController.Instance?.BeginAttackMoveMode());
+            PlaceButton(atkBtn, new Vector2(10f, 8f), new Vector2(96f, 36f));
+
+            var patBtn = CreateButton(infoPanel, "PatrolBtn", "PATROUILLE [P]", Palette.PlayerDark, Palette.PlayerPrimary, () => RtsPlayerController.Instance?.BeginPatrolMode());
+            PlaceButton(patBtn, new Vector2(111f, 8f), new Vector2(106f, 36f));
 
             var recBtn = CreateButton(infoPanel, "ReclaimBtn", "RECLAIM [R]", Palette.PlayerDark, Palette.CivilianAccent, () => RtsPlayerController.Instance?.ReclaimNearestWithSelected());
-            PlaceButton(recBtn, new Vector2(264f, 12f), new Vector2(114f, 44f));
+            PlaceButton(recBtn, new Vector2(222f, 8f), new Vector2(96f, 36f));
 
-            // Right Context-Sensitive SupCom Grid
+            var stopBtn = CreateButton(infoPanel, "StopBtn", "STOPP [X]", Palette.PlayerDark, Palette.UiWarning, () => RtsPlayerController.Instance?.StopSelectedUnits());
+            PlaceButton(stopBtn, new Vector2(323f, 8f), new Vector2(86f, 36f));
+
+            // ZONE 2 (Center-Right): Context-Sensitive SupCom Command & Build Deck + Live Queue Strip
             var ctxPanel = CreatePanel("ContextCommandArea", deck, Palette.UiPanelAlt, Palette.UiBorder);
             ctxPanel.anchorMin = new Vector2(0f, 0f);
             ctxPanel.anchorMax = new Vector2(1f, 1f);
             ctxPanel.pivot = new Vector2(0f, 0.5f);
-            ctxPanel.anchoredPosition = new Vector2(414f, 0f);
-            ctxPanel.sizeDelta = new Vector2(-426f, -18f);
+            ctxPanel.anchoredPosition = new Vector2(440f, 0f);
+            ctxPanel.sizeDelta = new Vector2(-450f, -16f);
 
-            _contextHeaderText = CreateLabel(ctxPanel, "ContextHeader", new Vector2(14f, -8f), new Vector2(1400f, 26f),
-                "SUPREME COMMANDER BAUMENÜ — KONTEXTSENSITIV", 15, Palette.EnergyAccent, TextAlignmentOptions.Left);
+            _contextHeaderText = CreateLabel(ctxPanel, "ContextHeader", new Vector2(14f, -6f), new Vector2(920f, 24f),
+                "SUPREME COMMANDER BAUMENÜ  •  SHIFT / STRG / ⌘ = BAUKETTE (+5)", 14, Palette.EnergyAccent, TextAlignmentOptions.Left);
+
+            // Live Factory Queue Strip on top-right of ContextCommandArea
+            var qGo = new GameObject("QueueStrip");
+            _queueStripRoot = qGo.AddComponent<RectTransform>();
+            _queueStripRoot.SetParent(ctxPanel, false);
+            _queueStripRoot.anchorMin = new Vector2(1f, 1f);
+            _queueStripRoot.anchorMax = new Vector2(1f, 1f);
+            _queueStripRoot.pivot = new Vector2(1f, 1f);
+            _queueStripRoot.anchoredPosition = new Vector2(-12f, -4f);
+            _queueStripRoot.sizeDelta = new Vector2(490f, 28f);
 
             var gridGo = new GameObject("DynamicActionGrid");
             _dynamicActionGrid = gridGo.AddComponent<RectTransform>();
             _dynamicActionGrid.SetParent(ctxPanel, false);
             _dynamicActionGrid.anchorMin = new Vector2(0f, 0f);
             _dynamicActionGrid.anchorMax = new Vector2(1f, 1f);
-            _dynamicActionGrid.offsetMin = new Vector2(12f, 10f);
-            _dynamicActionGrid.offsetMax = new Vector2(-12f, -38f);
+            _dynamicActionGrid.offsetMin = new Vector2(12f, 8f);
+            _dynamicActionGrid.offsetMax = new Vector2(-12f, -36f);
         }
 
         private void BuildTacticalMinimap(RectTransform hudRect)
         {
+            // QUICK-FINDER BAR right above the 1000m Minimap!
+            var finderPanel = CreatePanel("QuickFinderBar", hudRect, Palette.UiPanel, Palette.UiBorder);
+            finderPanel.anchorMin = new Vector2(1f, 0f);
+            finderPanel.anchorMax = new Vector2(1f, 0f);
+            finderPanel.pivot = new Vector2(1f, 0f);
+            finderPanel.anchoredPosition = new Vector2(-14f, 482f);
+            finderPanel.sizeDelta = new Vector2(236f, 68f);
+
+            var acuBtn = CreateButton(finderPanel, "FindAcuBtn", "ACU [,]", Palette.PlayerDark, Palette.PlayerPrimary, () => RtsPlayerController.Instance?.SelectCommander());
+            PlaceButton(acuBtn, new Vector2(6f, 36f), new Vector2(108f, 26f));
+
+            var armyBtn = CreateButton(finderPanel, "FindArmyBtn", "ARMEE [TAB]", Palette.PlayerDark, Palette.UiTextLight, () => RtsPlayerController.Instance?.SelectAllCombatUnits());
+            PlaceButton(armyBtn, new Vector2(122f, 36f), new Vector2(108f, 26f));
+
+            var idleTechBtn = CreateButton(finderPanel, "FindIdleTechBtn", "IDLE TECH [.] (0)", Palette.PlayerDark, Palette.AlloyAccent, () => RtsPlayerController.Instance?.SelectIdleEngineer());
+            PlaceButton(idleTechBtn, new Vector2(6f, 6f), new Vector2(108f, 26f));
+            _idleTechBtnImg = idleTechBtn.GetComponent<UnityEngine.UI.Image>();
+            _idleTechBtnText = idleTechBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+            var idleFacBtn = CreateButton(finderPanel, "FindIdleFacBtn", "IDLE FAB [/] (0)", Palette.PlayerDark, Palette.EnergyAccent, () => RtsPlayerController.Instance?.SelectIdleFactory());
+            PlaceButton(idleFacBtn, new Vector2(122f, 6f), new Vector2(108f, 26f));
+            _idleFacBtnImg = idleFacBtn.GetComponent<UnityEngine.UI.Image>();
+            _idleFacBtnText = idleFacBtn.GetComponentInChildren<TextMeshProUGUI>();
+
             var mapPanel = CreatePanel("TacticalMinimap", hudRect, Palette.ShadowDeep, Palette.PlayerPrimary);
             mapPanel.anchorMin = new Vector2(1f, 0f);
             mapPanel.anchorMax = new Vector2(1f, 0f);
             mapPanel.pivot = new Vector2(1f, 0f);
-            mapPanel.anchoredPosition = new Vector2(-14f, 218f);
-            mapPanel.sizeDelta = new Vector2(224f, 240f);
+            mapPanel.anchoredPosition = new Vector2(-14f, 232f);
+            mapPanel.sizeDelta = new Vector2(236f, 244f);
 
-            CreateLabel(mapPanel, "MapTitle", new Vector2(8f, -4f), new Vector2(208f, 20f), "600m TAKTIK-RADAR (KLICK)", 12, Palette.UiTextMuted, TextAlignmentOptions.Center);
+            CreateLabel(mapPanel, "MapTitle", new Vector2(8f, -4f), new Vector2(220f, 20f), "1000m KONTINENT-RADAR (KLICK)", 11, Palette.UiTextMuted, TextAlignmentOptions.Center);
 
             var rawGo = new GameObject("MinimapImage");
             var rRect = rawGo.AddComponent<RectTransform>();
@@ -447,11 +584,11 @@ namespace OutbreakCommander.UI
             rRect.anchorMax = new Vector2(0.5f, 0f);
             rRect.pivot = new Vector2(0.5f, 0f);
             rRect.anchoredPosition = new Vector2(0f, 8f);
-            rRect.sizeDelta = new Vector2(206f, 206f);
+            rRect.sizeDelta = new Vector2(216f, 216f);
 
             _minimapImage = rawGo.AddComponent<UnityEngine.UI.RawImage>();
-            _minimapTex = new Texture2D(150, 150, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
-            _minimapPixels = new Color32[150 * 150];
+            _minimapTex = new Texture2D(250, 250, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+            _minimapPixels = new Color32[250 * 250];
             _minimapImage.texture = _minimapTex;
 
             var trigger = rawGo.AddComponent<EventTrigger>();
@@ -463,7 +600,8 @@ namespace OutbreakCommander.UI
                 {
                     float nx = Mathf.Clamp01((local.x / rRect.rect.width) + 0.5f);
                     float nz = Mathf.Clamp01((local.y / rRect.rect.height) + 0.5f);
-                    Vector3 world = new Vector3(Mathf.Lerp(-300f, 300f, nx), 0f, Mathf.Lerp(-300f, 300f, nz));
+                    float half = TerrainBuilder2120.MapSize * 0.5f;
+                    Vector3 world = new Vector3(Mathf.Lerp(-half, half, nx), 0f, Mathf.Lerp(-half, half, nz));
                     StrategicCameraController.Instance?.FocusOn(world);
                 }
             });
@@ -487,10 +625,10 @@ namespace OutbreakCommander.UI
             int row = 0;
             void AddSlot(string label, Color bg, Color txt, UnityEngine.Events.UnityAction act)
             {
-                float w = 172f;
-                float h = 62f;
-                float x = col * (w + 8f);
-                float y = -row * (h + 8f);
+                float w = 169f;
+                float h = 68f;
+                float x = col * (w + 7f);
+                float y = -row * (h + 7f);
                 var btn = CreateButton(_dynamicActionGrid, $"CtxBtn_{col}_{row}", label, bg, txt, act);
                 var r = btn.GetComponent<RectTransform>();
                 r.anchorMin = new Vector2(0f, 1f);
@@ -498,6 +636,21 @@ namespace OutbreakCommander.UI
                 r.pivot = new Vector2(0f, 1f);
                 r.anchoredPosition = new Vector2(x, y);
                 r.sizeDelta = new Vector2(w, h);
+
+                // Sleek left category accent stripe (SupCom 2120 card style!)
+                var stripe = new GameObject("AccentStripe");
+                var sRect = stripe.AddComponent<RectTransform>();
+                sRect.SetParent(r, false);
+                sRect.anchorMin = new Vector2(0f, 0f);
+                sRect.anchorMax = new Vector2(0f, 1f);
+                sRect.pivot = new Vector2(0f, 0.5f);
+                sRect.anchoredPosition = Vector2.zero;
+                sRect.sizeDelta = new Vector2(5f, 0f);
+                var sImg = stripe.AddComponent<UnityEngine.UI.Image>();
+                sImg.sprite = _whiteSprite;
+                sImg.color = txt;
+                sImg.raycastTarget = false;
+
                 _dynamicButtons.Add(btn.gameObject);
 
                 col++;
@@ -826,6 +979,10 @@ namespace OutbreakCommander.UI
 
             UpdateTopBar();
             UpdateSelectionInfo();
+            UpdateMultiSelectGrid();
+            UpdateFactoryQueueStrip();
+            UpdateQuickFinderBadges();
+            UpdateWorldProgressBars();
             RebuildContextButtonsIfNeeded();
             UpdateSelectionBoxVisual();
 
@@ -842,18 +999,20 @@ namespace OutbreakCommander.UI
             var sim = MatchSimulation.Instance;
             if (sim == null || _minimapTex == null) return;
             var grid = sim.MapGrid;
+            int w = grid.Width;
+            int h = grid.Height;
 
             Color32 cOcean = Palette.OceanDeep;
             Color32 cLand = Palette.GroundPark;
             Color32 cBridge = Palette.BridgeDeck;
             Color32 cBlown = Palette.UiDanger;
 
-            for (int z = 0; z < 150; z++)
+            for (int z = 0; z < h; z++)
             {
-                for (int x = 0; x < 150; x++)
+                for (int x = 0; x < w; x++)
                 {
                     var t = grid.GetCell(x, z);
-                    _minimapPixels[z * 150 + x] = t switch
+                    _minimapPixels[z * w + x] = t switch
                     {
                         CellTerrain.Land => cLand,
                         CellTerrain.Road => cLand,
@@ -870,30 +1029,30 @@ namespace OutbreakCommander.UI
                 for (int dz = -r; dz <= r; dz++)
                     for (int dx = -r; dx <= r; dx++)
                         if (grid.InBounds(c.x + dx, c.y + dz))
-                            _minimapPixels[(c.y + dz) * 150 + (c.x + dx)] = col;
+                            _minimapPixels[(c.y + dz) * w + (c.x + dx)] = col;
             }
 
             Color32 cMass = Palette.AlloyAccent;
             for (int i = 0; i < sim.AlloyDeposits.Count; i++)
-                if (!sim.AlloyDeposits[i].IsClaimed) Dot(sim.AlloyDeposits[i].transform.position, cMass, 1);
+                if (!sim.AlloyDeposits[i].IsClaimed) Dot(sim.AlloyDeposits[i].transform.position, cMass, 2);
 
             for (int i = 0; i < sim.Districts.Count; i++)
-                Dot(sim.Districts[i].transform.position, sim.Districts[i].IsFallen ? (Color32)Palette.UiDanger : (Color32)Palette.CivilianAccent, 2);
+                Dot(sim.Districts[i].transform.position, sim.Districts[i].IsFallen ? (Color32)Palette.UiDanger : (Color32)Palette.CivilianAccent, 3);
 
             Color32 cPlayer = sim.LocalFaction.PrimaryColor;
             for (int i = 0; i < sim.Units.Count; i++)
                 if (sim.Units[i] != null && sim.Units[i].IsAlive)
-                    Dot(sim.Units[i].transform.position, sim.Units[i].Archetype == UnitArchetype.Commander ? (Color32)Palette.EnergyAccent : cPlayer, sim.Units[i].Stats.IsExperimental ? 2 : 1);
+                    Dot(sim.Units[i].transform.position, sim.Units[i].Archetype == UnitArchetype.Commander ? (Color32)Palette.EnergyAccent : cPlayer, sim.Units[i].Stats.IsExperimental ? 3 : 2);
 
             Color32 cZombie = Palette.ZombieRunner;
             var zs = sim.HordeManager?.ActiveZombies;
             if (zs != null)
-                for (int i = 0; i < zs.Count; i++) Dot(zs[i].Position, cZombie, 0);
+                for (int i = 0; i < zs.Count; i++) Dot(zs[i].Position, cZombie, 1);
 
             Color32 cHive = Palette.HiveCore;
             for (int i = 0; i < sim.Hives.Count; i++)
                 if (sim.Hives[i] != null && sim.Hives[i].IsAlive)
-                    Dot(sim.Hives[i].transform.position, cHive, sim.Hives[i].IsPrimary ? 3 : 2);
+                    Dot(sim.Hives[i].transform.position, cHive, sim.Hives[i].IsPrimary ? 4 : 3);
 
             _minimapTex.SetPixels32(_minimapPixels);
             _minimapTex.Apply(false);
@@ -930,9 +1089,18 @@ namespace OutbreakCommander.UI
                 _hiveText.text = $"URSPRUNGS-NEST {hive.CurrentHp:0}/{hive.MaxHp:0}";
             }
 
-            var evo = sim.EvolutionManager;
-            if (evo != null)
+            if (sim.HordeManager != null && sim.HordeManager.IsInBuildupPhase)
             {
+                float rem = sim.HordeManager.BuildupRemainingSeconds;
+                int rm = Mathf.FloorToInt(rem / 60f);
+                int rs = Mathf.FloorToInt(rem % 60f);
+                _evolutionText.color = Palette.CivilianAccent;
+                _evolutionText.text = $"AUFBAU-SCHONZEIT: {rm:00}:{rs:00}\nBaue T1 Masse, Energie & erste Fabrik!";
+            }
+            else if (sim.EvolutionManager != null)
+            {
+                var evo = sim.EvolutionManager;
+                _evolutionText.color = Palette.UiWarning;
                 bool hasScanner = sim.HasActiveBioScanner();
                 string nextLine = evo.UpcomingEvolution.HasValue
                     ? (hasScanner ? $"NÄCHSTE: {evo.UpcomingEvolution.Value.Title} ({evo.TimeUntilNextEvolution:0}s)" : $"MUTATION IN {evo.TimeUntilNextEvolution:0}s (Bio-Radar)")
@@ -965,6 +1133,10 @@ namespace OutbreakCommander.UI
             var ctrl = RtsPlayerController.Instance;
             if (sim == null || ctrl == null) return;
 
+            bool showSingleBar = false;
+            bool multiMode = ctrl.SelectedUnits.Count > 1;
+            if (_multiSelectGrid != null) _multiSelectGrid.gameObject.SetActive(multiMode);
+
             if (ctrl.SelectedBridge != null)
             {
                 var b = ctrl.SelectedBridge;
@@ -978,23 +1150,211 @@ namespace OutbreakCommander.UI
             else if (ctrl.SelectedUnits.Count == 1)
             {
                 var u = ctrl.SelectedUnits[0];
-                string extra = u.IsUpgrading ? $"\nUPGRADE LÄUFT: {(u.UpgradeProgress * 100f):0}%"
-                    : (!u.IsConstructed ? $"\nBAUPLAN: {(u.BuildProgress * 100f):0}% (Techniker nötig!)"
-                    : (u.IsFactory && u.ProductionQueue.Count > 0 ? $"\nPRODUZIERT: {u.ProductionQueue.Peek()} ({(u.CurrentProductionProgress * 100f):0}%)"
-                    : (u.Archetype == UnitArchetype.AlloyExtractor ? $"\nERTRAG: +{u.EffectiveMassIncome:0.0} M/s (Adj: {u.AdjacentMassStorages}/4 Speicher)"
-                    : (u.Stats.CanBuild ? $"\nBUILD POWER: {u.EffectiveBuildPower:0} | TECH-STUFE: T{u.EffectiveBuilderTier}" : ""))));
+                string extra = u.Archetype == UnitArchetype.AlloyExtractor ? $"\nERTRAG: +{u.EffectiveMassIncome:0.0} M/s (Adj: {u.AdjacentMassStorages}/4 Speicher)"
+                    : (u.Stats.CanBuild ? $"\nBUILD POWER: {u.EffectiveBuildPower:0} | TECH-STUFE: T{u.EffectiveBuilderTier}" : "");
 
                 string vet = u.VeteranRank > 0 ? $" ★{u.VeteranRank}" : "";
                 _selectionInfoText.text = $"{u.Stats.DisplayName} (T{u.UpgradeTier}){vet}\nHP: {u.CurrentHp:0}/{u.MaxHp:0} | Schild: {u.CurrentShield:0}/{u.MaxShield:0}{extra}";
+
+                // Show live Build / Upgrade / Production Progress Bar with remaining time!
+                if (u.TryGetActiveProgress(sim.LocalEconomy.Efficiency, out float ratio, out string lbl, out float secs))
+                {
+                    showSingleBar = true;
+                    _singleProgressFill.fillAmount = ratio;
+                    _singleProgressFill.color = sim.LocalEconomy.IsEnergyStalled ? Palette.UiDanger : Palette.CivilianAccent;
+                    int sm = Mathf.FloorToInt(secs / 60f);
+                    int ss = Mathf.FloorToInt(secs % 60f);
+                    _singleProgressLabel.text = $"{lbl}  ·  RESTZEIT {sm:00}:{ss:00}";
+                }
             }
-            else if (ctrl.SelectedUnits.Count > 1)
+            else if (multiMode)
             {
-                _selectionInfoText.text = $"AUSWAHL: {ctrl.SelectedUnits.Count} EINHEITEN\nRechtsklick-Ziehen: Formation | Rechtsklick Bauplan/Wald: Assist/Reclaim";
+                _selectionInfoText.text = $"GRUPPENAUSWAHL: {ctrl.SelectedUnits.Count} EINHEITEN  (Klick = Filtern · Shift/⌘ = Entfernen)";
             }
             else
             {
-                _selectionInfoText.text = $"{sim.LocalFaction.Name} | 600×600m Archipel\nAusbruch: {sim.OutbreakIslandName} • Zombies: {sim.HordeManager?.ActiveCount ?? 0}";
+                _selectionInfoText.text = $"{sim.LocalFaction.Name} | 1000×1000m Kontinent\nAusbruch: {sim.OutbreakIslandName} • Zombies: {sim.HordeManager?.ActiveCount ?? 0}";
             }
+
+            if (_singleProgressRoot != null) _singleProgressRoot.SetActive(showSingleBar && !multiMode);
+        }
+
+        private void UpdateMultiSelectGrid()
+        {
+            var ctrl = RtsPlayerController.Instance;
+            if (ctrl == null || _multiSelectGrid == null || ctrl.SelectedUnits.Count <= 1)
+            {
+                _lastMultiSelectSig = string.Empty;
+                return;
+            }
+
+            var grouped = new Dictionary<UnitArchetype, List<UnitActor>>();
+            for (int i = 0; i < ctrl.SelectedUnits.Count; i++)
+            {
+                var u = ctrl.SelectedUnits[i];
+                if (u == null || !u.IsAlive) continue;
+                if (!grouped.TryGetValue(u.Archetype, out var list))
+                {
+                    list = new List<UnitActor>();
+                    grouped[u.Archetype] = list;
+                }
+                list.Add(u);
+            }
+
+            var sb = new StringBuilder();
+            foreach (var kv in grouped) sb.Append((int)kv.Key).Append(':').Append(kv.Value.Count).Append('|');
+            string sig = sb.ToString();
+            if (sig == _lastMultiSelectSig) return;
+            _lastMultiSelectSig = sig;
+
+            for (int i = 0; i < _multiSelectTiles.Count; i++) Destroy(_multiSelectTiles[i]);
+            _multiSelectTiles.Clear();
+
+            int col = 0, row = 0;
+            foreach (var kv in grouped)
+            {
+                var arch = kv.Key;
+                var list = kv.Value;
+                var stats = UnitDefinitions.Get(arch);
+                float avgHp = 0f;
+                for (int k = 0; k < list.Count; k++) avgHp += list[k].CurrentHp / Mathf.Max(1f, list[k].MaxHp);
+                avgHp /= Mathf.Max(1, list.Count);
+
+                var capturedArch = arch;
+                var btn = CreateButton(_multiSelectGrid, $"MsTile_{arch}", $"T{stats.TechTier} {stats.DisplayName}\n×{list.Count}",
+                    Palette.PlayerDark, Palette.UiTextLight, () =>
+                    {
+                        bool remove = RtsPlayerController.IsQueueModifierHeld(UnityEngine.InputSystem.Keyboard.current);
+                        RtsPlayerController.Instance?.FilterSelectionToArchetype(capturedArch, remove);
+                    });
+
+                var r = btn.GetComponent<RectTransform>();
+                r.anchorMin = new Vector2(0f, 1f);
+                r.anchorMax = new Vector2(0f, 1f);
+                r.pivot = new Vector2(0f, 1f);
+                r.anchoredPosition = new Vector2(col * 98f, -row * 50f);
+                r.sizeDelta = new Vector2(93f, 45f);
+
+                // Mini HP strip at bottom of tile
+                var hpGo = new GameObject("MiniHp");
+                var hpRect = hpGo.AddComponent<RectTransform>();
+                hpRect.SetParent(r, false);
+                hpRect.anchorMin = new Vector2(0f, 0f);
+                hpRect.anchorMax = new Vector2(1f, 0f);
+                hpRect.pivot = new Vector2(0f, 0f);
+                hpRect.anchoredPosition = new Vector2(2f, 2f);
+                hpRect.sizeDelta = new Vector2(-4f, 4f);
+                var hpImg = hpGo.AddComponent<UnityEngine.UI.Image>();
+                hpImg.sprite = _whiteSprite;
+                hpImg.type = UnityEngine.UI.Image.Type.Filled;
+                hpImg.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
+                hpImg.fillAmount = Mathf.Clamp01(avgHp);
+                hpImg.color = avgHp > 0.55f ? Palette.CivilianAccent : (avgHp > 0.25f ? Palette.EnergyAccent : Palette.UiDanger);
+                hpImg.raycastTarget = false;
+
+                _multiSelectTiles.Add(btn.gameObject);
+                col++;
+                if (col >= 4) { col = 0; row++; if (row >= 2) break; }
+            }
+        }
+
+        private void UpdateFactoryQueueStrip()
+        {
+            var ctrl = RtsPlayerController.Instance;
+            if (ctrl == null || _queueStripRoot == null) return;
+
+            UnitActor fac = (ctrl.SelectedUnits.Count == 1 && ctrl.SelectedUnits[0].IsFactory && ctrl.SelectedUnits[0].ProductionQueue.Count > 0)
+                ? ctrl.SelectedUnits[0] : null;
+
+            string sig = fac == null ? "NONE" : $"{fac.UnitId}:{fac.ProductionQueue.Count}:{(int)fac.ProductionQueue.Peek()}";
+            if (sig == _lastQueueSig) return;
+            _lastQueueSig = sig;
+
+            for (int i = 0; i < _queueChips.Count; i++) Destroy(_queueChips[i]);
+            _queueChips.Clear();
+            if (fac == null) return;
+
+            int idx = 0;
+            int shown = 0;
+            foreach (var arch in fac.ProductionQueue)
+            {
+                if (shown >= 5) break;
+                int capturedIdx = idx;
+                var capturedFac = fac;
+                var stats = UnitDefinitions.Get(arch);
+                string shortName = stats.DisplayName.Length > 11 ? stats.DisplayName.Substring(0, 11) : stats.DisplayName;
+                var chip = CreateButton(_queueStripRoot, $"QChip_{idx}", $"{shortName} [×]",
+                    idx == 0 ? Palette.PlayerPrimary : Palette.PlayerDark,
+                    idx == 0 ? Palette.ShadowDeep : Palette.UiTextLight,
+                    () => { capturedFac.CancelProductionAtIndex(capturedIdx); _lastQueueSig = string.Empty; SynthAudioManager.Instance?.PlayUiClick(); });
+
+                var r = chip.GetComponent<RectTransform>();
+                r.anchorMin = new Vector2(1f, 0.5f);
+                r.anchorMax = new Vector2(1f, 0.5f);
+                r.pivot = new Vector2(1f, 0.5f);
+                r.anchoredPosition = new Vector2(-shown * 96f, 0f);
+                r.sizeDelta = new Vector2(92f, 24f);
+                _queueChips.Add(chip.gameObject);
+                idx++;
+                shown++;
+            }
+        }
+
+        private void UpdateQuickFinderBadges()
+        {
+            var ctrl = RtsPlayerController.Instance;
+            if (ctrl == null) return;
+            int idleEng = ctrl.CountIdleEngineers();
+            int idleFac = ctrl.CountIdleFactories();
+
+            if (_idleTechBtnText != null)
+            {
+                _idleTechBtnText.text = $"IDLE TECH [.] ({idleEng})";
+                _idleTechBtnImg.color = idleEng > 0 ? Palette.AlloyAccent : Palette.PlayerDark;
+                _idleTechBtnText.color = idleEng > 0 ? Palette.ShadowDeep : Palette.AlloyAccent;
+            }
+            if (_idleFacBtnText != null)
+            {
+                _idleFacBtnText.text = $"IDLE FAB [/] ({idleFac})";
+                _idleFacBtnImg.color = idleFac > 0 ? Palette.EnergyAccent : Palette.PlayerDark;
+                _idleFacBtnText.color = idleFac > 0 ? Palette.ShadowDeep : Palette.EnergyAccent;
+            }
+        }
+
+        private void UpdateWorldProgressBars()
+        {
+            var sim = MatchSimulation.Instance;
+            var cam = Camera.main;
+            if (sim == null || cam == null || _worldBars.Count == 0) return;
+
+            float scale = _canvas.scaleFactor > 0.001f ? _canvas.scaleFactor : 1f;
+            float eff = sim.LocalEconomy.Efficiency;
+            bool stalled = sim.LocalEconomy.IsEnergyStalled;
+            int used = 0;
+
+            for (int i = 0; i < sim.Units.Count && used < _worldBars.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId) continue;
+                if (!u.TryGetActiveProgress(eff, out float ratio, out string lbl, out float secs)) continue;
+
+                Vector3 worldPos = u.transform.position + Vector3.up * (u.Stats.IsBuilding ? 6.5f : 5.2f);
+                Vector3 sp = cam.WorldToScreenPoint(worldPos);
+                if (sp.z <= 0f || sp.x < 40f || sp.x > Screen.width - 40f || sp.y < 230f * scale || sp.y > Screen.height - 100f * scale)
+                    continue;
+
+                var bar = _worldBars[used++];
+                bar.Root.SetActive(true);
+                bar.Rect.anchoredPosition = new Vector2(sp.x / scale, sp.y / scale);
+                bar.Fill.fillAmount = ratio;
+                bar.Fill.color = stalled ? Palette.UiDanger : (u.IsUpgrading ? Palette.EnergyAccent : Palette.CivilianAccent);
+                int sm = Mathf.FloorToInt(secs / 60f);
+                int ss = Mathf.FloorToInt(secs % 60f);
+                bar.Label.text = $"{lbl} · {sm:00}:{ss:00}";
+            }
+
+            for (int i = used; i < _worldBars.Count; i++)
+                if (_worldBars[i].Root.activeSelf) _worldBars[i].Root.SetActive(false);
         }
 
         private void UpdateSelectionBoxVisual()

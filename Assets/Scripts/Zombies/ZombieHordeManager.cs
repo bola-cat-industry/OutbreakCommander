@@ -44,44 +44,59 @@ namespace OutbreakCommander.Zombies
     public class ZombieHordeManager : MonoBehaviour
     {
         public const int MaxActiveZombies = 150;
+        public const float BuildupGraceSeconds = 90f;
 
         private readonly List<ZombieEntity> _zombies = new List<ZombieEntity>();
-        private float _spawnTimer = 6.5f;
-        private float _meteorTimer = 42f;
+        private float _spawnTimer = 11.5f;
+        private float _meteorTimer = 65f;
 
         public IReadOnlyList<ZombieEntity> ActiveZombies => _zombies;
         public int ActiveCount => _zombies.Count;
+        public float BuildupRemainingSeconds
+        {
+            get
+            {
+                float elapsed = GameLoop.Instance != null ? GameLoop.Instance.MatchElapsedSeconds : 0f;
+                return Mathf.Max(0f, BuildupGraceSeconds - elapsed);
+            }
+        }
+        public bool IsInBuildupPhase => BuildupRemainingSeconds > 0.1f;
 
         public void SpawnZombie(ZombieKind kind, Vector3 pos, ZombieEvolutionManager evo)
         {
             if (_zombies.Count >= MaxActiveZombies) return;
 
-            float hpMult = evo != null ? evo.HpMultiplier : 1f;
-            float spdMult = evo != null ? evo.SpeedMultiplier : 1f;
+            float elapsed = GameLoop.Instance != null ? GameLoop.Instance.MatchElapsedSeconds : 0f;
+            // Smooth early-game ramp: 0.58x strength/speed at start -> 1.0x by minute 6
+            float earlyRamp = Mathf.Lerp(0.58f, 1.0f, Mathf.Clamp01((elapsed - BuildupGraceSeconds) / 270f));
+
+            float hpMult = (evo != null ? evo.HpMultiplier : 1f) * earlyRamp;
+            float spdMult = (evo != null ? evo.SpeedMultiplier : 1f) * Mathf.Lerp(0.68f, 1.0f, Mathf.Clamp01((elapsed - BuildupGraceSeconds) / 240f));
+            float dmgMult = earlyRamp;
 
             float baseHp = kind switch
             {
-                ZombieKind.Runner => 56f,
-                ZombieKind.Brute => 260f,
-                ZombieKind.Flyer => 105f,
-                ZombieKind.Behemoth => 1250f,
-                _ => 88f
+                ZombieKind.Runner => 46f,
+                ZombieKind.Brute => 210f,
+                ZombieKind.Flyer => 86f,
+                ZombieKind.Behemoth => 1100f,
+                _ => 68f
             };
             float baseSpeed = kind switch
             {
-                ZombieKind.Runner => 11.6f,
-                ZombieKind.Brute => 5.6f,
-                ZombieKind.Flyer => 12.2f,
-                ZombieKind.Behemoth => 5.0f,
-                _ => 7.0f
+                ZombieKind.Runner => 8.4f,
+                ZombieKind.Brute => 4.2f,
+                ZombieKind.Flyer => 9.6f,
+                ZombieKind.Behemoth => 3.8f,
+                _ => 5.1f
             };
             float baseDmg = kind switch
             {
-                ZombieKind.Runner => 14f,
-                ZombieKind.Brute => 36f,
-                ZombieKind.Flyer => 24f,
-                ZombieKind.Behemoth => 90f,
-                _ => 12f
+                ZombieKind.Runner => 10f,
+                ZombieKind.Brute => 26f,
+                ZombieKind.Flyer => 18f,
+                ZombieKind.Behemoth => 72f,
+                _ => 9f
             };
 
             bool isAir = kind == ZombieKind.Flyer;
@@ -100,7 +115,7 @@ namespace OutbreakCommander.Zombies
                 Hp = baseHp * hpMult,
                 MaxHp = baseHp * hpMult,
                 Speed = baseSpeed * spdMult,
-                Damage = baseDmg,
+                Damage = baseDmg * dmgMult,
                 Range = range,
                 Cooldown = 0f,
                 Radius = radius,
@@ -117,24 +132,30 @@ namespace OutbreakCommander.Zombies
             IReadOnlyList<UnitActor> playerUnits,
             IReadOnlyList<CityDistrict> districts)
         {
-            // Periodic spawns from live hives
-            _spawnTimer -= dt * (evo != null ? evo.SpawnRateMultiplier : 1f);
-            if (_spawnTimer <= 0f)
+            float elapsed = GameLoop.Instance != null ? GameLoop.Instance.MatchElapsedSeconds : 0f;
+            bool inGrace = elapsed < BuildupGraceSeconds;
+
+            // Periodic spawns only begin AFTER the 90-second SupCom buildup grace period!
+            if (!inGrace)
             {
-                float elapsed = GameLoop.Instance != null ? GameLoop.Instance.MatchElapsedSeconds : 0f;
-                _spawnTimer = Mathf.Clamp(7.5f - elapsed * 0.012f, 2.8f, 7.5f);
-
-                for (int h = 0; h < hives.Count; h++)
+                _spawnTimer -= dt * (evo != null ? evo.SpawnRateMultiplier : 1f);
+                if (_spawnTimer <= 0f)
                 {
-                    var hive = hives[h];
-                    if (hive == null || !hive.IsAlive) continue;
+                    float activeTime = elapsed - BuildupGraceSeconds;
+                    _spawnTimer = Mathf.Clamp(11.5f - activeTime * 0.015f, 3.8f, 11.5f);
 
-                    int batch = hive.IsPrimary ? 3 : 2;
-                    for (int k = 0; k < batch; k++)
+                    for (int h = 0; h < hives.Count; h++)
                     {
-                        Vector3 jitter = new Vector3(Random.Range(-6f, 6f), 0f, Random.Range(-6f, 6f));
-                        ZombieKind kind = PickSpawnKind(evo, elapsed);
-                        SpawnZombie(kind, hive.transform.position + jitter, evo);
+                        var hive = hives[h];
+                        if (hive == null || !hive.IsAlive) continue;
+
+                        int batch = hive.IsPrimary ? (activeTime < 120f ? 2 : 3) : 1;
+                        for (int k = 0; k < batch; k++)
+                        {
+                            Vector3 jitter = new Vector3(Random.Range(-8f, 8f), 0f, Random.Range(-8f, 8f));
+                            ZombieKind kind = PickSpawnKind(evo, activeTime);
+                            SpawnZombie(kind, hive.transform.position + jitter, evo);
+                        }
                     }
                 }
             }
@@ -160,6 +181,8 @@ namespace OutbreakCommander.Zombies
                 var z = _zombies[i];
                 if (z.Hp <= 0f)
                 {
+                    if (z.Kind == ZombieKind.Brute || z.Kind == ZombieKind.Behemoth)
+                        SpawnBiomassWreckage(z.Position, z.Kind == ZombieKind.Behemoth ? 280f : 45f);
                     if (z.Root != null) Destroy(z.Root.gameObject);
                     _zombies.RemoveAt(i);
                     continue;
@@ -167,6 +190,23 @@ namespace OutbreakCommander.Zombies
 
                 if (z.Cooldown > 0f) z.Cooldown -= dt;
                 if (z.Icon != null) z.Icon.gameObject.SetActive(iconMode);
+
+                // During the 90s buildup phase, zombies stay near the Origin Hive instead of rushing early!
+                if (inGrace && OriginHive.Primary != null)
+                {
+                    Vector3 toHive = OriginHive.Primary.transform.position - z.Position;
+                    toHive.y = 0f;
+                    if (toHive.magnitude > 28f)
+                    {
+                        Vector3 backDir = toHive.normalized;
+                        Vector3 np = z.Position + backDir * (z.Speed * 0.5f * dt);
+                        if (grid.IsWalkableGround(np, false)) z.Position = np;
+                    }
+                    z.BobPhase += dt * 4.5f;
+                    float gy = grid.SampleSurfaceY(z.Position, false);
+                    z.Root.position = new Vector3(z.Position.x, gy + Mathf.Abs(Mathf.Sin(z.BobPhase)) * 0.14f, z.Position.z);
+                    continue;
+                }
 
                 UnitActor targetUnit = FindNearestUnit(z.Position, playerUnits, 26f);
                 CityDistrict targetDistrict = targetUnit == null ? FindNearestLivingDistrict(z.Position, districts, 24f) : null;
@@ -464,6 +504,22 @@ namespace OutbreakCommander.Zombies
             icon = ic.transform;
 
             return go.transform;
+        }
+
+        private static void SpawnBiomassWreckage(Vector3 pos, float massValue)
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            var wreck = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            wreck.name = "BiomassWreckage";
+            wreck.transform.position = new Vector3(pos.x, sim.MapGrid.SampleSurfaceY(pos, false) + 0.5f, pos.z);
+            wreck.transform.rotation = Quaternion.Euler(14f, Random.Range(0f, 360f), 8f);
+            float s = massValue > 100f ? 2.4f : 1.3f;
+            wreck.transform.localScale = new Vector3(s * 1.2f, s * 0.7f, s);
+            wreck.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetLit("WreckageMat", Palette.Hex("#5B4E5C"), 0.25f, 0.35f, Palette.ZombieMutant, 0.35f);
+            var prop = wreck.AddComponent<ReclaimableProp>();
+            prop.Initialize(ReclaimKind.Wreckage, massValue, massValue * 0.4f);
+            sim.Reclaimables.Add(prop);
         }
     }
 }

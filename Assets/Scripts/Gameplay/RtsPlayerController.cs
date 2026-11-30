@@ -28,21 +28,41 @@ namespace OutbreakCommander.Gameplay
 
         public UnitArchetype? PendingBuildArchetype { get; private set; }
         public bool IsOverchargeTargeting { get; private set; }
+        public bool IsAttackMoveTargeting { get; private set; }
+        public bool IsPatrolTargeting { get; private set; }
         public bool IsBoxSelecting { get; private set; }
         public Vector2 BoxStartScreen { get; private set; }
         public Vector2 BoxCurrentScreen { get; private set; }
 
         private bool _isRightDragging;
         private Vector3 _rightDragStartWorld;
+        private bool _isBuildLineDragging;
+        private Vector3 _buildLineStartWorld;
         private GameObject _placementGhost;
         private Renderer _ghostRenderer;
         private LineRenderer _formationPreviewLine;
+        private LineRenderer _adjacencyPreviewLine;
+
+        private readonly Dictionary<int, List<UnitActor>> _controlGroups = new Dictionary<int, List<UnitActor>>();
+        private int _idleEngCycleIndex;
+        private int _idleFacCycleIndex;
+        private float _lastClickTime;
+        private UnitActor _lastClickedUnit;
+
+        public static bool IsQueueModifierHeld(Keyboard kb)
+        {
+            if (kb == null) return false;
+            return kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed
+                || kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed
+                || kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed;
+        }
 
         private void Awake()
         {
             Instance = this;
             CreatePlacementGhost();
             CreateFormationPreviewLine();
+            CreateAdjacencyPreviewLine();
         }
 
         private void CreatePlacementGhost()
@@ -71,17 +91,52 @@ namespace OutbreakCommander.Gameplay
             _formationPreviewLine.enabled = false;
         }
 
+        private void CreateAdjacencyPreviewLine()
+        {
+            var go = new GameObject("AdjacencyPreviewLine");
+            go.transform.SetParent(transform, false);
+            _adjacencyPreviewLine = go.AddComponent<LineRenderer>();
+            _adjacencyPreviewLine.positionCount = 2;
+            _adjacencyPreviewLine.startWidth = 0.55f;
+            _adjacencyPreviewLine.endWidth = 0.55f;
+            _adjacencyPreviewLine.sharedMaterial = MaterialLibrary.GetParticleMaterial("AdjLine", Palette.CivilianAccent);
+            _adjacencyPreviewLine.startColor = Palette.CivilianAccent;
+            _adjacencyPreviewLine.endColor = Palette.EnergyAccent;
+            _adjacencyPreviewLine.enabled = false;
+        }
+
         public void BeginBuildPlacement(UnitArchetype archetype)
         {
-            IsOverchargeTargeting = false;
+            CancelModes();
             PendingBuildArchetype = archetype;
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
         public void BeginOverchargeTargeting()
         {
-            PendingBuildArchetype = null;
+            CancelModes();
             IsOverchargeTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginAttackMoveMode()
+        {
+            CancelModes();
+            IsAttackMoveTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginPatrolMode()
+        {
+            CancelModes();
+            IsPatrolTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void StopSelectedUnits()
+        {
+            for (int i = 0; i < SelectedUnits.Count; i++)
+                SelectedUnits[i]?.StopAllOrders();
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
@@ -89,7 +144,12 @@ namespace OutbreakCommander.Gameplay
         {
             PendingBuildArchetype = null;
             IsOverchargeTargeting = false;
+            IsAttackMoveTargeting = false;
+            IsPatrolTargeting = false;
+            _isBuildLineDragging = false;
             if (_placementGhost != null) _placementGhost.SetActive(false);
+            if (_adjacencyPreviewLine != null) _adjacencyPreviewLine.enabled = false;
+            if (_formationPreviewLine != null) _formationPreviewLine.enabled = false;
         }
 
         public void SelectCommander()
@@ -98,40 +158,151 @@ namespace OutbreakCommander.Gameplay
             if (sim == null || sim.LocalCommander == null || !sim.LocalCommander.IsAlive) return;
             ClearSelection();
             AddSelected(sim.LocalCommander);
-            StrategicCameraController.Instance?.FocusOn(sim.LocalCommander.transform.position, 64f);
+            StrategicCameraController.Instance?.FocusOn(sim.LocalCommander.transform.position, 68f);
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public int CountIdleEngineers()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return 0;
+            int count = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander) count++;
+            }
+            return count;
+        }
+
+        public int CountIdleFactories()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return 0;
+            int count = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsIdleFactory) count++;
+            }
+            return count;
         }
 
         public void SelectIdleEngineer()
         {
             var sim = MatchSimulation.Instance;
             if (sim == null) return;
+            var idle = new List<UnitActor>();
             for (int i = 0; i < sim.Units.Count; i++)
             {
                 var u = sim.Units[i];
-                if (u != null && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander)
-                {
-                    ClearSelection();
-                    AddSelected(u);
-                    StrategicCameraController.Instance?.FocusOn(u.transform.position, 56f);
-                    SynthAudioManager.Instance?.PlayUiClick();
-                    return;
-                }
+                if (u != null && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander) idle.Add(u);
+            }
+            if (idle.Count > 0)
+            {
+                var pick = idle[_idleEngCycleIndex % idle.Count];
+                _idleEngCycleIndex++;
+                ClearSelection();
+                AddSelected(pick);
+                StrategicCameraController.Instance?.FocusOn(pick.transform.position, 58f);
+                SynthAudioManager.Instance?.PlayUiClick();
+                return;
             }
             SelectCommander();
+        }
+
+        public void SelectIdleFactory()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            var idle = new List<UnitActor>();
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsIdleFactory) idle.Add(u);
+            }
+            if (idle.Count > 0)
+            {
+                var pick = idle[_idleFacCycleIndex % idle.Count];
+                _idleFacCycleIndex++;
+                ClearSelection();
+                AddSelected(pick);
+                StrategicCameraController.Instance?.FocusOn(pick.transform.position, 64f);
+                SynthAudioManager.Instance?.PlayUiClick();
+            }
+        }
+
+        public void SelectAllCombatUnits()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            ClearSelection();
+            Vector3 avg = Vector3.zero;
+            int count = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsAlive && u.IsConstructed && u.PlayerId == MatchSimulation.LocalPlayerId && !u.Stats.IsBuilding && !u.Stats.CanBuild && u.Stats.AttackDamage > 0f)
+                {
+                    AddSelected(u);
+                    avg += u.transform.position;
+                    count++;
+                }
+            }
+            if (count > 0)
+            {
+                StrategicCameraController.Instance?.FocusOn(avg / count, 95f);
+                SynthAudioManager.Instance?.PlayUiClick();
+            }
+            else
+            {
+                SelectCommander();
+            }
+        }
+
+        public void FilterSelectionToArchetype(UnitArchetype archetype, bool removeInstead)
+        {
+            if (removeInstead)
+            {
+                for (int i = SelectedUnits.Count - 1; i >= 0; i--)
+                {
+                    if (SelectedUnits[i].Archetype == archetype)
+                    {
+                        SelectedUnits[i].SetSelected(false);
+                        SelectedUnits.RemoveAt(i);
+                    }
+                }
+            }
+            else
+            {
+                for (int i = SelectedUnits.Count - 1; i >= 0; i--)
+                {
+                    if (SelectedUnits[i].Archetype != archetype)
+                    {
+                        SelectedUnits[i].SetSelected(false);
+                        SelectedUnits.RemoveAt(i);
+                    }
+                }
+            }
+            SynthAudioManager.Instance?.PlayUiClick();
         }
 
         public void QueueUnitFromSelectedFactory(UnitArchetype archetype)
         {
             var sim = MatchSimulation.Instance;
             if (sim == null) return;
+            int count = IsQueueModifierHeld(Keyboard.current) ? 5 : 1;
             int[] ids = SelectedUnits.Count > 0 ? new[] { SelectedUnits[0].UnitId } : null;
-            sim.CommandBus.Submit(new GameCommand
+            for (int c = 0; c < count; c++)
             {
-                PlayerId = MatchSimulation.LocalPlayerId,
-                Type = CommandType.QueueUnit,
-                TargetIds = ids,
-                ParamInt = (int)archetype
-            });
+                sim.CommandBus.Submit(new GameCommand
+                {
+                    PlayerId = MatchSimulation.LocalPlayerId,
+                    Type = CommandType.QueueUnit,
+                    TargetIds = ids,
+                    ParamInt = (int)archetype
+                });
+            }
         }
 
         public void UpgradeSelectedStructures()
@@ -230,14 +401,15 @@ namespace OutbreakCommander.Gameplay
 
             if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {
-                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting) CancelModes();
+                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsAttackMoveTargeting || IsPatrolTargeting) CancelModes();
                 else if (loop.State == GameState.Playing || loop.State == GameState.Paused) loop.TogglePause();
             }
 
             if (loop.State != GameState.Playing)
             {
                 if (_placementGhost != null) _placementGhost.SetActive(false);
-                _formationPreviewLine.enabled = false;
+                if (_formationPreviewLine != null) _formationPreviewLine.enabled = false;
+                if (_adjacencyPreviewLine != null) _adjacencyPreviewLine.enabled = false;
                 IsBoxSelecting = false;
                 return;
             }
@@ -251,24 +423,67 @@ namespace OutbreakCommander.Gameplay
         private void HandleHotkeys(Keyboard kb)
         {
             if (kb == null) return;
-            if (kb.tabKey.wasPressedThisFrame) SelectCommander();
+            bool ctrlOrCmd = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed || kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed;
+
+            if (kb.commaKey.wasPressedThisFrame || kb.homeKey.wasPressedThisFrame) SelectCommander();
             if (kb.periodKey.wasPressedThisFrame) SelectIdleEngineer();
+            if (kb.slashKey.wasPressedThisFrame) SelectIdleFactory();
+            if (kb.tabKey.wasPressedThisFrame) SelectAllCombatUnits();
+
             if (kb.oKey.wasPressedThisFrame) BeginOverchargeTargeting();
-            if (kb.rKey.wasPressedThisFrame) ReclaimNearestWithSelected();
+            if (kb.pKey.wasPressedThisFrame && SelectedUnits.Count > 0) BeginPatrolMode();
+            if (kb.xKey.wasPressedThisFrame && SelectedUnits.Count > 0) StopSelectedUnits();
+            if (kb.rKey.wasPressedThisFrame)
+            {
+                if (SelectedUnits.Count > 0 && SelectedUnits[0].IsFactory) ToggleFactoryRepeat();
+                else ReclaimNearestWithSelected();
+            }
             if (kb.uKey.wasPressedThisFrame) UpgradeSelectedStructures();
             if (kb.bKey.wasPressedThisFrame && SelectedBridge != null) ToggleSelectedBridge();
 
-            int bTier = GetHighestSelectedBuilderTier();
-            if (bTier >= 1)
+            // Control Groups: Ctrl/Cmd + 1..9 saves group; pressing 1..9 recalls group if assigned (else builder build hotkey!)
+            Key[] digitKeys = { kb.digit1Key.keyCode, kb.digit2Key.keyCode, kb.digit3Key.keyCode, kb.digit4Key.keyCode, kb.digit5Key.keyCode, kb.digit6Key.keyCode, kb.digit7Key.keyCode, kb.digit8Key.keyCode, kb.digit9Key.keyCode };
+            for (int g = 0; g < digitKeys.Length; g++)
             {
-                if (kb.digit1Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.AlloyExtractor);
-                if (kb.digit2Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.PowerGenerator);
-                if (kb.digit3Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.MassStorage);
-                if (kb.digit4Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.EnergyStorage);
-                if (kb.digit5Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.LandFactory);
-                if (kb.digit6Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.AirFactory);
-                if (kb.digit7Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.NavalShipyard);
-                if (kb.digit8Key.wasPressedThisFrame) BeginBuildPlacement(UnitArchetype.DefenseTurret);
+                if (!kb[digitKeys[g]].wasPressedThisFrame) continue;
+                int groupNum = g + 1;
+                if (ctrlOrCmd && SelectedUnits.Count > 0)
+                {
+                    _controlGroups[groupNum] = new List<UnitActor>(SelectedUnits);
+                    SynthAudioManager.Instance?.PlayUiClick();
+                    return;
+                }
+                if (_controlGroups.TryGetValue(groupNum, out var grp) && grp.Count > 0)
+                {
+                    grp.RemoveAll(u => u == null || !u.IsAlive);
+                    if (grp.Count > 0)
+                    {
+                        ClearSelection();
+                        Vector3 center = Vector3.zero;
+                        for (int k = 0; k < grp.Count; k++) { AddSelected(grp[k]); center += grp[k].transform.position; }
+                        StrategicCameraController.Instance?.FocusOn(center / grp.Count, 85f);
+                        SynthAudioManager.Instance?.PlayUiClick();
+                        return;
+                    }
+                }
+
+                // Fallback: Builder structure hotkeys 1..8 when no control group is assigned to that digit
+                if (GetHighestSelectedBuilderTier() >= 1)
+                {
+                    UnitArchetype? arch = groupNum switch
+                    {
+                        1 => UnitArchetype.AlloyExtractor,
+                        2 => UnitArchetype.PowerGenerator,
+                        3 => UnitArchetype.MassStorage,
+                        4 => UnitArchetype.EnergyStorage,
+                        5 => UnitArchetype.LandFactory,
+                        6 => UnitArchetype.AirFactory,
+                        7 => UnitArchetype.NavalShipyard,
+                        8 => UnitArchetype.DefenseTurret,
+                        _ => null
+                    };
+                    if (arch.HasValue) BeginBuildPlacement(arch.Value);
+                }
             }
         }
 
@@ -277,12 +492,12 @@ namespace OutbreakCommander.Gameplay
             if (mouse == null) return;
             Vector2 screenPos = mouse.position.ReadValue();
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
-            bool shiftHeld = kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed);
+            bool queueHeld = IsQueueModifierHeld(kb);
 
-            // Right-click: cancel mode, Assist blueprint/factory, Reclaim tree/rock, or Move/Formation!
+            // Right-click: cancel mode, Assist blueprint/factory, Reclaim tree/rock/wreckage, or Move/Formation!
             if (mouse.rightButton.wasPressedThisFrame && !pointerOverUi)
             {
-                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting)
+                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsAttackMoveTargeting || IsPatrolTargeting)
                 {
                     CancelModes();
                     return;
@@ -290,7 +505,6 @@ namespace OutbreakCommander.Gameplay
 
                 if (SelectedUnits.Count > 0)
                 {
-                    // Check direct right-click on friendly Blueprint/Factory (Assist) or Tree/Rock (Reclaim)!
                     if (GetHighestSelectedBuilderTier() > 0 && TryRightClickContextOrder(screenPos))
                         return;
 
@@ -310,8 +524,10 @@ namespace OutbreakCommander.Gameplay
                     if (dragDist > 3.0f)
                     {
                         _formationPreviewLine.enabled = true;
-                        _formationPreviewLine.SetPosition(0, _rightDragStartWorld + Vector3.up * 0.6f);
-                        _formationPreviewLine.SetPosition(1, curWorld + Vector3.up * 0.6f);
+                        _formationPreviewLine.startColor = Palette.SelectionRing;
+                        _formationPreviewLine.endColor = Palette.SelectionRing;
+                        _formationPreviewLine.SetPosition(0, _rightDragStartWorld + Vector3.up * 0.9f);
+                        _formationPreviewLine.SetPosition(1, curWorld + Vector3.up * 0.9f);
                     }
                     else
                     {
@@ -333,13 +549,13 @@ namespace OutbreakCommander.Gameplay
                             TargetIds = GetSelectedIds(),
                             WorldPosition = center,
                             FormationRight = formRight,
-                            QueueShift = shiftHeld
+                            QueueShift = queueHeld
                         });
                     }
                 }
             }
 
-            // Left-click: Overcharge / Build Blueprint / Selection
+            // Left-click: Overcharge / Attack-Move / Patrol / Build Blueprint (or Drag-to-Build Line!) / Selection
             if (mouse.leftButton.wasPressedThisFrame && !pointerOverUi)
             {
                 if (IsOverchargeTargeting)
@@ -357,20 +573,45 @@ namespace OutbreakCommander.Gameplay
                     return;
                 }
 
+                if (IsAttackMoveTargeting)
+                {
+                    if (StrategicCameraController.TryGetGroundPoint(screenPos, out var amPos))
+                    {
+                        for (int i = 0; i < SelectedUnits.Count; i++)
+                            SelectedUnits[i]?.IssueMove(amPos, queueHeld, attackMove: true);
+                        SynthAudioManager.Instance?.PlayUiClick();
+                        if (!queueHeld) IsAttackMoveTargeting = false;
+                    }
+                    return;
+                }
+
+                if (IsPatrolTargeting)
+                {
+                    if (StrategicCameraController.TryGetGroundPoint(screenPos, out var patPos))
+                    {
+                        for (int i = 0; i < SelectedUnits.Count; i++)
+                            SelectedUnits[i]?.IssuePatrol(patPos);
+                        SynthAudioManager.Instance?.PlayUiClick();
+                        IsPatrolTargeting = false;
+                    }
+                    return;
+                }
+
                 if (PendingBuildArchetype.HasValue)
                 {
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var buildPos))
                     {
-                        MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                        var stats = UnitDefinitions.Get(PendingBuildArchetype.Value);
+                        if (!stats.RequiresAlloyDeposit && !stats.RequiresCoastWater)
                         {
-                            PlayerId = MatchSimulation.LocalPlayerId,
-                            Type = CommandType.BuildStructure,
-                            TargetIds = GetSelectedIds(),
-                            WorldPosition = buildPos,
-                            ParamInt = (int)PendingBuildArchetype.Value,
-                            QueueShift = shiftHeld
-                        });
-                        if (!shiftHeld) CancelModes();
+                            _isBuildLineDragging = true;
+                            _buildLineStartWorld = buildPos;
+                        }
+                        else
+                        {
+                            SubmitSingleBuild(PendingBuildArchetype.Value, buildPos, queueHeld);
+                            if (!queueHeld) CancelModes();
+                        }
                     }
                     return;
                 }
@@ -380,6 +621,45 @@ namespace OutbreakCommander.Gameplay
                 BoxCurrentScreen = screenPos;
             }
 
+            // Drag-to-Build Line (SupCom row placement!)
+            if (_isBuildLineDragging && PendingBuildArchetype.HasValue)
+            {
+                if (StrategicCameraController.TryGetGroundPoint(screenPos, out var curBuildWorld))
+                {
+                    float dist = Vector3.Distance(_buildLineStartWorld, curBuildWorld);
+                    if (dist > 7.5f)
+                    {
+                        _formationPreviewLine.enabled = true;
+                        _formationPreviewLine.startColor = Palette.EnergyAccent;
+                        _formationPreviewLine.endColor = Palette.CivilianAccent;
+                        _formationPreviewLine.SetPosition(0, _buildLineStartWorld + Vector3.up * 1.1f);
+                        _formationPreviewLine.SetPosition(1, curBuildWorld + Vector3.up * 1.1f);
+                    }
+                    else
+                    {
+                        _formationPreviewLine.enabled = false;
+                    }
+
+                    if (mouse.leftButton.wasReleasedThisFrame)
+                    {
+                        _isBuildLineDragging = false;
+                        _formationPreviewLine.enabled = false;
+                        var arch = PendingBuildArchetype.Value;
+                        var stats = UnitDefinitions.Get(arch);
+                        float spacing = Mathf.Max(6.5f, stats.Radius * 2.35f);
+                        int count = dist > spacing ? Mathf.Clamp(Mathf.FloorToInt(dist / spacing) + 1, 1, 10) : 1;
+
+                        for (int k = 0; k < count; k++)
+                        {
+                            float t = count > 1 ? (float)k / (count - 1) : 0f;
+                            Vector3 pos = Vector3.Lerp(_buildLineStartWorld, curBuildWorld, t);
+                            SubmitSingleBuild(arch, pos, queueHeld || k > 0);
+                        }
+                        if (!queueHeld) CancelModes();
+                    }
+                }
+            }
+
             if (IsBoxSelecting)
             {
                 BoxCurrentScreen = screenPos;
@@ -387,11 +667,24 @@ namespace OutbreakCommander.Gameplay
                 {
                     IsBoxSelecting = false;
                     if (Vector2.Distance(BoxStartScreen, BoxCurrentScreen) < 10f)
-                        SelectSingleAt(screenPos, shiftHeld);
+                        SelectSingleAt(screenPos, queueHeld);
                     else
-                        SelectInBox(BoxStartScreen, BoxCurrentScreen, shiftHeld);
+                        SelectInBox(BoxStartScreen, BoxCurrentScreen, queueHeld);
                 }
             }
+        }
+
+        private void SubmitSingleBuild(UnitArchetype arch, Vector3 buildPos, bool queueChain)
+        {
+            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.BuildStructure,
+                TargetIds = GetSelectedIds(),
+                WorldPosition = buildPos,
+                ParamInt = (int)arch,
+                QueueShift = queueChain
+            });
         }
 
         private bool TryRightClickContextOrder(Vector2 screenPos)
@@ -477,21 +770,67 @@ namespace OutbreakCommander.Gameplay
             _ghostRenderer.sharedMaterial = valid
                 ? MaterialLibrary.GetUnlit("GhostValid", Palette.WithAlpha(Palette.CivilianAccent, 0.48f), transparent: true)
                 : MaterialLibrary.GetUnlit("GhostInvalid", Palette.WithAlpha(Palette.UiDanger, 0.52f), transparent: true);
+
+            // Adjacency Preview Line: show green bonus link when placing MassStorage next to MassExtractor!
+            if (_adjacencyPreviewLine != null)
+            {
+                bool showAdj = false;
+                if (valid && sim != null && PendingBuildArchetype.Value == UnitArchetype.MassStorage)
+                {
+                    UnitActor nearestMex = null;
+                    float bestD = 15f;
+                    for (int i = 0; i < sim.Units.Count; i++)
+                    {
+                        var u = sim.Units[i];
+                        if (u == null || !u.IsAlive || u.Archetype != UnitArchetype.AlloyExtractor) continue;
+                        float d = Vector2.Distance(new Vector2(u.transform.position.x, u.transform.position.z), new Vector2(snapPos.x, snapPos.z));
+                        if (d < bestD) { bestD = d; nearestMex = u; }
+                    }
+                    if (nearestMex != null)
+                    {
+                        showAdj = true;
+                        _adjacencyPreviewLine.enabled = true;
+                        _adjacencyPreviewLine.SetPosition(0, snapPos + Vector3.up * 2.0f);
+                        _adjacencyPreviewLine.SetPosition(1, nearestMex.transform.position + Vector3.up * 2.0f);
+                    }
+                }
+                if (!showAdj) _adjacencyPreviewLine.enabled = false;
+            }
         }
 
         private void SelectSingleAt(Vector2 screenPos, bool additive)
         {
             var cam = Camera.main;
+            var sim = MatchSimulation.Instance;
             if (cam == null) return;
             if (!additive) ClearSelection();
 
             var ray = cam.ScreenPointToRay(screenPos);
-            if (Physics.Raycast(ray, out var hit, 1600f))
+            if (Physics.Raycast(ray, out var hit, 2400f))
             {
                 var unit = hit.collider.GetComponentInParent<UnitActor>();
                 if (unit != null && unit.IsAlive && unit.PlayerId == MatchSimulation.LocalPlayerId)
                 {
-                    AddSelected(unit);
+                    // Double-click selects all visible units of the same Archetype (SupCom classic!)
+                    bool isDoubleClick = _lastClickedUnit == unit && (Time.unscaledTime - _lastClickTime) < 0.35f;
+                    _lastClickedUnit = unit;
+                    _lastClickTime = Time.unscaledTime;
+
+                    if (isDoubleClick && sim != null)
+                    {
+                        for (int i = 0; i < sim.Units.Count; i++)
+                        {
+                            var u = sim.Units[i];
+                            if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId || u.Archetype != unit.Archetype) continue;
+                            Vector3 vp = cam.WorldToViewportPoint(u.transform.position);
+                            if (vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f)
+                                AddSelected(u);
+                        }
+                    }
+                    else
+                    {
+                        AddSelected(unit);
+                    }
                     SynthAudioManager.Instance?.PlayUiClick();
                     return;
                 }

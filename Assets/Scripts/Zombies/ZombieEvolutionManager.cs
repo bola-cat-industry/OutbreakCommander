@@ -66,7 +66,7 @@ namespace OutbreakCommander.Zombies
             new EvolutionInfo(EvolutionId.ApexBehemoths, EvolutionSeverity.RedApexCatastrophe, "Patient-Omega-Leviathan", "Haushohe Kaiju-Mutanten steigen aus dem Nest!")
         };
 
-        public float EvolutionIntervalSeconds = 68f;
+        public float EvolutionIntervalSeconds = 95f;
         public float TimeUntilNextEvolution { get; private set; }
         public float BiomassCollected { get; private set; }
         public EvolutionInfo? UpcomingEvolution { get; private set; }
@@ -83,7 +83,8 @@ namespace OutbreakCommander.Zombies
             _active.Clear();
             _activeSet.Clear();
             BiomassCollected = 0f;
-            TimeUntilNextEvolution = EvolutionIntervalSeconds;
+            // First evolution arrives well after the 90s early buildup phase!
+            TimeUntilNextEvolution = 140f;
             RollNextUpcoming();
         }
 

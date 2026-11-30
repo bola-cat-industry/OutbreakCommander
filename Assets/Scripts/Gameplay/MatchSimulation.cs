@@ -66,8 +66,8 @@ namespace OutbreakCommander.Gameplay
             for (int i = 0; i < MaxCoopPlayers; i++)
                 Economies[i] = new PlayerEconomy(i);
 
-            // 600m x 600m 3D Terrain Archipelago (150 x 150 cells at 4m)
-            MapGrid = new MapGrid(150, 150, 4f, TerrainBuilder2120.WaterLevel);
+            // 1000m x 1000m 3D Continental World (250 x 250 cells at 4m)
+            MapGrid = new MapGrid(250, 250, 4f, TerrainBuilder2120.WaterLevel);
         }
 
         public void AttachZombieSystems(ZombieEvolutionManager evo, ZombieHordeManager horde)
