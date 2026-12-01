@@ -19,7 +19,7 @@ namespace OutbreakCommander.Audio
         private AudioSource _uiSource;
         private AudioSource _sfxSource;
 
-        private AudioClip _ambientClip;
+        private AudioClip _ambientClip; // Hintergrundmusik (Schleife)
         private AudioClip _uiClickClip;
         private AudioClip _confirmBlipClip;
         private AudioClip _buildCompleteClip;
@@ -167,7 +167,7 @@ namespace OutbreakCommander.Audio
             _evolutionAlertClip = CreateSweepTone("EvoAlert", 0.55f, 290f, 155f, 0.48f);
             _victoryStingClip = CreateTriad("VictorySting", new[] { 523.25f, 659.25f, 783.99f, 1046.5f }, 0.14f, 0.45f);
             _defeatStingClip = CreateTriad("DefeatSting", new[] { 329.63f, 293.66f, 220f }, 0.22f, 0.45f);
-            _ambientClip = CreateAmbientBed("TacticalAmbient", 6.0f);
+            _ambientClip = CreateBackgroundMusic("OutbreakTheme");
         }
 
         private static AudioClip CreateSweepTone(string name, float duration, float startHz, float endHz, float gain)
@@ -253,25 +253,146 @@ namespace OutbreakCommander.Audio
             return clip;
         }
 
-        private static AudioClip CreateAmbientBed(string name, float duration)
+        // ---------------------------------------------------------------------------------
+        // Hintergrundmusik: kleine prozedurale Melodie in a-Moll, 96 BPM, 8 Takte (20 s),
+        // nahtlos geloopt. Schichten: weiche Flächen-Akkorde, pulsierender Bass, leiser Puls
+        // auf 1 und 3, einfache Lead-Melodie mit Echo. Ausklingende Töne laufen über das Ende
+        // hinaus und werden an den Anfang gefaltet, damit die Schleife ohne Klick weiterläuft.
+        // ---------------------------------------------------------------------------------
+        private const int MusicSampleRate = 32000;
+        private const float MusicBpm = 96f;
+
+        // Akkorde je Takt: Am – F – C – G – Am – F – Em – E (MIDI-Noten)
+        private static readonly int[][] MusicChords =
         {
-            int samples = Mathf.RoundToInt(duration * SampleRate);
-            var data = new float[samples];
-            float brown = 0f;
-            var rng = new System.Random(1337);
-            for (int i = 0; i < samples; i++)
+            new[] { 57, 60, 64 }, new[] { 53, 57, 60 }, new[] { 55, 60, 64 }, new[] { 55, 59, 62 },
+            new[] { 57, 60, 64 }, new[] { 53, 57, 60 }, new[] { 52, 55, 59 }, new[] { 52, 56, 59 }
+        };
+        private static readonly int[] MusicBassRoots = { 45, 41, 48, 43, 45, 41, 40, 40 };
+
+        // Melodie: (Takt, Achtel-Position, MIDI-Note, Länge in Achteln)
+        private static readonly int[,] MusicMelody =
+        {
+            { 0, 0, 69, 2 }, { 0, 2, 72, 1 }, { 0, 3, 76, 3 }, { 0, 6, 74, 2 },
+            { 1, 0, 72, 2 }, { 1, 2, 69, 2 }, { 1, 4, 65, 4 },
+            { 2, 0, 67, 2 }, { 2, 2, 72, 1 }, { 2, 3, 76, 3 }, { 2, 6, 79, 2 },
+            { 3, 0, 77, 2 }, { 3, 2, 76, 2 }, { 3, 4, 74, 4 },
+            { 4, 0, 69, 2 }, { 4, 2, 72, 1 }, { 4, 3, 76, 2 }, { 4, 5, 81, 3 },
+            { 5, 0, 79, 2 }, { 5, 2, 77, 2 }, { 5, 4, 76, 2 }, { 5, 6, 72, 2 },
+            { 6, 0, 71, 2 }, { 6, 2, 76, 2 }, { 6, 4, 79, 2 }, { 6, 6, 76, 2 },
+            { 7, 0, 68, 3 }, { 7, 3, 71, 1 }, { 7, 4, 76, 4 }
+        };
+
+        private static float MidiToHz(int midi) => 440f * Mathf.Pow(2f, (midi - 69) / 12f);
+
+        private static AudioClip CreateBackgroundMusic(string name)
+        {
+            float beat = 60f / MusicBpm;
+            float bar = beat * 4f;
+            float eighth = beat * 0.5f;
+            int bars = MusicChords.Length;
+            int total = Mathf.RoundToInt(bar * bars * MusicSampleRate);
+            var data = new float[total];
+
+            // 1. Flächen-Akkorde: drei leicht verstimmte Sinus-Stimmen, langsamer Ein- und Ausklang
+            for (int b = 0; b < bars; b++)
             {
-                float t = (float)i / samples;
-                float white = (float)(rng.NextDouble() * 2.0 - 1.0);
-                brown = Mathf.Clamp(brown * 0.985f + white * 0.045f, -0.6f, 0.6f);
-                float drone = Mathf.Sin(2f * Mathf.PI * 55f * i / SampleRate) * 0.10f
-                            + Mathf.Sin(2f * Mathf.PI * 82.4f * i / SampleRate) * 0.06f * (0.5f + 0.5f * Mathf.Sin(2f * Mathf.PI * t));
-                float loopFade = Mathf.Sin(Mathf.PI * t);
-                data[i] = Mathf.Clamp((brown * 0.45f + drone) * (0.65f + 0.35f * loopFade), -0.8f, 0.8f);
+                int start = Mathf.RoundToInt(b * bar * MusicSampleRate);
+                int len = Mathf.RoundToInt((bar + 0.6f) * MusicSampleRate);
+                foreach (int note in MusicChords[b])
+                {
+                    float hz = MidiToHz(note);
+                    for (int i = 0; i < len; i++)
+                    {
+                        float t = (float)i / MusicSampleRate;
+                        float env = Mathf.Clamp01(t / 0.45f) * Mathf.Clamp01((len - i) / (0.9f * MusicSampleRate));
+                        float s = Mathf.Sin(2f * Mathf.PI * hz * t) + 0.6f * Mathf.Sin(2f * Mathf.PI * hz * 1.003f * t);
+                        AddWrapped(data, start + i, s * env * 0.035f);
+                    }
+                }
             }
-            var clip = AudioClip.Create(name, samples, 1, SampleRate, false);
+
+            // 2. Bass: Grundton auf jedem Viertel, kurz gezupft
+            for (int b = 0; b < bars; b++)
+            {
+                float hz = MidiToHz(MusicBassRoots[b]);
+                for (int q = 0; q < 4; q++)
+                {
+                    int start = Mathf.RoundToInt((b * bar + q * beat) * MusicSampleRate);
+                    AddPluck(data, start, hz, beat * 0.95f, q == 0 ? 0.20f : 0.13f, 0.18f);
+                }
+            }
+
+            // 3. Leiser Puls (weiche Kickdrum) auf Schlag 1 und 3
+            for (int b = 0; b < bars; b++)
+            {
+                for (int q = 0; q < 4; q += 2)
+                {
+                    int start = Mathf.RoundToInt((b * bar + q * beat) * MusicSampleRate);
+                    int len = Mathf.RoundToInt(0.22f * MusicSampleRate);
+                    float phase = 0f;
+                    for (int i = 0; i < len; i++)
+                    {
+                        float t = (float)i / len;
+                        phase += 2f * Mathf.PI * Mathf.Lerp(90f, 42f, t) / MusicSampleRate;
+                        AddWrapped(data, start + i, Mathf.Sin(phase) * Mathf.Pow(1f - t, 2.5f) * 0.16f);
+                    }
+                }
+            }
+
+            // 4. Lead-Melodie (weiches Dreieck-Timbre) mit Echo auf 3/8
+            var lead = new float[total];
+            for (int n = 0; n < MusicMelody.GetLength(0); n++)
+            {
+                float when = MusicMelody[n, 0] * bar + MusicMelody[n, 1] * eighth;
+                float dur = MusicMelody[n, 3] * eighth;
+                int start = Mathf.RoundToInt(when * MusicSampleRate);
+                float hz = MidiToHz(MusicMelody[n, 2]);
+                int len = Mathf.RoundToInt((dur + 0.25f) * MusicSampleRate);
+                int holdEnd = Mathf.RoundToInt(dur * MusicSampleRate);
+                for (int i = 0; i < len; i++)
+                {
+                    float t = (float)i / MusicSampleRate;
+                    float attack = Mathf.Clamp01(t / 0.012f);
+                    float decay = 0.55f + 0.45f * Mathf.Exp(-t * 6f);
+                    float release = i < holdEnd ? 1f : Mathf.Exp(-(i - holdEnd) / (0.07f * MusicSampleRate));
+                    float ph = 2f * Mathf.PI * hz * t;
+                    float s = Mathf.Sin(ph) - Mathf.Sin(3f * ph) / 9f + Mathf.Sin(5f * ph) / 25f;
+                    AddWrapped(lead, start + i, s * attack * decay * release * 0.13f);
+                }
+            }
+            int delay = Mathf.RoundToInt(eighth * 3f * MusicSampleRate);
+            // Echo mit Rückkopplung (0,28 → 0,08 → …); was über das Ende hinausläuft, landet am Anfang
+            for (int i = 0; i < total; i++)
+                lead[(i + delay) % total] += lead[i] * 0.28f;
+            for (int i = 0; i < total; i++) data[i] += lead[i];
+
+            // Normalisieren auf -3 dB
+            float peak = 0.0001f;
+            for (int i = 0; i < total; i++) peak = Mathf.Max(peak, Mathf.Abs(data[i]));
+            float norm = 0.7f / peak;
+            for (int i = 0; i < total; i++) data[i] *= norm;
+
+            var clip = AudioClip.Create(name, total, 1, MusicSampleRate, false);
             clip.SetData(data, 0);
             return clip;
+        }
+
+        private static void AddPluck(float[] buf, int start, float hz, float dur, float gain, float decayTime)
+        {
+            int len = Mathf.RoundToInt(dur * MusicSampleRate);
+            for (int i = 0; i < len; i++)
+            {
+                float t = (float)i / MusicSampleRate;
+                float env = Mathf.Clamp01(t / 0.006f) * Mathf.Exp(-t / decayTime) * Mathf.Clamp01((len - i) / (0.02f * MusicSampleRate));
+                float ph = 2f * Mathf.PI * hz * t;
+                AddWrapped(buf, start + i, (Mathf.Sin(ph) + 0.25f * Mathf.Sin(2f * ph)) * env * gain);
+            }
+        }
+
+        private static void AddWrapped(float[] buf, int index, float value)
+        {
+            buf[index % buf.Length] += value;
         }
 
         private static float FadeEnvelope(int i, int total)
