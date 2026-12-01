@@ -14,6 +14,25 @@ Outbreak Commander 2120 kann mit bis zu 4 Spielern gemeinsam gegen die Zombie-Ho
 
 Der Host startet das Match mit **KOOP-MATCH STARTEN**, sobald alle in der Lobby sind. Nach dem Start kann niemand mehr beitreten.
 
+## Startpunkte
+
+![Lobby mit Startpunkten](Docs/Screenshots/lobby-startpunkte.png)
+
+Unter den Fraktionskarten wählt jeder Spieler seinen **STARTPUNKT**, solo wie im Koop. Jeder Platz liegt auf einer eigenen Landmasse und hat 4 eigene Start-Masse-Punkte (definiert in `Assets/Scripts/World/StartLocations.cs`):
+
+| Platz | Lage |
+|---|---|
+| Kommando-Kontinent | Südwest |
+| Nord-Hafen | Nordwest |
+| Süd-Hygiene-Park | Südost |
+| Ost-Quarantäne | Nordost |
+| Neo-Zentrum | Mitte |
+
+- Im Koop ist jeder Platz nur einmal vergebbar. Belegte Plätze sind abgedunkelt und zeigen, wer dort steht. Der Host prüft das, nicht der Client.
+- Wer der Lobby beitritt, bekommt automatisch den ersten freien Platz und kann danach wechseln.
+- Die Titelkamera kreist über dem gewählten Platz.
+- Der Zombie-Ausbruch wird nach der Platzwahl ausgelost: nie auf einer Insel mit einem Spieler und möglichst weit von allen weg.
+
 ## Aufbau
 
 ```

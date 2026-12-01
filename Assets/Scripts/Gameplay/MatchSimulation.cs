@@ -45,6 +45,8 @@ namespace OutbreakCommander.Gameplay
         public Vector3 PlayerSpawnPoint { get; set; } = new Vector3(-185f, 8.6f, -165f);
 
         public readonly List<UnitActor> Units = new List<UnitActor>();
+        /// <summary>Schnelle Suche nach UnitId (Netzwerk-Snapshots fragen das für jede Einheit 12× pro Sekunde ab).</summary>
+        private readonly Dictionary<int, UnitActor> _unitsById = new Dictionary<int, UnitActor>();
         public readonly List<BridgeStructure> Bridges = new List<BridgeStructure>();
         public readonly List<AlloyDeposit> AlloyDeposits = new List<AlloyDeposit>();
         public readonly List<CityDistrict> Districts = new List<CityDistrict>();
@@ -64,13 +66,8 @@ namespace OutbreakCommander.Gameplay
         public event Action<string> CommanderRadioQuote;
         public event Action<GameCommand> NetworkCommandSubmitted;
 
-        private static readonly Vector2[] CoopSpawnOffsets =
-        {
-            new Vector2(-315f, -300f),
-            new Vector2(-262f, -322f),
-            new Vector2(-360f, -258f),
-            new Vector2(-276f, -248f)
-        };
+        /// <summary>Startplatz je Spieler (Index in <see cref="StartLocations.All"/>).</summary>
+        public readonly int[] PlayerStartSpots = new int[MaxCoopPlayers];
 
         private void Awake()
         {
@@ -79,7 +76,11 @@ namespace OutbreakCommander.Gameplay
             ActivePlayerCount = 1;
             IsNetworkClientOnly = false;
             for (int i = 0; i < MaxCoopPlayers; i++)
+            {
                 PlayerFactions[i] = FactionDefinitions.SelectedFaction;
+                PlayerStartSpots[i] = StartLocations.Clamp(i);
+            }
+            PlayerStartSpots[0] = StartLocations.Clamp(StartLocations.SelectedIndex);
 
             CommandBus = new CommandBus();
             CommandBus.CommandExecuted += ExecuteCommand;
@@ -101,7 +102,7 @@ namespace OutbreakCommander.Gameplay
         public Vector3 GetPlayerSpawnPoint(int playerId)
         {
             int idx = Mathf.Clamp(playerId, 0, MaxCoopPlayers - 1);
-            Vector2 p = CoopSpawnOffsets[idx];
+            Vector2 p = StartLocations.Get(PlayerStartSpots[idx]).Position;
             return new Vector3(p.x, MapGrid.SampleSurfaceY(new Vector3(p.x, 0f, p.y), false), p.y);
         }
 
@@ -151,10 +152,19 @@ namespace OutbreakCommander.Gameplay
             ActivePlayerCount = 1;
             for (int i = 0; i < MaxCoopPlayers; i++) PlayerFactions[i] = factionId;
             FactionDefinitions.SelectedFaction = factionId;
+            PlayerStartSpots[0] = StartLocations.Clamp(StartLocations.SelectedIndex);
 
             ClearAllPlayerUnits();
             for (int i = 0; i < MaxCoopPlayers; i++)
                 Economies[i] = new PlayerEconomy(i);
+
+            // Ausbruch neu auslosen, damit er nie auf der gewählten Startinsel liegt.
+            var boot = BattlefieldBootstrap.Instance;
+            if (boot != null)
+            {
+                boot.SpawnBreedOutbreakByRegionIndex(boot.PickOutbreakRegionIndexFor(PlayerStartSpots, 1), spawnGuardZombies: true);
+                EvolutionManager?.Initialize();
+            }
 
             SpawnFactionStartingForces(FactionDefinitions.Get(factionId));
 
@@ -166,7 +176,7 @@ namespace OutbreakCommander.Gameplay
             MilestoneAnnouncement?.Invoke($"BREED-AUSBRUCH AUF {OutbreakIslandName.ToUpper()} — Baue T1 Masse, Energie & Fabrik mit deinem ACU!", Palette.HiveCore);
         }
 
-        public void ConfigureCoopMatch(int localPlayerId, int playerCount, FactionId[] factions, int outbreakRegionIndex, bool isClientOnly)
+        public void ConfigureCoopMatch(int localPlayerId, int playerCount, FactionId[] factions, int[] startSpots, int outbreakRegionIndex, bool isClientOnly)
         {
             IsNetworkClientOnly = isClientOnly;
             LocalPlayerId = Mathf.Clamp(localPlayerId, 0, MaxCoopPlayers - 1);
@@ -174,6 +184,7 @@ namespace OutbreakCommander.Gameplay
             for (int i = 0; i < MaxCoopPlayers; i++)
             {
                 PlayerFactions[i] = (factions != null && i < factions.Length) ? factions[i] : FactionId.Directorate;
+                PlayerStartSpots[i] = StartLocations.Clamp((startSpots != null && i < startSpots.Length) ? startSpots[i] : i);
                 Economies[i] = new PlayerEconomy(i);
             }
             FactionDefinitions.SelectedFaction = PlayerFactions[LocalPlayerId];
@@ -217,6 +228,7 @@ namespace OutbreakCommander.Gameplay
                 }
             }
             Units.Clear();
+            _unitsById.Clear();
             for (int i = 0; i < Commanders.Length; i++) Commanders[i] = null;
             _nextUnitId = 1;
         }
@@ -251,6 +263,7 @@ namespace OutbreakCommander.Gameplay
             var actor = go.AddComponent<UnitActor>();
             actor.Initialize(unitId, playerId, archetype, fac, position, constructed);
             Units.Add(actor);
+            _unitsById[unitId] = actor;
 
             int clampedPid = Mathf.Clamp(playerId, 0, MaxCoopPlayers - 1);
             if (archetype == UnitArchetype.Commander)
@@ -266,6 +279,7 @@ namespace OutbreakCommander.Gameplay
             {
                 if (u.ClaimedDeposit != null) u.ClaimedDeposit.IsClaimed = false;
                 Destroy(u.gameObject);
+                _unitsById.Remove(u.UnitId);
             }
             Units.RemoveAt(index);
         }
@@ -474,7 +488,11 @@ namespace OutbreakCommander.Gameplay
                 var u = Units[i];
                 if (u == null || !u.IsAlive)
                 {
-                    if (u != null) Destroy(u.gameObject);
+                    if (u != null)
+                    {
+                        _unitsById.Remove(u.UnitId);
+                        Destroy(u.gameObject);
+                    }
                     Units.RemoveAt(i);
                     continue;
                 }
@@ -1182,9 +1200,7 @@ namespace OutbreakCommander.Gameplay
 
         public UnitActor FindUnitById(int id)
         {
-            for (int i = 0; i < Units.Count; i++)
-                if (Units[i] != null && Units[i].UnitId == id) return Units[i];
-            return null;
+            return _unitsById.TryGetValue(id, out var u) && u != null ? u : null;
         }
 
         public bool IsBuildFootprintBlocked(Vector3 buildPos, float radius)

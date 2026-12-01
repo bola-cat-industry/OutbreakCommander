@@ -72,6 +72,8 @@ namespace OutbreakCommander.UI
         private TextMeshProUGUI _lobbyPlayersText;
         private UnityEngine.UI.Button _lobbyStartMatchBtn;
         private GameObject _lobbyClientWaitLabel;
+        private UnityEngine.UI.Image[] _startSpotImgs;
+        private TextMeshProUGUI[] _startSpotLabels;
 
         // Top Bar
         private UnityEngine.UI.Image _energyFill;
@@ -289,7 +291,7 @@ namespace OutbreakCommander.UI
             dock.anchorMax = new Vector2(0.5f, 0f);
             dock.pivot = new Vector2(0.5f, 0f);
             dock.anchoredPosition = new Vector2(0f, 20f);
-            dock.sizeDelta = new Vector2(1520f, 416f);
+            dock.sizeDelta = new Vector2(1520f, 472f);
 
             CreateLabel(dock, "ChooseFactionTitle", new Vector2(24f, -12f), new Vector2(900f, 30f),
                 "WÄHLE DEINE MENSCHEN-FRAKTION (STARTET MIT T1 ACU COMMANDER):", 19, Palette.EnergyAccent, TextAlignmentOptions.Left);
@@ -339,6 +341,8 @@ namespace OutbreakCommander.UI
                 CreateLabel(card, "FacExcl", new Vector2(14f, -170f), new Vector2(450f, 24f), fac.ExclusiveSummary, 12, Palette.EnergyAccent, TextAlignmentOptions.Left);
                 CreateLabel(card, "FacExp", new Vector2(14f, -196f), new Vector2(450f, 24f), $"Signatur-Experimental (T4): {fac.ExperimentalName}", 13, Palette.UiTextLight, TextAlignmentOptions.Left);
             }
+
+            BuildStartSpotRow(dock);
 
             // Default Solo + Online Host/Join Strip
             var idleGo = new GameObject("TitleIdleRow");
@@ -484,6 +488,84 @@ namespace OutbreakCommander.UI
             _titlePromptText.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             _titlePromptText.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             _titlePromptText.rectTransform.pivot = new Vector2(0.5f, 0f);
+        }
+
+        /// <summary>Zeile mit den wählbaren Startplätzen unter den Fraktionskarten (Solo und Lobby).</summary>
+        private void BuildStartSpotRow(RectTransform dock)
+        {
+            var title = CreateLabel(dock, "StartSpotTitle", new Vector2(24f, -296f), new Vector2(150f, 46f),
+                "STARTPUNKT:", 17, Palette.EnergyAccent, TextAlignmentOptions.Left);
+            title.fontStyle = FontStyles.Bold;
+
+            int n = StartLocations.Count;
+            _startSpotImgs = new UnityEngine.UI.Image[n];
+            _startSpotLabels = new TextMeshProUGUI[n];
+            for (int i = 0; i < n; i++)
+            {
+                int captured = i;
+                var btn = CreateButton(dock, $"StartSpotBtn_{i}", StartLocations.All[i].Name, Palette.UiPanelAlt, Palette.UiTextLight, () => SelectStartSpot(captured));
+                var r = btn.GetComponent<RectTransform>();
+                r.anchorMin = new Vector2(0f, 1f);
+                r.anchorMax = new Vector2(0f, 1f);
+                r.pivot = new Vector2(0f, 1f);
+                r.anchoredPosition = new Vector2(180f + i * 264f, -296f);
+                r.sizeDelta = new Vector2(254f, 46f);
+                _startSpotImgs[i] = btn.GetComponent<UnityEngine.UI.Image>();
+                _startSpotLabels[i] = btn.GetComponentInChildren<TextMeshProUGUI>();
+                _startSpotLabels[i].fontSize = 14;
+            }
+        }
+
+        private void SelectStartSpot(int spot)
+        {
+            StartLocations.SelectedIndex = StartLocations.Clamp(spot);
+            SynthAudioManager.Instance?.PlayUiClick();
+            CoopNetworkBridge.Instance?.RequestLocalStartSpotChange(spot);
+
+            // Kamera schwenkt zum gewählten Platz, damit man sieht, wo man landet.
+            var sim = MatchSimulation.Instance;
+            if (sim != null && sim.MapGrid != null)
+            {
+                Vector2 p = StartLocations.Get(spot).Position;
+                StrategicCameraController.Instance?.SetTitlePreview(new Vector3(p.x, sim.MapGrid.SampleHeight(p.x, p.y), p.y));
+            }
+        }
+
+        /// <summary>Hebt den eigenen Startplatz hervor; im Koop zeigt sie belegte Plätze mit Spielernamen.</summary>
+        private void UpdateStartSpotRow()
+        {
+            if (_startSpotImgs == null) return;
+            var bridge = CoopNetworkBridge.Instance;
+            bool inLobby = bridge != null && bridge.IsSpawned;
+            int mine = inLobby ? bridge.GetLocalStartSpot() : StartLocations.SelectedIndex;
+            if (mine < 0) mine = StartLocations.SelectedIndex;
+
+            for (int i = 0; i < _startSpotImgs.Length; i++)
+            {
+                var loc = StartLocations.All[i];
+                string owner = null;
+                if (inLobby)
+                {
+                    int slotIdx = bridge.GetSlotIndexAtStartSpot(i);
+                    if (slotIdx >= 0 && i != mine) owner = bridge.LobbySlots[slotIdx].PlayerName.ToString();
+                }
+
+                bool isMine = i == mine;
+                var img = _startSpotImgs[i];
+                img.color = isMine ? Palette.PlayerDark : (owner != null ? Palette.ShadowDeep : Palette.UiPanelAlt);
+                var ol = img.GetComponent<UnityEngine.UI.Outline>();
+                if (ol != null)
+                {
+                    ol.effectColor = isMine ? Palette.EnergyAccent : Palette.UiBorder;
+                    ol.effectDistance = isMine ? new Vector2(3f, -3f) : new Vector2(1f, -1f);
+                }
+
+                var lbl = _startSpotLabels[i];
+                lbl.text = owner != null
+                    ? $"{loc.Name}\n<size=11>belegt: {owner}</size>"
+                    : $"{loc.Name}\n<size=11>{loc.ShortName}{(isMine ? "  •  DEIN START" : string.Empty)}</size>";
+                lbl.color = owner != null ? Palette.UiTextMuted : (isMine ? Palette.EnergyAccent : Palette.UiTextLight);
+            }
         }
 
         private void HighlightSelectedFactionCard()
@@ -2440,6 +2522,7 @@ namespace OutbreakCommander.UI
             var sess = MultiplayerSessionManager.Instance;
             var bridge = CoopNetworkBridge.Instance;
             bool inLobby = sess != null && sess.IsConnectedOrInLobby;
+            UpdateStartSpotRow();
 
             if (_titleIdleRow != null) _titleIdleRow.SetActive(!inLobby);
             if (_titleLobbyRow != null) _titleLobbyRow.SetActive(inLobby);
@@ -2462,7 +2545,9 @@ namespace OutbreakCommander.UI
                         var slot = bridge.LobbySlots[i];
                         var fac = FactionDefinitions.Get((FactionId)Mathf.Clamp(slot.FactionId, 0, 2));
                         if (i > 0) sb.Append("  |  ");
-                        sb.Append(slot.IsHost ? $"★ {slot.PlayerName} [{fac.Name}]" : $"{slot.PlayerName} [{fac.Name}]");
+                        string where = StartLocations.Get(slot.StartSpot).ShortName;
+                        // Kein ★: das Zeichen fehlt in der Schrift und erscheint als Kästchen.
+                        sb.Append(slot.IsHost ? $"{slot.PlayerName} (Host) [{fac.Name}, {where}]" : $"{slot.PlayerName} [{fac.Name}, {where}]");
                     }
                     _lobbyPlayersText.text = n > 0 ? sb.ToString() : "Verbinde mit Host...";
                 }

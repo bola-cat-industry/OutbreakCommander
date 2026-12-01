@@ -79,6 +79,14 @@ namespace OutbreakCommander.CameraSystem
             ApplyRigPose(immediate: true);
         }
 
+        private Vector3? _titlePreviewPoint;
+
+        /// <summary>Im Titelbildschirm statt des Nests diesen Punkt (z. B. gewählten Startplatz) umkreisen.</summary>
+        public void SetTitlePreview(Vector3? worldPos)
+        {
+            _titlePreviewPoint = worldPos;
+        }
+
         public void FocusOn(Vector3 worldPos, float? desiredHeight = null)
         {
             _trackedTransform = null;
@@ -128,8 +136,17 @@ namespace OutbreakCommander.CameraSystem
             {
                 _titleOrbitAngle += 5.5f * Time.unscaledDeltaTime;
                 var hive = OutbreakCommander.World.OriginHive.Primary;
-                _targetFocusPoint = hive != null ? hive.transform.position : new Vector3(42f, 0f, 38f);
-                _targetHeight = 52f;
+                if (_titlePreviewPoint.HasValue)
+                {
+                    // Gewählter Startplatz: etwas höher kreisen, damit man die Umgebung sieht.
+                    _targetFocusPoint = _titlePreviewPoint.Value;
+                    _targetHeight = 95f;
+                }
+                else
+                {
+                    _targetFocusPoint = hive != null ? hive.transform.position : new Vector3(42f, 0f, 38f);
+                    _targetHeight = 52f;
+                }
                 _targetYawDegrees = _titleOrbitAngle;
                 ApplyRigPose(immediate: false);
                 return;
@@ -144,6 +161,10 @@ namespace OutbreakCommander.CameraSystem
 
         private void HandleInput()
         {
+            // Kein Fenster-Fokus (z. B. Discord im Vordergrund): keine Tasten/Maus auswerten,
+            // sonst zoomt/scrollt die Kamera durch Eingaben in anderen Programmen.
+            if (!Application.isFocused) return;
+
             var kb = Keyboard.current;
             var mouse = Mouse.current;
             float dt = Time.unscaledDeltaTime;

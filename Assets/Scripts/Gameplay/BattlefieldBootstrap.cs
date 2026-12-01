@@ -30,13 +30,12 @@ namespace OutbreakCommander.Gameplay
             var sim = MatchSimulation.Instance;
             TerrainBuilder2120.BuildArchipelagoTerrain(transform, sim.MapGrid, sim.Reclaimables);
 
-            Vector2 sp2 = TerrainBuilder2120.Regions[0].Center;
-            sim.PlayerSpawnPoint = new Vector3(sp2.x, sim.MapGrid.SampleSurfaceY(new Vector3(sp2.x, 0f, sp2.y), false), sp2.y);
+            sim.PlayerSpawnPoint = sim.GetPlayerSpawnPoint(MatchSimulation.LocalPlayerId);
 
             BuildSeaBridges();
             BuildCityDistrictsAnd2120Props();
             BuildMassDeposits();
-            CurrentOutbreakRegionIndex = PickDefaultOutbreakRegionIndex();
+            CurrentOutbreakRegionIndex = PickOutbreakRegionIndexFor(sim.PlayerStartSpots, 1);
             SpawnBreedOutbreakByRegionIndex(CurrentOutbreakRegionIndex, spawnGuardZombies: true);
 
             sim.SpawnFactionStartingForces(FactionDefinitions.Current);
@@ -165,14 +164,16 @@ namespace OutbreakCommander.Gameplay
         {
             var sim = MatchSimulation.Instance;
             // 28 Mass Deposits across the 1000m Continental World (4 classic SupCom starting mexes + expansion spots!)
-            Vector2[] coords =
-            {
-                // 4 Starting Mass Deposits right beside ACU on Kommando-Kontinent
-                new Vector2(-345f, -322f),
-                new Vector2(-345f, -278f),
-                new Vector2(-282f, -328f),
-                new Vector2(-280f, -274f),
+            var coords = new List<Vector2>();
 
+            // 4 Start-Masse-Punkte an jedem wählbaren Startplatz (StartLocations)
+            for (int s = 0; s < StartLocations.Count; s++)
+                for (int k = 0; k < StartLocations.StartMassOffsets.Length; k++)
+                    coords.Add(StartLocations.All[s].Position + StartLocations.StartMassOffsets[k]);
+            int startDepositCount = coords.Count;
+
+            Vector2[] expansion =
+            {
                 // 4 Expansion Deposits on Kommando-Kontinent (North peninsula & East headland)
                 new Vector2(-395f, -155f),
                 new Vector2(-350f, -135f),
@@ -206,7 +207,18 @@ namespace OutbreakCommander.Gameplay
                 new Vector2(385f, -42f)
             };
 
-            for (int i = 0; i < coords.Length; i++)
+            // Erweiterungs-Punkte, die einem Startplatz im Weg stehen, weglassen
+            for (int e = 0; e < expansion.Length; e++)
+            {
+                bool blocked = false;
+                for (int s = 0; s < StartLocations.Count && !blocked; s++)
+                    blocked = Vector2.Distance(expansion[e], StartLocations.All[s].Position) < 26f;
+                for (int c = 0; c < startDepositCount && !blocked; c++)
+                    blocked = Vector2.Distance(expansion[e], coords[c]) < 22f;
+                if (!blocked) coords.Add(expansion[e]);
+            }
+
+            for (int i = 0; i < coords.Count; i++)
             {
                 Vector3 pos = new Vector3(coords[i].x, sim.MapGrid.SampleSurfaceY(new Vector3(coords[i].x, 0f, coords[i].y), false), coords[i].y);
                 var go = new GameObject($"MassDeposit_{i}");
@@ -217,21 +229,38 @@ namespace OutbreakCommander.Gameplay
             }
         }
 
-        public int PickDefaultOutbreakRegionIndex()
+        /// <summary>
+        /// Lost die Ausbruchs-Insel aus: nie eine Insel, auf der ein Spieler startet, und möglichst weit
+        /// von allen Startplätzen entfernt (zufällig unter allen mit mindestens 450 m Abstand, sonst die weiteste).
+        /// </summary>
+        public int PickOutbreakRegionIndexFor(int[] startSpots, int playerCount)
         {
-            var sim = MatchSimulation.Instance;
-            Vector3 playerSpawn = sim.PlayerSpawnPoint;
+            int n = Mathf.Clamp(playerCount, 1, startSpots != null ? startSpots.Length : 1);
+            var farEnough = new List<int>();
+            int best = -1;
+            float bestScore = -1f;
 
-            var candidates = new List<int>();
             for (int i = 0; i < TerrainBuilder2120.Regions.Length; i++)
             {
                 var r = TerrainBuilder2120.Regions[i];
                 if (!r.CanSpawnOutbreak) continue;
-                float dist = Vector2.Distance(r.Center, new Vector2(playerSpawn.x, playerSpawn.z));
-                if (dist >= 520f) candidates.Add(i);
+
+                bool occupied = false;
+                float minDist = float.MaxValue;
+                for (int p = 0; p < n; p++)
+                {
+                    var loc = StartLocations.Get(startSpots != null ? startSpots[p] : 0);
+                    if (loc.RegionIndex == i) occupied = true;
+                    minDist = Mathf.Min(minDist, Vector2.Distance(r.Center, loc.Position));
+                }
+                if (occupied) continue;
+
+                if (minDist >= 450f) farEnough.Add(i);
+                if (minDist > bestScore) { bestScore = minDist; best = i; }
             }
 
-            return candidates.Count > 0 ? candidates[Random.Range(0, candidates.Count)] : 4;
+            if (farEnough.Count > 0) return farEnough[Random.Range(0, farEnough.Count)];
+            return best >= 0 ? best : TerrainBuilder2120.Regions.Length - 1;
         }
 
         public void SpawnBreedOutbreakByRegionIndex(int regionIndex, bool spawnGuardZombies = true)
