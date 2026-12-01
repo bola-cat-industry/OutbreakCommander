@@ -116,6 +116,21 @@ namespace OutbreakCommander.Economy
             MassStored = Mathf.Clamp(MassStored + mass, 0f, MassCapacity);
         }
 
+        public void ApplyNetworkSnapshot(float eStored, float eCap, float eInc, float eDrain, float mStored, float mCap, float mInc, float mDrain, float eff)
+        {
+            EnergyStored = eStored;
+            EnergyCapacity = Mathf.Max(1f, eCap);
+            EnergyIncome = eInc;
+            EnergyDrain = eDrain;
+            MassStored = mStored;
+            MassCapacity = Mathf.Max(1f, mCap);
+            MassIncome = mInc;
+            MassDrain = mDrain;
+            Efficiency = Mathf.Clamp(eff, 0.08f, 1f);
+            EnergyEfficiency = Efficiency;
+            MassEfficiency = Efficiency;
+        }
+
         public float EnergyNet => EnergyIncome - EnergyDrain * Efficiency;
         public float MassNet => MassIncome - MassDrain * Efficiency;
     }

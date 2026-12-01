@@ -109,6 +109,14 @@ namespace OutbreakCommander.World
             }
         }
 
+        public void ApplyNetworkState(float currentHp)
+        {
+            CurrentHp = Mathf.Clamp(currentHp, 0f, MaxHp);
+            bool alive = CurrentHp > 0f;
+            if (gameObject.activeSelf != alive)
+                gameObject.SetActive(alive);
+        }
+
         private void Update()
         {
             if (!IsAlive) return;

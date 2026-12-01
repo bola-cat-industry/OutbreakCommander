@@ -21,6 +21,7 @@ namespace OutbreakCommander.Zombies
 
     public sealed class ZombieEntity
     {
+        public int ZombieId;
         public ZombieKind Kind;
         public Transform Root;
         public Transform Icon;
@@ -47,6 +48,7 @@ namespace OutbreakCommander.Zombies
         public const float BuildupGraceSeconds = 90f;
 
         private readonly List<ZombieEntity> _zombies = new List<ZombieEntity>();
+        private int _nextZombieId = 1;
         private float _spawnTimer = 11.5f;
         private float _meteorTimer = 65f;
 
@@ -108,6 +110,7 @@ namespace OutbreakCommander.Zombies
 
             _zombies.Add(new ZombieEntity
             {
+                ZombieId = _nextZombieId++,
                 Kind = kind,
                 Root = root,
                 Icon = icon,
@@ -122,6 +125,75 @@ namespace OutbreakCommander.Zombies
                 IsAir = isAir,
                 BobPhase = Random.Range(0f, Mathf.PI * 2f)
             });
+        }
+
+        public void ClearAllZombies()
+        {
+            for (int i = 0; i < _zombies.Count; i++)
+                if (_zombies[i]?.Root != null) Destroy(_zombies[i].Root.gameObject);
+            _zombies.Clear();
+            _nextZombieId = 1;
+        }
+
+        public void TickClientVisuals(float dt)
+        {
+            for (int i = 0; i < _zombies.Count; i++)
+            {
+                var z = _zombies[i];
+                if (z?.Root == null) continue;
+                z.BobPhase += dt * 4.5f;
+                Vector3 p = Vector3.Lerp(z.Root.position, z.Position + (z.IsAir ? Vector3.up * (6.2f + Mathf.Sin(z.BobPhase) * 0.45f) : Vector3.zero), Mathf.Clamp01(dt * 12f));
+                z.Root.position = p;
+            }
+        }
+
+        public void ApplyNetworkSnapshot(int[] ids, byte[] kinds, Vector3[] positions, byte[] hpRatios)
+        {
+            int n = ids != null ? ids.Length : 0;
+            var keep = new HashSet<int>();
+            for (int i = 0; i < n; i++)
+            {
+                int id = ids[i];
+                keep.Add(id);
+                ZombieEntity found = null;
+                for (int k = 0; k < _zombies.Count; k++)
+                {
+                    if (_zombies[k].ZombieId == id) { found = _zombies[k]; break; }
+                }
+                var kind = (ZombieKind)kinds[i];
+                if (found == null)
+                {
+                    var root = BuildZombieVisual(kind, positions[i], out var icon);
+                    found = new ZombieEntity
+                    {
+                        ZombieId = id,
+                        Kind = kind,
+                        Root = root,
+                        Icon = icon,
+                        Position = positions[i],
+                        MaxHp = 100f,
+                        Hp = Mathf.Max(1f, hpRatios[i] / 255f * 100f),
+                        IsAir = kind == ZombieKind.Flyer,
+                        Radius = kind == ZombieKind.Behemoth ? 2.6f : (kind == ZombieKind.Brute ? 1.4f : 0.9f),
+                        BobPhase = Random.Range(0f, Mathf.PI * 2f)
+                    };
+                    _zombies.Add(found);
+                }
+                else
+                {
+                    found.Position = positions[i];
+                    found.Hp = (hpRatios[i] / 255f) * found.MaxHp;
+                }
+            }
+
+            for (int i = _zombies.Count - 1; i >= 0; i--)
+            {
+                if (!keep.Contains(_zombies[i].ZombieId))
+                {
+                    if (_zombies[i].Root != null) Destroy(_zombies[i].Root.gameObject);
+                    _zombies.RemoveAt(i);
+                }
+            }
         }
 
         public void TickHorde(

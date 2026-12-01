@@ -158,5 +158,38 @@ namespace OutbreakCommander.Zombies
 
             UpcomingEvolution = candidates[UnityEngine.Random.Range(0, candidates.Count)];
         }
+
+        public int GetActiveMask()
+        {
+            int mask = 0;
+            for (int i = 0; i < _active.Count; i++)
+                mask |= (1 << (int)_active[i].Id);
+            return mask;
+        }
+
+        public int GetUpcomingCatalogIndex()
+        {
+            if (!UpcomingEvolution.HasValue) return -1;
+            var id = UpcomingEvolution.Value.Id;
+            for (int i = 0; i < Catalog.Length; i++)
+                if (Catalog[i].Id == id) return i;
+            return -1;
+        }
+
+        public void ApplyNetworkSnapshot(int activeMask, float timeUntilNext, int upcomingIdx)
+        {
+            TimeUntilNextEvolution = timeUntilNext;
+            UpcomingEvolution = (upcomingIdx >= 0 && upcomingIdx < Catalog.Length) ? Catalog[upcomingIdx] : (EvolutionInfo?)null;
+            for (int i = 0; i < Catalog.Length; i++)
+            {
+                var info = Catalog[i];
+                if ((activeMask & (1 << (int)info.Id)) != 0 && _activeSet.Add(info.Id))
+                {
+                    _active.Add(info);
+                    SynthAudioManager.Instance?.PlayEvolutionAlert();
+                    EvolutionTriggered?.Invoke(info);
+                }
+            }
+        }
     }
 }

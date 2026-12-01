@@ -31,6 +31,17 @@ public static class PlayerAuthentication
         pending.TrySetResult(await SignInAsync());
     }
 
+    public static string ProfileFromCommandLine()
+    {
+        string[] args = Environment.GetCommandLineArgs();
+        for (int i = 0; i < args.Length - 1; i++)
+        {
+            if (string.Equals(args[i], "-profile", StringComparison.OrdinalIgnoreCase))
+                return args[i + 1].Trim();
+        }
+        return string.Empty;
+    }
+
     static async Task<bool> SignInAsync()
     {
         try
@@ -39,7 +50,13 @@ public static class PlayerAuthentication
             // call waits for that initialization instead of starting one.
             if (UnityServices.State != ServicesInitializationState.Initialized)
             {
-                await UnityServices.InitializeAsync();
+                // "-profile NAME" auf der Kommandozeile gibt einer zweiten Instanz auf demselben
+                // Rechner einen eigenen anonymen Spieler. Ohne das teilen Editor und Build sich
+                // dieselbe Spieler-ID und der Beitritt zur eigenen Lobby schlägt fehl.
+                var options = new InitializationOptions();
+                string profile = ProfileFromCommandLine();
+                if (!string.IsNullOrEmpty(profile)) options.SetProfile(profile);
+                await UnityServices.InitializeAsync(options);
             }
             if (!AuthenticationService.Instance.IsSignedIn)
             {

@@ -144,6 +144,14 @@ namespace OutbreakCommander.World
             return true;
         }
 
+        public void ApplyNetworkState(int civiliansAlive, bool isEvacuated)
+        {
+            if (CiviliansAlive == civiliansAlive && IsEvacuated == isEvacuated) return;
+            CiviliansAlive = Mathf.Clamp(civiliansAlive, 0, MaxCivilians);
+            IsEvacuated = isEvacuated;
+            RefreshVisuals();
+        }
+
         private void RefreshVisuals()
         {
             Material beaconMat;

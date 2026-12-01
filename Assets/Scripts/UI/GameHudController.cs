@@ -10,6 +10,7 @@ using OutbreakCommander.Audio;
 using OutbreakCommander.CameraSystem;
 using OutbreakCommander.Core;
 using OutbreakCommander.Gameplay;
+using OutbreakCommander.Networking;
 using OutbreakCommander.Units;
 using OutbreakCommander.World;
 using OutbreakCommander.Zombies;
@@ -59,9 +60,18 @@ namespace OutbreakCommander.UI
                 _controlsHelpPanel.SetActive(false);
         }
 
-        // Title Faction Cards
+        // Title Faction Cards & Online Co-op Lobby
         private readonly UnityEngine.UI.Image[] _factionCardBorders = new UnityEngine.UI.Image[3];
         private TextMeshProUGUI _titlePromptText;
+        private GameObject _titleIdleRow;
+        private GameObject _titleLanSubRow;
+        private GameObject _titleLobbyRow;
+        private TMP_InputField _joinCodeInput;
+        private TMP_InputField _lanIpInput;
+        private TextMeshProUGUI _lobbyCodeText;
+        private TextMeshProUGUI _lobbyPlayersText;
+        private UnityEngine.UI.Button _lobbyStartMatchBtn;
+        private GameObject _lobbyClientWaitLabel;
 
         // Top Bar
         private UnityEngine.UI.Image _energyFill;
@@ -278,8 +288,8 @@ namespace OutbreakCommander.UI
             dock.anchorMin = new Vector2(0.5f, 0f);
             dock.anchorMax = new Vector2(0.5f, 0f);
             dock.pivot = new Vector2(0.5f, 0f);
-            dock.anchoredPosition = new Vector2(0f, 22f);
-            dock.sizeDelta = new Vector2(1520f, 388f);
+            dock.anchoredPosition = new Vector2(0f, 20f);
+            dock.sizeDelta = new Vector2(1520f, 416f);
 
             CreateLabel(dock, "ChooseFactionTitle", new Vector2(24f, -12f), new Vector2(900f, 30f),
                 "WÄHLE DEINE MENSCHEN-FRAKTION (STARTET MIT T1 ACU COMMANDER):", 19, Palette.EnergyAccent, TextAlignmentOptions.Left);
@@ -303,6 +313,7 @@ namespace OutbreakCommander.UI
                     FactionDefinitions.SelectedFaction = (FactionId)capturedIdx;
                     SynthAudioManager.Instance?.PlayUiClick();
                     HighlightSelectedFactionCard();
+                    CoopNetworkBridge.Instance?.RequestLocalFactionChange((byte)capturedIdx);
                 });
 
                 var portGo = new GameObject("Portrait");
@@ -316,7 +327,7 @@ namespace OutbreakCommander.UI
                 var pImg = portGo.AddComponent<UnityEngine.UI.Image>();
                 var pSprite = Resources.Load<Sprite>(fac.PortraitResourcePath);
                 pImg.sprite = pSprite != null ? pSprite : _whiteSprite;
-                pImg.color = pSprite != null ? new Color(1f, 1f, 1f, 1f) : fac.PrimaryColor;
+                pImg.color = pSprite != null ? Palette.UiTextLight : fac.PrimaryColor;
                 pImg.preserveAspect = true;
                 pImg.raycastTarget = false;
 
@@ -329,20 +340,146 @@ namespace OutbreakCommander.UI
                 CreateLabel(card, "FacExp", new Vector2(14f, -196f), new Vector2(450f, 24f), $"Signatur-Experimental (T4): {fac.ExperimentalName}", 13, Palette.UiTextLight, TextAlignmentOptions.Left);
             }
 
-            var deployBtn = CreateButton(dock, "DeployButton", "EINSATZ STARTEN", Palette.PlayerPrimary, Palette.ShadowDeep, () =>
+            // Default Solo + Online Host/Join Strip
+            var idleGo = new GameObject("TitleIdleRow");
+            _titleIdleRow = idleGo;
+            var idleRect = idleGo.AddComponent<RectTransform>();
+            idleRect.SetParent(dock, false);
+            idleRect.anchorMin = new Vector2(0f, 0f);
+            idleRect.anchorMax = new Vector2(1f, 0f);
+            idleRect.pivot = new Vector2(0.5f, 0f);
+            idleRect.anchoredPosition = new Vector2(0f, 44f);
+            idleRect.sizeDelta = new Vector2(-48f, 76f);
+
+            var deployBtn = CreateButton(idleRect, "DeployButton", "SOLO STARTEN", Palette.PlayerPrimary, Palette.ShadowDeep, () =>
             {
                 SynthAudioManager.Instance?.PlayConfirmBlip();
                 MatchSimulation.Instance?.SelectFactionAndDeploy(FactionDefinitions.SelectedFaction);
             });
-            var dRect = deployBtn.GetComponent<RectTransform>();
-            dRect.anchorMin = new Vector2(0.5f, 0f);
-            dRect.anchorMax = new Vector2(0.5f, 0f);
-            dRect.pivot = new Vector2(0.5f, 0f);
-            dRect.anchoredPosition = new Vector2(0f, 38f);
-            dRect.sizeDelta = new Vector2(380f, 56f);
+            PlaceButton(deployBtn, new Vector2(0f, 14f), new Vector2(240f, 52f));
 
-            _titlePromptText = CreateLabel(dock, "PromptText", new Vector2(0f, 8f), new Vector2(960f, 26f),
-                "LIVE-AUSBRUCH AUF DEM 1000m-KONTINENT  •  ENTER ODER KLICK ZUM STARTEN",
+            var hostOnlineBtn = CreateButton(idleRect, "HostOnlineBtn", "ONLINE HOSTEN (CODE)", Palette.CivilianAccent, Palette.ShadowDeep, () =>
+            {
+                SynthAudioManager.Instance?.PlayConfirmBlip();
+                _ = MultiplayerSessionManager.Instance?.HostOnlineAsync();
+            });
+            PlaceButton(hostOnlineBtn, new Vector2(256f, 14f), new Vector2(270f, 52f));
+
+            _joinCodeInput = CreateInputField(idleRect, "JoinCodeInput", "CODE (Z.B. K7P9X)", new Vector2(548f, 14f), new Vector2(230f, 52f));
+
+            var joinOnlineBtn = CreateButton(idleRect, "JoinOnlineBtn", "BEITRETEN", Palette.EnergyAccent, Palette.ShadowDeep, () =>
+            {
+                SynthAudioManager.Instance?.PlayConfirmBlip();
+                _ = MultiplayerSessionManager.Instance?.JoinOnlineByCodeAsync(_joinCodeInput != null ? _joinCodeInput.text : string.Empty);
+            });
+            PlaceButton(joinOnlineBtn, new Vector2(790f, 14f), new Vector2(170f, 52f));
+
+            var lanToggleBtn = CreateButton(idleRect, "LanToggleBtn", "LAN / DIREKT-IP", Palette.PlayerDark, Palette.UiTextLight, () =>
+            {
+                if (_titleLanSubRow != null) _titleLanSubRow.SetActive(!_titleLanSubRow.activeSelf);
+                SynthAudioManager.Instance?.PlayUiClick();
+            });
+            PlaceButton(lanToggleBtn, new Vector2(982f, 14f), new Vector2(180f, 52f));
+
+            // Optional Direct LAN / IP sub-row tucked neatly inside right edge of Idle Row
+            var lanGo = new GameObject("TitleLanSubRow");
+            _titleLanSubRow = lanGo;
+            var lanRect = lanGo.AddComponent<RectTransform>();
+            lanRect.SetParent(idleRect, false);
+            lanRect.anchorMin = new Vector2(1f, 0f);
+            lanRect.anchorMax = new Vector2(1f, 0f);
+            lanRect.pivot = new Vector2(1f, 0f);
+            lanRect.anchoredPosition = new Vector2(0f, 14f);
+            lanRect.sizeDelta = new Vector2(292f, 52f);
+
+            var lanHostBtn = CreateButton(lanRect, "LanHostBtn", "HOST", Palette.PlayerPrimary, Palette.ShadowDeep, () =>
+            {
+                SynthAudioManager.Instance?.PlayConfirmBlip();
+                MultiplayerSessionManager.Instance?.HostDirectLan();
+            });
+            PlaceButton(lanHostBtn, new Vector2(0f, 0f), new Vector2(72f, 52f));
+
+            _lanIpInput = CreateInputField(lanRect, "LanIpInput", "127.0.0.1", new Vector2(80f, 0f), new Vector2(132f, 52f));
+            if (_lanIpInput != null) _lanIpInput.text = "127.0.0.1";
+
+            var lanJoinBtn = CreateButton(lanRect, "LanJoinBtn", "JOIN", Palette.EnergyAccent, Palette.ShadowDeep, () =>
+            {
+                SynthAudioManager.Instance?.PlayConfirmBlip();
+                MultiplayerSessionManager.Instance?.JoinDirectLan(_lanIpInput != null ? _lanIpInput.text : "127.0.0.1");
+            });
+            PlaceButton(lanJoinBtn, new Vector2(220f, 0f), new Vector2(72f, 52f));
+            lanGo.SetActive(false);
+
+            // Active Online / LAN Co-op Lobby Row
+            var lobGo = new GameObject("TitleLobbyRow");
+            _titleLobbyRow = lobGo;
+            var lobRect = lobGo.AddComponent<RectTransform>();
+            lobRect.SetParent(dock, false);
+            lobRect.anchorMin = new Vector2(0f, 0f);
+            lobRect.anchorMax = new Vector2(1f, 0f);
+            lobRect.pivot = new Vector2(0.5f, 0f);
+            lobRect.anchoredPosition = new Vector2(0f, 44f);
+            lobRect.sizeDelta = new Vector2(-48f, 76f);
+
+            var codeBox = CreatePanel("LobbyCodeBox", lobRect, Palette.ShadowDeep, Palette.EnergyAccent);
+            codeBox.anchorMin = Vector2.zero;
+            codeBox.anchorMax = Vector2.zero;
+            codeBox.pivot = Vector2.zero;
+            codeBox.anchoredPosition = new Vector2(0f, 10f);
+            codeBox.sizeDelta = new Vector2(310f, 56f);
+            _lobbyCodeText = CreateLabel(codeBox, "LobbyCodeText", new Vector2(10f, -6f), new Vector2(205f, 44f), "CODE: ...", 20, Palette.EnergyAccent, TextAlignmentOptions.Left);
+            _lobbyCodeText.fontStyle = FontStyles.Bold;
+
+            var copyBtn = CreateButton(codeBox, "CopyCodeBtn", "KOPIEREN", Palette.PlayerDark, Palette.UiTextLight, () =>
+            {
+                string c = MultiplayerSessionManager.Instance?.JoinCode ?? string.Empty;
+                if (!string.IsNullOrEmpty(c)) GUIUtility.systemCopyBuffer = c;
+                SynthAudioManager.Instance?.PlayUiClick();
+            });
+            PlaceButton(copyBtn, new Vector2(216f, 8f), new Vector2(86f, 40f));
+
+            var playersBox = CreatePanel("LobbyPlayersBox", lobRect, Palette.UiPanelAlt, Palette.UiBorder);
+            playersBox.anchorMin = Vector2.zero;
+            playersBox.anchorMax = Vector2.zero;
+            playersBox.pivot = Vector2.zero;
+            playersBox.anchoredPosition = new Vector2(326f, 10f);
+            playersBox.sizeDelta = new Vector2(720f, 56f);
+            _lobbyPlayersText = CreateLabel(playersBox, "LobbyPlayersText", new Vector2(12f, -6f), new Vector2(696f, 44f), "Warte auf Spieler...", 14, Palette.UiTextLight, TextAlignmentOptions.Left);
+
+            _lobbyStartMatchBtn = CreateButton(lobRect, "LobbyStartBtn", "KOOP-MATCH STARTEN", Palette.CivilianAccent, Palette.ShadowDeep, () =>
+            {
+                SynthAudioManager.Instance?.PlayConfirmBlip();
+                CoopNetworkBridge.Instance?.HostStartMatch();
+            });
+            PlaceButton(_lobbyStartMatchBtn, new Vector2(1062f, 10f), new Vector2(250f, 56f));
+
+            var waitGo = new GameObject("LobbyClientWaitLabel");
+            _lobbyClientWaitLabel = waitGo;
+            var wRect = waitGo.AddComponent<RectTransform>();
+            wRect.SetParent(lobRect, false);
+            wRect.anchorMin = Vector2.zero;
+            wRect.anchorMax = Vector2.zero;
+            wRect.pivot = Vector2.zero;
+            wRect.anchoredPosition = new Vector2(1062f, 10f);
+            wRect.sizeDelta = new Vector2(250f, 56f);
+            var wTmp = waitGo.AddComponent<TextMeshProUGUI>();
+            wTmp.text = "WARTE AUF HOST...";
+            wTmp.fontSize = 15;
+            wTmp.fontStyle = FontStyles.Bold;
+            wTmp.color = Palette.EnergyAccent;
+            wTmp.alignment = TextAlignmentOptions.Center;
+            waitGo.SetActive(false);
+
+            var leaveBtn = CreateButton(lobRect, "LobbyLeaveBtn", "TRENNEN", Palette.UiDanger, Palette.UiTextLight, () =>
+            {
+                SynthAudioManager.Instance?.PlayUiClick();
+                MultiplayerSessionManager.Instance?.LeaveSession();
+            });
+            PlaceButton(leaveBtn, new Vector2(1328f, 10f), new Vector2(144f, 56f));
+            lobGo.SetActive(false);
+
+            _titlePromptText = CreateLabel(dock, "PromptText", new Vector2(0f, 8f), new Vector2(1440f, 26f),
+                "LIVE-AUSBRUCH AUF DEM 1000m-KONTINENT  •  SOLO ODER BIS ZU 4 SPIELER IM ONLINE-KOOP",
                 14, Palette.UiTextMuted, TextAlignmentOptions.Center);
             _titlePromptText.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             _titlePromptText.rectTransform.anchorMax = new Vector2(0.5f, 0f);
@@ -1481,10 +1618,9 @@ namespace OutbreakCommander.UI
             var loop = GameLoop.Instance;
             if (loop == null) return;
 
-            if (loop.State == GameState.Title && _titlePromptText != null)
+            if (loop.State == GameState.Title)
             {
-                float alpha = 0.55f + 0.45f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 1.25f));
-                _titlePromptText.color = Palette.WithAlpha(Palette.UiTextLight, alpha);
+                UpdateTitleLobbyUi();
                 return;
             }
 
@@ -2106,7 +2242,7 @@ namespace OutbreakCommander.UI
                     Color tint = u.IsSelected ? Palette.SelectionRing
                         : (u.Archetype == UnitArchetype.AlloyExtractor || u.Archetype == UnitArchetype.MassStorage || u.IsMassFabricator ? Palette.CivilianAccent
                         : (u.IsPowerGenerator || u.Archetype == UnitArchetype.EnergyStorage ? Palette.EnergyAccent
-                        : (u.IsNukeSilo ? Palette.UiDanger : sim.LocalFaction.PrimaryColor)));
+                        : (u.IsNukeSilo ? Palette.UiDanger : sim.GetPlayerFaction(u.PlayerId).PrimaryColor)));
                     PlaceIcon(u.transform.position + Vector3.up * (heightLift + (u.Stats.IsAir ? 6f : 0f)), StrategicIconAtlas.GetUnitIcon(u.Archetype, tier), tint, baseSize * iconMult);
                 }
 
@@ -2297,6 +2433,114 @@ namespace OutbreakCommander.UI
             tmp.raycastTarget = false;
 
             return btn;
+        }
+
+        private void UpdateTitleLobbyUi()
+        {
+            var sess = MultiplayerSessionManager.Instance;
+            var bridge = CoopNetworkBridge.Instance;
+            bool inLobby = sess != null && sess.IsConnectedOrInLobby;
+
+            if (_titleIdleRow != null) _titleIdleRow.SetActive(!inLobby);
+            if (_titleLobbyRow != null) _titleLobbyRow.SetActive(inLobby);
+
+            if (inLobby)
+            {
+                if (_lobbyCodeText != null)
+                    _lobbyCodeText.text = string.IsNullOrEmpty(sess.JoinCode) ? "LOBBY AKTIV" : $"CODE: {sess.JoinCode}";
+
+                if (_lobbyStartMatchBtn != null) _lobbyStartMatchBtn.gameObject.SetActive(sess.IsHost);
+                if (_lobbyClientWaitLabel != null) _lobbyClientWaitLabel.SetActive(!sess.IsHost);
+
+                if (_lobbyPlayersText != null && bridge != null && bridge.LobbySlots != null)
+                {
+                    var sb = new StringBuilder();
+                    int n = bridge.LobbySlots.Count;
+                    sb.Append($"SPIELER ({n}/{MatchSimulation.MaxCoopPlayers}):  ");
+                    for (int i = 0; i < n; i++)
+                    {
+                        var slot = bridge.LobbySlots[i];
+                        var fac = FactionDefinitions.Get((FactionId)Mathf.Clamp(slot.FactionId, 0, 2));
+                        if (i > 0) sb.Append("  |  ");
+                        sb.Append(slot.IsHost ? $"★ {slot.PlayerName} [{fac.Name}]" : $"{slot.PlayerName} [{fac.Name}]");
+                    }
+                    _lobbyPlayersText.text = n > 0 ? sb.ToString() : "Verbinde mit Host...";
+                }
+            }
+
+            if (_titlePromptText != null)
+            {
+                if (sess != null && !string.IsNullOrEmpty(sess.LastError))
+                {
+                    _titlePromptText.text = sess.LastError;
+                    _titlePromptText.color = Palette.UiDanger;
+                }
+                else if (sess != null && !string.IsNullOrEmpty(sess.StatusMessage))
+                {
+                    _titlePromptText.text = sess.StatusMessage;
+                    _titlePromptText.color = Palette.EnergyAccent;
+                }
+                else
+                {
+                    float alpha = 0.55f + 0.45f * (0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 1.25f));
+                    _titlePromptText.text = "LIVE-AUSBRUCH AUF DEM 1000m-KONTINENT  •  SOLO ODER BIS ZU 4 SPIELER IM ONLINE-KOOP";
+                    _titlePromptText.color = Palette.WithAlpha(Palette.UiTextLight, alpha);
+                }
+            }
+        }
+
+        private TMP_InputField CreateInputField(Transform parent, string name, string placeholderText, Vector2 posFromBottomLeft, Vector2 size)
+        {
+            var go = new GameObject(name);
+            var r = go.AddComponent<RectTransform>();
+            r.SetParent(parent, false);
+            r.anchorMin = Vector2.zero;
+            r.anchorMax = Vector2.zero;
+            r.pivot = Vector2.zero;
+            r.anchoredPosition = posFromBottomLeft;
+            r.sizeDelta = size;
+
+            var bg = go.AddComponent<UnityEngine.UI.Image>();
+            bg.sprite = _whiteSprite;
+            bg.color = Palette.ShadowDeep;
+            var outline = go.AddComponent<UnityEngine.UI.Outline>();
+            outline.effectColor = Palette.UiBorder;
+            outline.effectDistance = new Vector2(1.2f, -1.2f);
+
+            var areaGo = new GameObject("TextArea");
+            var areaRect = areaGo.AddComponent<RectTransform>();
+            areaRect.SetParent(r, false);
+            Stretch(areaRect);
+            areaRect.offsetMin = new Vector2(8f, 4f);
+            areaRect.offsetMax = new Vector2(-8f, -4f);
+            areaGo.AddComponent<UnityEngine.UI.RectMask2D>();
+
+            var phGo = new GameObject("Placeholder");
+            var phRect = phGo.AddComponent<RectTransform>();
+            phRect.SetParent(areaRect, false);
+            Stretch(phRect);
+            var phTmp = phGo.AddComponent<TextMeshProUGUI>();
+            phTmp.text = placeholderText;
+            phTmp.fontSize = 14;
+            phTmp.color = Palette.UiTextMuted;
+            phTmp.alignment = TextAlignmentOptions.MidlineLeft;
+
+            var txtGo = new GameObject("Text");
+            var txtRect = txtGo.AddComponent<RectTransform>();
+            txtRect.SetParent(areaRect, false);
+            Stretch(txtRect);
+            var txtTmp = txtGo.AddComponent<TextMeshProUGUI>();
+            txtTmp.fontSize = 16;
+            txtTmp.fontStyle = FontStyles.Bold;
+            txtTmp.color = Palette.EnergyAccent;
+            txtTmp.alignment = TextAlignmentOptions.MidlineLeft;
+
+            var input = go.AddComponent<TMP_InputField>();
+            input.textViewport = areaRect;
+            input.textComponent = txtTmp;
+            input.placeholder = phTmp;
+            input.characterLimit = 18;
+            return input;
         }
 
         private static void PlaceButton(UnityEngine.UI.Button btn, Vector2 posFromBottomLeft, Vector2 size)

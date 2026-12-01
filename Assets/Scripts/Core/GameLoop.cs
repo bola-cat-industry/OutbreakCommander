@@ -56,7 +56,9 @@ namespace OutbreakCommander.Core
         {
             if (paused && State == GameState.Playing)
             {
-                Time.timeScale = 0f;
+                // Im Koop läuft die Welt weiter: nur das Menü öffnen, nicht die Zeit anhalten.
+                // Sonst friert der Host alle Mitspieler ein bzw. ein Client seine eigene Ansicht.
+                if (!IsNetworkedMatch) Time.timeScale = 0f;
                 SetState(GameState.Paused);
             }
             else if (!paused && State == GameState.Paused)
@@ -92,11 +94,38 @@ namespace OutbreakCommander.Core
             SetState(GameState.Lost);
         }
 
-        public void RestartMatch()
+        private static bool IsNetworkedMatch
         {
+            get
+            {
+                var nm = Unity.Netcode.NetworkManager.Singleton;
+                return nm != null && nm.IsListening;
+            }
+        }
+
+        public async void RestartMatch()
+        {
+            // Vor dem Neuladen der Szene die Online-/LAN-Sitzung sauber verlassen, sonst bleibt
+            // eine verwaiste Lobby bzw. ein zweiter NetworkManager übrig.
+            var session = OutbreakCommander.Networking.MultiplayerSessionManager.Instance;
+            if (IsNetworkedMatch && session != null)
+                await session.LeaveSessionAsync();
+
             Time.timeScale = 1f;
             MaterialLibrary.ClearCache();
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        public void SyncNetworkMetrics(float elapsed, int kills)
+        {
+            MatchElapsedSeconds = elapsed;
+            ZombiesKilled = kills;
+        }
+
+        public void ApplyNetworkEndState(bool won, string reason)
+        {
+            EndReason = reason ?? string.Empty;
+            SetState(won ? GameState.Won : GameState.Lost);
         }
 
         private void SetState(GameState next)

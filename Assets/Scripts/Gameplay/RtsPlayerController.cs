@@ -193,7 +193,7 @@ namespace OutbreakCommander.Gameplay
         public void BuildMissileWithSelected()
         {
             if (SelectedUnits.Count == 0) return;
-            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = CommandType.BuildMissile,
@@ -246,7 +246,7 @@ namespace OutbreakCommander.Gameplay
         public void TogglePauseSelectedUnits()
         {
             if (SelectedUnits.Count == 0) return;
-            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = CommandType.TogglePauseUnit,
@@ -279,7 +279,7 @@ namespace OutbreakCommander.Gameplay
             if (SelectedUnits.Count == 0) return;
             bool anyScuttleable = SelectedUnits.Exists(u => u != null && u.IsAlive && u.Archetype != UnitArchetype.Commander);
             if (!anyScuttleable) return;
-            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = CommandType.ScuttleUnit,
@@ -497,7 +497,7 @@ namespace OutbreakCommander.Gameplay
             int[] ids = SelectedUnits.Count > 0 ? new[] { SelectedUnits[0].UnitId } : null;
             for (int c = 0; c < count; c++)
             {
-                sim.CommandBus.Submit(new GameCommand
+                sim.SubmitLocalCommand(new GameCommand
                 {
                     PlayerId = MatchSimulation.LocalPlayerId,
                     Type = CommandType.QueueUnit,
@@ -512,7 +512,7 @@ namespace OutbreakCommander.Gameplay
             var sim = MatchSimulation.Instance;
             if (sim == null || SelectedUnits.Count == 0) return;
             var ids = GetSelectedIds();
-            sim.CommandBus.Submit(new GameCommand
+            sim.SubmitLocalCommand(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = CommandType.UpgradeStructure,
@@ -522,7 +522,7 @@ namespace OutbreakCommander.Gameplay
 
         public void TriggerAcuUpgrade(AcuUpgradeType type)
         {
-            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = CommandType.AcuSelfUpgrade,
@@ -534,7 +534,7 @@ namespace OutbreakCommander.Gameplay
         {
             var sim = MatchSimulation.Instance;
             if (sim == null || SelectedUnits.Count == 0) return;
-            sim.CommandBus.Submit(new GameCommand
+            sim.SubmitLocalCommand(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = CommandType.ReclaimNearest,
@@ -557,7 +557,7 @@ namespace OutbreakCommander.Gameplay
         {
             var sim = MatchSimulation.Instance;
             if (sim == null || SelectedBridge == null) return;
-            sim.CommandBus.Submit(new GameCommand
+            sim.SubmitLocalCommand(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = SelectedBridge.IsIntact ? CommandType.DetonateBridge : CommandType.RebuildBridge,
@@ -569,7 +569,7 @@ namespace OutbreakCommander.Gameplay
         {
             var sim = MatchSimulation.Instance;
             if (sim == null || SelectedDistrict == null) return;
-            sim.CommandBus.Submit(new GameCommand
+            sim.SubmitLocalCommand(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = CommandType.EvacuateDistrict,
@@ -792,7 +792,7 @@ namespace OutbreakCommander.Gameplay
                         Vector3 center = dragDist > 3.0f ? (_rightDragStartWorld + curWorld) * 0.5f : _rightDragStartWorld;
                         Vector3 formRight = dragDist > 3.0f ? (curWorld - _rightDragStartWorld).normalized : Vector3.forward;
 
-                        MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                        MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                         {
                             PlayerId = MatchSimulation.LocalPlayerId,
                             Type = CommandType.MoveUnits,
@@ -812,7 +812,7 @@ namespace OutbreakCommander.Gameplay
                 {
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var nukePos))
                     {
-                        MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                        MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                         {
                             PlayerId = MatchSimulation.LocalPlayerId,
                             Type = CommandType.LaunchNuke,
@@ -829,7 +829,7 @@ namespace OutbreakCommander.Gameplay
                 {
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var targetPos))
                     {
-                        MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                        MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                         {
                             PlayerId = MatchSimulation.LocalPlayerId,
                             Type = CommandType.CommanderOvercharge,
@@ -868,7 +868,7 @@ namespace OutbreakCommander.Gameplay
                 {
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var movePos))
                     {
-                        MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                        MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                         {
                             PlayerId = MatchSimulation.LocalPlayerId,
                             Type = CommandType.MoveUnits,
@@ -888,10 +888,10 @@ namespace OutbreakCommander.Gameplay
                     if (cam != null && Physics.Raycast(cam.ScreenPointToRay(screenPos), out var assistHit, 2400f))
                     {
                         var friendly = assistHit.collider.GetComponentInParent<UnitActor>();
-                        if (friendly != null && friendly.IsAlive && friendly.PlayerId == MatchSimulation.LocalPlayerId
+                        if (friendly != null && friendly.IsAlive && friendly.PlayerId >= 0
                             && !(SelectedUnits.Count == 1 && SelectedUnits[0] == friendly))
                         {
-                            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                             {
                                 PlayerId = MatchSimulation.LocalPlayerId,
                                 Type = CommandType.AssistUnit,
@@ -913,7 +913,7 @@ namespace OutbreakCommander.Gameplay
                         var friendly = repHit.collider.GetComponentInParent<UnitActor>();
                         if (friendly != null && friendly.IsAlive && friendly.PlayerId == MatchSimulation.LocalPlayerId)
                         {
-                            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                             {
                                 PlayerId = MatchSimulation.LocalPlayerId,
                                 Type = CommandType.RepairUnit,
@@ -944,7 +944,7 @@ namespace OutbreakCommander.Gameplay
                     }
                     if (hasPos)
                     {
-                        MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                        MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                         {
                             PlayerId = MatchSimulation.LocalPlayerId,
                             Type = CommandType.ReclaimNearest,
@@ -1044,7 +1044,7 @@ namespace OutbreakCommander.Gameplay
         private void SubmitSingleBuild(UnitArchetype arch, Vector3 buildPos, bool queueChain)
         {
             if (queueChain) _placedInBuildChain = true;
-            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
                 Type = CommandType.BuildStructure,
@@ -1063,13 +1063,13 @@ namespace OutbreakCommander.Gameplay
             if (!Physics.Raycast(ray, out var hit, 2400f)) return false;
 
             var friendly = hit.collider.GetComponentInParent<UnitActor>();
-            if (friendly != null && friendly.IsAlive && friendly.PlayerId == MatchSimulation.LocalPlayerId
+            if (friendly != null && friendly.IsAlive && friendly.PlayerId >= 0
                 && !(SelectedUnits.Count == 1 && SelectedUnits[0] == friendly))
             {
                 bool assistable = !friendly.IsConstructed || friendly.IsFactory || friendly.IsUpgrading || friendly.IsMissileBuilding || friendly.IsBuilderUnit;
                 if (assistable)
                 {
-                    MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                    MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                     {
                         PlayerId = MatchSimulation.LocalPlayerId,
                         Type = CommandType.AssistUnit,
@@ -1082,7 +1082,7 @@ namespace OutbreakCommander.Gameplay
 
                 if (friendly.CurrentHp < friendly.MaxHp - 0.5f)
                 {
-                    MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                    MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                     {
                         PlayerId = MatchSimulation.LocalPlayerId,
                         Type = CommandType.RepairUnit,
@@ -1097,7 +1097,7 @@ namespace OutbreakCommander.Gameplay
             var prop = hit.collider.GetComponentInParent<ReclaimableProp>();
             if (prop != null && !prop.IsDepleted)
             {
-                MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                 {
                     PlayerId = MatchSimulation.LocalPlayerId,
                     Type = CommandType.ReclaimNearest,

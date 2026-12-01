@@ -172,6 +172,14 @@ namespace OutbreakCommander.World
             BridgeStateChanged?.Invoke(this);
         }
 
+        public void ApplyNetworkState(bool intact)
+        {
+            if (IsIntact == intact) return;
+            IsIntact = intact;
+            ApplyVisualState();
+            BridgeStateChanged?.Invoke(this);
+        }
+
         private void ApplyVisualState()
         {
             if (_intactDeckRoot != null) _intactDeckRoot.SetActive(IsIntact);

@@ -19,8 +19,12 @@ namespace OutbreakCommander.Gameplay
     /// </summary>
     public class BattlefieldBootstrap : MonoBehaviour
     {
+        public static BattlefieldBootstrap Instance { get; private set; }
+        public int CurrentOutbreakRegionIndex { get; private set; } = 4;
+
         private void Awake()
         {
+            Instance = this;
             BuildCoreManagers();
 
             var sim = MatchSimulation.Instance;
@@ -32,7 +36,8 @@ namespace OutbreakCommander.Gameplay
             BuildSeaBridges();
             BuildCityDistrictsAnd2120Props();
             BuildMassDeposits();
-            SpawnRandomBreedOutbreak();
+            CurrentOutbreakRegionIndex = PickDefaultOutbreakRegionIndex();
+            SpawnBreedOutbreakByRegionIndex(CurrentOutbreakRegionIndex, spawnGuardZombies: true);
 
             sim.SpawnFactionStartingForces(FactionDefinitions.Current);
 
@@ -212,22 +217,35 @@ namespace OutbreakCommander.Gameplay
             }
         }
 
-        private void SpawnRandomBreedOutbreak()
+        public int PickDefaultOutbreakRegionIndex()
         {
             var sim = MatchSimulation.Instance;
             Vector3 playerSpawn = sim.PlayerSpawnPoint;
 
-            // Guaranteed Minimum Safe Distance >= 520m on the 1000m continental world!
-            var candidates = new List<TerrainBuilder2120.IslandRegion>();
+            var candidates = new List<int>();
             for (int i = 0; i < TerrainBuilder2120.Regions.Length; i++)
             {
                 var r = TerrainBuilder2120.Regions[i];
                 if (!r.CanSpawnOutbreak) continue;
                 float dist = Vector2.Distance(r.Center, new Vector2(playerSpawn.x, playerSpawn.z));
-                if (dist >= 520f) candidates.Add(r);
+                if (dist >= 520f) candidates.Add(i);
             }
 
-            var chosen = candidates.Count > 0 ? candidates[Random.Range(0, candidates.Count)] : TerrainBuilder2120.Regions[4];
+            return candidates.Count > 0 ? candidates[Random.Range(0, candidates.Count)] : 4;
+        }
+
+        public void SpawnBreedOutbreakByRegionIndex(int regionIndex, bool spawnGuardZombies = true)
+        {
+            var sim = MatchSimulation.Instance;
+            int idx = Mathf.Clamp(regionIndex, 0, TerrainBuilder2120.Regions.Length - 1);
+            CurrentOutbreakRegionIndex = idx;
+
+            for (int i = 0; i < sim.Hives.Count; i++)
+                if (sim.Hives[i] != null) Destroy(sim.Hives[i].gameObject);
+            sim.Hives.Clear();
+            sim.HordeManager?.ClearAllZombies();
+
+            var chosen = TerrainBuilder2120.Regions[idx];
             sim.OutbreakIslandName = chosen.Name;
 
             Vector3 hiveCenter = new Vector3(chosen.Center.x + 18f, sim.MapGrid.SampleHeight(chosen.Center.x + 18f, chosen.Center.y + 18f), chosen.Center.y + 18f);
@@ -251,13 +269,16 @@ namespace OutbreakCommander.Gameplay
                 sim.RegisterHive(nest);
             }
 
-            // Modest initial outbreak guard (only 6 slow walkers during the 90s buildup phase!)
-            for (int i = 0; i < 6; i++)
+            if (spawnGuardZombies && sim.HordeManager != null)
             {
-                float zx = chosen.Center.x + Random.Range(-22f, 22f);
-                float zz = chosen.Center.y + Random.Range(-22f, 22f);
-                Vector3 zPos = new Vector3(zx, sim.MapGrid.SampleSurfaceY(new Vector3(zx, 0f, zz), false), zz);
-                sim.HordeManager.SpawnZombie(ZombieKind.Walker, zPos, sim.EvolutionManager);
+                // Modest initial outbreak guard (only 6 slow walkers during the 90s buildup phase!)
+                for (int i = 0; i < 6; i++)
+                {
+                    float zx = chosen.Center.x + Random.Range(-22f, 22f);
+                    float zz = chosen.Center.y + Random.Range(-22f, 22f);
+                    Vector3 zPos = new Vector3(zx, sim.MapGrid.SampleSurfaceY(new Vector3(zx, 0f, zz), false), zz);
+                    sim.HordeManager.SpawnZombie(ZombieKind.Walker, zPos, sim.EvolutionManager);
+                }
             }
         }
     }
