@@ -16,7 +16,8 @@ namespace OutbreakCommander.UI
         public static Sprite GetArchetypeIcon(UnitArchetype arch)
         {
             string key = $"ARCH_{(int)arch}";
-            if (Cache.TryGetValue(key, out var existing)) return existing;
+            // "existing != null" erkennt auch von Unity zerstörte Sprites (Play Mode ohne Domain-Reload).
+            if (Cache.TryGetValue(key, out var existing) && existing != null) return existing;
 
             const int N = 64;
             var pixels = InitPlate(N, new Color(0.09f, 0.12f, 0.18f, 0.94f), new Color(0.35f, 0.45f, 0.60f, 0.9f));
@@ -317,7 +318,8 @@ namespace OutbreakCommander.UI
         public static Sprite GetActionIcon(string actionKey)
         {
             string key = $"ACT_{actionKey}";
-            if (Cache.TryGetValue(key, out var existing)) return existing;
+            // "existing != null" erkennt auch von Unity zerstörte Sprites (Play Mode ohne Domain-Reload).
+            if (Cache.TryGetValue(key, out var existing) && existing != null) return existing;
 
             const int N = 64;
             var pixels = InitPlate(N, new Color(0.09f, 0.12f, 0.18f, 0.94f), new Color(0.45f, 0.55f, 0.70f, 0.9f));

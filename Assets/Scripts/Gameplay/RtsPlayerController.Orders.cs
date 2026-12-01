@@ -1,0 +1,257 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using OutbreakCommander.Audio;
+using OutbreakCommander.CameraSystem;
+using OutbreakCommander.Core;
+using OutbreakCommander.UI;
+using OutbreakCommander.Units;
+using OutbreakCommander.World;
+
+namespace OutbreakCommander.Gameplay
+{
+    /// <summary>Befehle an die ausgewählten Einheiten (von HUD und Hotkeys aufgerufen).</summary>
+    public partial class RtsPlayerController
+    {
+        public void CancelSelectedUpgrades()
+        {
+            for (int i = 0; i < SelectedUnits.Count; i++)
+                SelectedUnits[i]?.CancelUpgrade();
+        }
+
+        public void BeginBuildPlacement(UnitArchetype archetype)
+        {
+            CancelModes();
+            PendingBuildArchetype = archetype;
+            _placedInBuildChain = false;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginOverchargeTargeting()
+        {
+            CancelModes();
+            IsOverchargeTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginNukeTargeting()
+        {
+            CancelModes();
+            IsNukeTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BuildMissileWithSelected()
+        {
+            if (SelectedUnits.Count == 0) return;
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.BuildMissile,
+                TargetIds = GetSelectedIds()
+            });
+        }
+
+        public void BeginAttackMoveMode()
+        {
+            CancelModes();
+            IsAttackMoveTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginPatrolMode()
+        {
+            CancelModes();
+            IsPatrolTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginMoveMode()
+        {
+            CancelModes();
+            IsMoveTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginAssistMode()
+        {
+            CancelModes();
+            IsAssistTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginReclaimMode()
+        {
+            CancelModes();
+            IsReclaimTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginRepairMode()
+        {
+            CancelModes();
+            IsRepairTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void TogglePauseSelectedUnits()
+        {
+            if (SelectedUnits.Count == 0) return;
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.TogglePauseUnit,
+                TargetIds = GetSelectedIds()
+            });
+        }
+
+        public string GetActiveModeBannerText()
+        {
+            if (IsNukeTargeting) return "NUKE-ZIEL WÄHLEN (LINKSKLICK) · RECHTS/ESC = ABBRECHEN";
+            if (IsOverchargeTargeting) return "OVERCHARGE-ZIEL WÄHLEN (LINKSKLICK) · RECHTS/ESC = ABBRECHEN";
+            if (IsAttackMoveTargeting) return "ANGRIFFSBEWEGUNG [A]: ZIEL KLICKEN (+SHIFT FÜR KETTE)";
+            if (IsMoveTargeting) return "BEWEGUNG [M]: ZIELPUNKT KLICKEN (+SHIFT FÜR KETTE)";
+            if (IsPatrolTargeting) return "PATROUILLE [P]: PATROUILLEN-PUNKT KLICKEN";
+            if (IsAssistTargeting) return "ASSIST / GUARD [I]: ACU, TECHNIKER, FABRIK ODER BAUSTELLE ANKLICKEN!";
+            if (IsRepairTargeting) return "REPARATUR [R]: BESCHÄDIGTES OBJEKT ANKLICKEN!";
+            if (IsReclaimTargeting) return "RECLAIM [E]: BAUM, FELS ODER TRÜMMER KLICKEN (NOCHMAL E = NÄCHSTES!)";
+            return string.Empty;
+        }
+
+        public void StopSelectedUnits()
+        {
+            for (int i = 0; i < SelectedUnits.Count; i++)
+                SelectedUnits[i]?.StopAllOrders();
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void ScuttleSelectedUnits()
+        {
+            if (SelectedUnits.Count == 0) return;
+            bool anyScuttleable = SelectedUnits.Exists(u => u != null && u.IsAlive && u.Archetype != UnitArchetype.Commander);
+            if (!anyScuttleable) return;
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.ScuttleUnit,
+                TargetIds = GetSelectedIds()
+            });
+        }
+
+        public void CancelModes()
+        {
+            PendingBuildArchetype = null;
+            _placedInBuildChain = false;
+            IsOverchargeTargeting = false;
+            IsNukeTargeting = false;
+            IsAttackMoveTargeting = false;
+            IsPatrolTargeting = false;
+            IsMoveTargeting = false;
+            IsAssistTargeting = false;
+            IsReclaimTargeting = false;
+            IsRepairTargeting = false;
+            _isBuildLineDragging = false;
+            if (_placementGhost != null) _placementGhost.SetActive(false);
+            HideAdjacencyLines();
+            if (_formationPreviewLine != null) _formationPreviewLine.enabled = false;
+        }
+
+        public void QueueUnitFromSelectedFactory(UnitArchetype archetype)
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            int count = IsQueueModifierHeld(Keyboard.current) ? 5 : 1;
+            int[] ids = SelectedUnits.Count > 0 ? new[] { SelectedUnits[0].UnitId } : null;
+            for (int c = 0; c < count; c++)
+            {
+                sim.SubmitLocalCommand(new GameCommand
+                {
+                    PlayerId = MatchSimulation.LocalPlayerId,
+                    Type = CommandType.QueueUnit,
+                    TargetIds = ids,
+                    ParamInt = (int)archetype
+                });
+            }
+        }
+
+        public void UpgradeSelectedStructures()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null || SelectedUnits.Count == 0) return;
+            var ids = GetSelectedIds();
+            sim.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.UpgradeStructure,
+                TargetIds = ids
+            });
+        }
+
+        public void TriggerAcuUpgrade(AcuUpgradeType type)
+        {
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.AcuSelfUpgrade,
+                ParamInt = (int)type
+            });
+        }
+
+        public void ReclaimNearestWithSelected()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null || SelectedUnits.Count == 0) return;
+            sim.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.ReclaimNearest,
+                TargetIds = GetSelectedIds(),
+                WorldPosition = SelectedUnits[0].transform.position
+            });
+        }
+
+        public void ToggleFactoryRepeat()
+        {
+            for (int i = 0; i < SelectedUnits.Count; i++)
+            {
+                if (SelectedUnits[i].IsFactory)
+                    SelectedUnits[i].RepeatProduction = !SelectedUnits[i].RepeatProduction;
+            }
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void ToggleSelectedBridge()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null || SelectedBridge == null) return;
+            sim.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = SelectedBridge.IsIntact ? CommandType.DetonateBridge : CommandType.RebuildBridge,
+                ParamInt = SelectedBridge.BridgeId
+            });
+        }
+
+        public void EvacuateSelectedDistrict()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null || SelectedDistrict == null) return;
+            sim.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.EvacuateDistrict,
+                ParamInt = SelectedDistrict.DistrictId
+            });
+        }
+
+        public int GetHighestSelectedBuilderTier()
+        {
+            int best = 0;
+            for (int i = 0; i < SelectedUnits.Count; i++)
+                if (SelectedUnits[i] != null && SelectedUnits[i].IsAlive && !SelectedUnits[i].Stats.IsBuilding)
+                    best = Mathf.Max(best, SelectedUnits[i].EffectiveBuilderTier);
+            return best;
+        }
+    }
+}

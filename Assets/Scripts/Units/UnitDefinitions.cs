@@ -572,37 +572,37 @@ namespace OutbreakCommander.Units
 
             // --- Faction Exclusives ---
             [UnitArchetype.RavagerBunker] = new UnitStats(
-                UnitArchetype.RavagerBunker, "★ T2 Thermobar-Bunker", 2, 0, 0f, UnitDomain.Land,
+                UnitArchetype.RavagerBunker, "♦ T2 Thermobar-Bunker", 2, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 3400f, 800f, 0f, 54f, 135f, 0.48f, 7.5f, 0f,
                 175f, 6400f, 720f, 0f, 0f, 30f, 3.0f),
 
             [UnitArchetype.PercivalTank] = new UnitStats(
-                UnitArchetype.PercivalTank, "★ T3 Belagerungs-Koloss", 3, 0, 0f, UnitDomain.Land,
+                UnitArchetype.PercivalTank, "♦ T3 Belagerungs-Koloss", 3, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
                 3200f, 900f, 8.6f, 44f, 225f, 0.95f, 4.2f, 0f,
                 245f, 7800f, 980f, 0f, 0f, 0f, 2.2f),
 
             [UnitArchetype.NanoHiveStation] = new UnitStats(
-                UnitArchetype.NanoHiveStation, "★ T2 Nano-Station", 2, 2, 25f, UnitDomain.Land,
+                UnitArchetype.NanoHiveStation, "♦ T2 Nano-Station", 2, 2, 25f, UnitDomain.Land,
                 true, false, false, false,
                 900f, 0f, 0f, 36f, 0f, 99f, 0f, 0f,
                 120f, 3400f, 380f, 0f, 0f, 25f, 1.5f),
 
             [UnitArchetype.ViperSpiderBot] = new UnitStats(
-                UnitArchetype.ViperSpiderBot, "★ T2 Cyber-Stalker", 2, 0, 0f, UnitDomain.Amphibious,
+                UnitArchetype.ViperSpiderBot, "♦ T2 Cyber-Stalker", 2, 0, 0f, UnitDomain.Amphibious,
                 false, false, false, false,
                 780f, 0f, 15.5f, 34f, 64f, 0.38f, 2.0f, 0f,
                 110f, 2200f, 290f, 0f, 0f, 0f, 1.8f),
 
             [UnitArchetype.PrismHoverTank] = new UnitStats(
-                UnitArchetype.PrismHoverTank, "★ T2 Solar-Prisma", 2, 0, 0f, UnitDomain.Amphibious,
+                UnitArchetype.PrismHoverTank, "♦ T2 Solar-Prisma", 2, 0, 0f, UnitDomain.Amphibious,
                 false, false, false, false,
                 760f, 550f, 14.5f, 56f, 130f, 1.15f, 4.5f, 0f,
                 125f, 3100f, 340f, 0f, 0f, 0f, 1.8f),
 
             [UnitArchetype.SolarParagonCore] = new UnitStats(
-                UnitArchetype.SolarParagonCore, "★ T4 Paragon-Kern", 4, 0, 0f, UnitDomain.Land,
+                UnitArchetype.SolarParagonCore, "♦ T4 Paragon-Kern", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 5200f, 2500f, 0f, 0f, 0f, 99f, 0f, 0f,
                 950f, 220000f, 16000f, 2400f, 65f, 0f, 4.5f),
@@ -728,31 +728,31 @@ namespace OutbreakCommander.Units
 
             // Symmetric Faction Exclusives (v7.1)
             [UnitArchetype.SolarAegisTower] = new UnitStats(
-                UnitArchetype.SolarAegisTower, "★ T2 Aegis-Turm", 2, 0, 0f, UnitDomain.Land,
+                UnitArchetype.SolarAegisTower, "♦ T2 Aegis-Turm", 2, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 1350f, 1800f, 0f, 42f, 72f, 0.65f, 2.0f, 0f,
                 72f, 2800f, 340f, 0f, 0f, 14f, 1.9f),
 
             [UnitArchetype.BrickAssaultBot] = new UnitStats(
-                UnitArchetype.BrickAssaultBot, "★ T3 The Brick", 3, 0, 0f, UnitDomain.Amphibious,
+                UnitArchetype.BrickAssaultBot, "♦ T3 The Brick", 3, 0, 0f, UnitDomain.Amphibious,
                 false, false, false, false,
                 3400f, 0f, 10.5f, 34f, 210f, 0.72f, 2.5f, 0f,
                 145f, 6200f, 740f, 0f, 0f, 0f, 2.05f),
 
             [UnitArchetype.HarbingerHoverBot] = new UnitStats(
-                UnitArchetype.HarbingerHoverBot, "★ T3 Harbinger", 3, 0, 0f, UnitDomain.Amphibious,
+                UnitArchetype.HarbingerHoverBot, "♦ T3 Harbinger", 3, 0, 0f, UnitDomain.Amphibious,
                 false, false, false, false,
                 2450f, 1150f, 12.8f, 38f, 235f, 0.85f, 2.8f, 0f,
                 140f, 6400f, 720f, 0f, 0f, 0f, 1.95f),
 
             [UnitArchetype.ExpNovaxCenter] = new UnitStats(
-                UnitArchetype.ExpNovaxCenter, "★ T4 Novax-Orbital", 4, 0, 0f, UnitDomain.Land,
+                UnitArchetype.ExpNovaxCenter, "♦ T4 Novax-Orbital", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 6200f, 2200f, 0f, 460f, 1450f, 5.2f, 12.0f, 950f,
                 720f, 145000f, 11500f, 0f, 0f, 120f, 4.2f),
 
             [UnitArchetype.ExpScathisArty] = new UnitStats(
-                UnitArchetype.ExpScathisArty, "★ T4 Scathis-Arty", 4, 0, 0f, UnitDomain.Land,
+                UnitArchetype.ExpScathisArty, "♦ T4 Scathis-Arty", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 5400f, 1400f, 0f, 380f, 460f, 1.15f, 9.5f, 380f,
                 680f, 135000f, 11000f, 0f, 0f, 90f, 4.0f)

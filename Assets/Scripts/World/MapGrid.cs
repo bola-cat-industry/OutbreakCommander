@@ -13,7 +13,7 @@ namespace OutbreakCommander.World
     }
 
     /// <summary>
-    /// 600m x 600m 3D Archipelago Grid & BFS Flow-Field pathfinding with live Unity Terrain height sampling.
+    /// 1000m x 1000m 3D Archipelago Grid & BFS Flow-Field pathfinding with live Unity Terrain height sampling.
     /// Supports Land units, Naval warships, Amphibious/Hover units, and dynamic Bridge demolitions.
     /// </summary>
     public sealed class MapGrid

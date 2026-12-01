@@ -54,7 +54,8 @@ namespace OutbreakCommander.UI
     /// </summary>
     public static class StrategicIconAtlas
     {
-        private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+        // Zahlen-Schlüssel statt Text: GetOrBuild läuft für jedes Icon in jedem Bild.
+        private static readonly Dictionary<int, Sprite> Cache = new Dictionary<int, Sprite>();
         private static Sprite _nukeMissileSprite;
 
         public static Sprite GetUnitIcon(UnitArchetype archetype, int tier)
@@ -285,8 +286,9 @@ namespace OutbreakCommander.UI
 
         private static Sprite GetOrBuild(StrategicShape shape, StrategicRole role, int tier)
         {
-            string key = $"V2_{shape}_{role}_{tier}";
-            if (Cache.TryGetValue(key, out var existing)) return existing;
+            int key = ((int)shape << 16) | ((int)role << 8) | (tier & 0xFF);
+            // "existing != null" erkennt auch von Unity zerstörte Sprites (Play Mode ohne Domain-Reload).
+            if (Cache.TryGetValue(key, out var existing) && existing != null) return existing;
 
             const int N = 48;
             var tex = new Texture2D(N, N, TextureFormat.RGBA32, false)

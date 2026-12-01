@@ -5,7 +5,7 @@ using OutbreakCommander.Core;
 namespace OutbreakCommander.World
 {
     /// <summary>
-    /// Generates a true 600m x 600m Unity 3D Terrain Archipelago with organic rolling hills,
+    /// Generates a true 1000m x 1000m Unity 3D Terrain Archipelago with organic rolling hills,
     /// sandy coastlines, rocky cliffs, deep ocean water, 3D pine/canopy forests, and reclaimable rocks
     /// inspired by classic Supreme Commander maps (e.g. Seton's Clutch / Finn's Revenge).
     /// </summary>

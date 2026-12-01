@@ -1,0 +1,328 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using OutbreakCommander.Audio;
+using OutbreakCommander.CameraSystem;
+using OutbreakCommander.Core;
+using OutbreakCommander.UI;
+using OutbreakCommander.Units;
+using OutbreakCommander.World;
+
+namespace OutbreakCommander.Gameplay
+{
+    /// <summary>Auswahl von Einheiten: Klick, Rahmen, Schnellwahl (ACU, Techniker, Fabriken, Armee) und Filter.</summary>
+    public partial class RtsPlayerController
+    {
+        public void SelectCommander()
+        {
+            CancelModes();
+            var sim = MatchSimulation.Instance;
+            if (sim == null || sim.LocalCommander == null || !sim.LocalCommander.IsAlive) return;
+            ClearSelection();
+            AddSelected(sim.LocalCommander);
+            StrategicCameraController.Instance?.FocusOn(sim.LocalCommander.transform.position, 68f);
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public int CountIdleEngineers()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return 0;
+            int count = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander) count++;
+            }
+            return count;
+        }
+
+        public int CountIdleFactories()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return 0;
+            int count = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsIdleFactory) count++;
+            }
+            return count;
+        }
+
+        public void SelectIdleEngineer()
+        {
+            CancelModes();
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            var idle = new List<UnitActor>();
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander) idle.Add(u);
+            }
+            if (idle.Count > 0)
+            {
+                var pick = idle[_idleEngCycleIndex % idle.Count];
+                _idleEngCycleIndex++;
+                ClearSelection();
+                AddSelected(pick);
+                StrategicCameraController.Instance?.FocusOn(pick.transform.position, 58f);
+                SynthAudioManager.Instance?.PlayUiClick();
+                return;
+            }
+            SelectCommander();
+        }
+
+        public void SelectIdleFactory()
+        {
+            CancelModes();
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            var idle = new List<UnitActor>();
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsIdleFactory) idle.Add(u);
+            }
+            if (idle.Count > 0)
+            {
+                var pick = idle[_idleFacCycleIndex % idle.Count];
+                _idleFacCycleIndex++;
+                ClearSelection();
+                AddSelected(pick);
+                StrategicCameraController.Instance?.FocusOn(pick.transform.position, 64f);
+                SynthAudioManager.Instance?.PlayUiClick();
+            }
+        }
+
+        public void SelectAllCombatUnits()
+        {
+            CancelModes();
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            ClearSelection();
+            Vector3 avg = Vector3.zero;
+            int count = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsAlive && u.IsConstructed && u.PlayerId == MatchSimulation.LocalPlayerId && !u.Stats.IsBuilding && !u.Stats.CanBuild && u.Stats.AttackDamage > 0f)
+                {
+                    AddSelected(u);
+                    avg += u.transform.position;
+                    count++;
+                }
+            }
+            if (count > 0)
+            {
+                StrategicCameraController.Instance?.FocusOn(avg / count, 95f);
+                SynthAudioManager.Instance?.PlayUiClick();
+            }
+            else
+            {
+                SelectCommander();
+            }
+        }
+
+        private int SelectUnitsWhere(System.Predicate<UnitActor> predicate, bool focusAverage = true)
+        {
+            CancelModes();
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return 0;
+            var matches = new List<UnitActor>();
+            Vector3 avg = Vector3.zero;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsAlive && u.IsConstructed && u.PlayerId == MatchSimulation.LocalPlayerId && predicate(u))
+                {
+                    matches.Add(u);
+                    avg += u.transform.position;
+                }
+            }
+            if (matches.Count == 0) return 0;
+            ClearSelection();
+            for (int i = 0; i < matches.Count; i++) AddSelected(matches[i]);
+            if (focusAverage)
+                StrategicCameraController.Instance?.FocusOn(avg / matches.Count, 85f);
+            SynthAudioManager.Instance?.PlayUiClick();
+            return matches.Count;
+        }
+
+        public int SelectAllAirUnits() => SelectUnitsWhere(u => u.Stats.IsAir && !u.Stats.IsBuilding);
+        public int SelectAllLandUnits() => SelectUnitsWhere(u => !u.Stats.IsBuilding && !u.Stats.IsAir && !u.Stats.IsNaval && !u.Stats.CanBuild && u.Stats.AttackDamage > 0f);
+        public int SelectAllNavalUnits() => SelectUnitsWhere(u => u.Stats.IsNaval && !u.Stats.IsBuilding);
+        public int SelectAllEngineers() => SelectUnitsWhere(u => u.Stats.CanBuild && !u.Stats.IsBuilding && u.Archetype != UnitArchetype.Commander);
+        public int SelectAllOnScreenUnits()
+        {
+            var cam = Camera.main;
+            if (cam == null) return 0;
+            return SelectUnitsWhere(u =>
+            {
+                if (u.Stats.IsBuilding) return false;
+                Vector3 vp = cam.WorldToViewportPoint(u.transform.position);
+                return vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f;
+            }, focusAverage: false);
+        }
+
+        public void FilterSelectionToArchetype(UnitArchetype archetype, bool removeInstead)
+        {
+            if (removeInstead)
+            {
+                for (int i = SelectedUnits.Count - 1; i >= 0; i--)
+                {
+                    if (SelectedUnits[i].Archetype == archetype)
+                    {
+                        SelectedUnits[i].SetSelected(false);
+                        SelectedUnits.RemoveAt(i);
+                    }
+                }
+            }
+            else
+            {
+                for (int i = SelectedUnits.Count - 1; i >= 0; i--)
+                {
+                    if (SelectedUnits[i].Archetype != archetype)
+                    {
+                        SelectedUnits[i].SetSelected(false);
+                        SelectedUnits.RemoveAt(i);
+                    }
+                }
+            }
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        private void SelectSingleAt(Vector2 screenPos, bool additive)
+        {
+            var cam = Camera.main;
+            var sim = MatchSimulation.Instance;
+            if (cam == null) return;
+            if (!additive) ClearSelection();
+
+            var ray = cam.ScreenPointToRay(screenPos);
+            if (Physics.Raycast(ray, out var hit, 2400f))
+            {
+                var unit = hit.collider.GetComponentInParent<UnitActor>();
+                if (unit != null && unit.IsAlive && unit.PlayerId == MatchSimulation.LocalPlayerId)
+                {
+                    // Double-click selects all visible units of the same Archetype (SupCom classic!)
+                    bool isDoubleClick = _lastClickedUnit == unit && (Time.unscaledTime - _lastClickTime) < 0.35f;
+                    _lastClickedUnit = unit;
+                    _lastClickTime = Time.unscaledTime;
+
+                    if (isDoubleClick && sim != null)
+                    {
+                        for (int i = 0; i < sim.Units.Count; i++)
+                        {
+                            var u = sim.Units[i];
+                            if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId || u.Archetype != unit.Archetype) continue;
+                            Vector3 vp = cam.WorldToViewportPoint(u.transform.position);
+                            if (vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f)
+                                AddSelected(u);
+                        }
+                    }
+                    else
+                    {
+                        AddSelected(unit);
+                    }
+                    SynthAudioManager.Instance?.PlayUiClick();
+                    return;
+                }
+
+                var bridge = hit.collider.GetComponentInParent<BridgeStructure>();
+                if (bridge != null) { SelectedBridge = bridge; SynthAudioManager.Instance?.PlayUiClick(); return; }
+
+                var district = hit.collider.GetComponentInParent<CityDistrict>();
+                if (district != null) { SelectedDistrict = district; SynthAudioManager.Instance?.PlayUiClick(); return; }
+            }
+
+            // 2D Screen-Space Strategic Icon Fallback Selection (makes zoomed-out SupCom Icons clickable!)
+            if (sim != null)
+            {
+                UnitActor iconPick = null;
+                float bestDistSqr = 22f * 22f;
+                for (int i = 0; i < sim.Units.Count; i++)
+                {
+                    var u = sim.Units[i];
+                    if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId) continue;
+                    Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * 2f);
+                    if (sp.z <= 0f) continue;
+                    float dSqr = (new Vector2(sp.x, sp.y) - screenPos).sqrMagnitude;
+                    if (dSqr < bestDistSqr)
+                    {
+                        bestDistSqr = dSqr;
+                        iconPick = u;
+                    }
+                }
+                if (iconPick != null)
+                {
+                    AddSelected(iconPick);
+                    SynthAudioManager.Instance?.PlayUiClick();
+                }
+            }
+        }
+
+        private void SelectInBox(Vector2 start, Vector2 end, bool additive)
+        {
+            var cam = Camera.main;
+            var sim = MatchSimulation.Instance;
+            if (cam == null || sim == null) return;
+            if (!additive) ClearSelection();
+
+            Rect rect = Rect.MinMaxRect(Mathf.Min(start.x, end.x), Mathf.Min(start.y, end.y), Mathf.Max(start.x, end.x), Mathf.Max(start.y, end.y));
+            bool foundMobile = false;
+            var candidates = new List<UnitActor>();
+
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId) continue;
+                Vector3 sp = cam.WorldToScreenPoint(u.transform.position);
+                if (sp.z > 0f && rect.Contains(new Vector2(sp.x, sp.y)))
+                {
+                    candidates.Add(u);
+                    if (!u.Stats.IsBuilding) foundMobile = true;
+                }
+            }
+
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                if (foundMobile && candidates[i].Stats.IsBuilding) continue;
+                AddSelected(candidates[i]);
+            }
+
+            if (SelectedUnits.Count > 0) SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        private int[] GetSelectedIds()
+        {
+            var ids = new int[SelectedUnits.Count];
+            for (int i = 0; i < SelectedUnits.Count; i++) ids[i] = SelectedUnits[i].UnitId;
+            return ids;
+        }
+
+        private void ClearSelection()
+        {
+            for (int i = 0; i < SelectedUnits.Count; i++)
+                if (SelectedUnits[i] != null) SelectedUnits[i].SetSelected(false);
+            SelectedUnits.Clear();
+            SelectedBridge = null;
+            SelectedDistrict = null;
+        }
+
+        private void AddSelected(UnitActor unit)
+        {
+            if (unit == null || SelectedUnits.Contains(unit)) return;
+            SelectedUnits.Add(unit);
+            unit.SetSelected(true);
+        }
+
+        private void PruneDeadSelections()
+        {
+            for (int i = SelectedUnits.Count - 1; i >= 0; i--)
+                if (SelectedUnits[i] == null || !SelectedUnits[i].IsAlive) SelectedUnits.RemoveAt(i);
+        }
+    }
+}

@@ -1,0 +1,205 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
+using OutbreakCommander.Audio;
+using OutbreakCommander.CameraSystem;
+using OutbreakCommander.Core;
+using OutbreakCommander.Gameplay;
+using OutbreakCommander.Networking;
+using OutbreakCommander.Units;
+using OutbreakCommander.World;
+using OutbreakCommander.Zombies;
+
+namespace OutbreakCommander.UI
+{
+    /// <summary>Taktische Minimap und Schnellwahl-Leiste (ACU, Armee, untätige Techniker/Fabriken).</summary>
+    public partial class GameHudController
+    {
+        // Interactive 1000m Minimap + Quick-Finder Bar
+        private UnityEngine.UI.RawImage _minimapImage;
+        private Texture2D _minimapTex;
+        private Color32[] _minimapPixels;
+        private float _minimapRefreshTimer;
+        private TextMeshProUGUI _idleTechBtnText;
+        private UnityEngine.UI.Image _idleTechBtnImg;
+        private TextMeshProUGUI _idleFacBtnText;
+        private UnityEngine.UI.Image _idleFacBtnImg;
+        private TextMeshProUGUI _acuBtnText;
+        private UnityEngine.UI.Image _acuBtnImg;
+        private TextMeshProUGUI _iconsToggleText;
+        private UnityEngine.UI.Image _iconsToggleImg;
+        public bool AlwaysShowStrategicIcons { get; set; } = true;
+        private void BuildTacticalMinimap(RectTransform hudRect)
+        {
+            // QUICK-FINDER BAR right above the 1000m Minimap!
+            var finderPanel = CreatePanel("QuickFinderBar", hudRect, Palette.UiPanel, Palette.UiBorder);
+            finderPanel.anchorMin = new Vector2(1f, 0f);
+            finderPanel.anchorMax = new Vector2(1f, 0f);
+            finderPanel.pivot = new Vector2(1f, 0f);
+            finderPanel.anchoredPosition = new Vector2(-14f, 450f);
+            finderPanel.sizeDelta = new Vector2(236f, 68f);
+
+            var acuBtn = CreateButton(finderPanel, "FindAcuBtn", "ACU [,]", Palette.PlayerDark, Palette.PlayerPrimary, () => RtsPlayerController.Instance?.SelectCommander());
+            PlaceButton(acuBtn, new Vector2(6f, 36f), new Vector2(108f, 26f));
+            _acuBtnImg = acuBtn.GetComponent<UnityEngine.UI.Image>();
+            _acuBtnText = acuBtn.GetComponentInChildren<TextMeshProUGUI>();
+            if (_acuBtnText != null) { _acuBtnText.enableAutoSizing = true; _acuBtnText.fontSizeMin = 8.5f; _acuBtnText.fontSizeMax = 11.5f; }
+
+            var armyBtn = CreateButton(finderPanel, "FindArmyBtn", "ARMEE [TAB]", Palette.PlayerDark, Palette.UiTextLight, () => RtsPlayerController.Instance?.SelectAllCombatUnits());
+            PlaceButton(armyBtn, new Vector2(122f, 36f), new Vector2(108f, 26f));
+
+            var idleTechBtn = CreateButton(finderPanel, "FindIdleTechBtn", "IDLE TECH [.] (0)", Palette.PlayerDark, Palette.AlloyAccent, () => RtsPlayerController.Instance?.SelectIdleEngineer());
+            PlaceButton(idleTechBtn, new Vector2(6f, 6f), new Vector2(108f, 26f));
+            _idleTechBtnImg = idleTechBtn.GetComponent<UnityEngine.UI.Image>();
+            _idleTechBtnText = idleTechBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+            var idleFacBtn = CreateButton(finderPanel, "FindIdleFacBtn", "IDLE FAB [/] (0)", Palette.PlayerDark, Palette.EnergyAccent, () => RtsPlayerController.Instance?.SelectIdleFactory());
+            PlaceButton(idleFacBtn, new Vector2(122f, 6f), new Vector2(108f, 26f));
+            _idleFacBtnImg = idleFacBtn.GetComponent<UnityEngine.UI.Image>();
+            _idleFacBtnText = idleFacBtn.GetComponentInChildren<TextMeshProUGUI>();
+
+            var mapPanel = CreatePanel("TacticalMinimap", hudRect, Palette.ShadowDeep, Palette.PlayerPrimary);
+            mapPanel.anchorMin = new Vector2(1f, 0f);
+            mapPanel.anchorMax = new Vector2(1f, 0f);
+            mapPanel.pivot = new Vector2(1f, 0f);
+            mapPanel.anchoredPosition = new Vector2(-14f, 200f);
+            mapPanel.sizeDelta = new Vector2(236f, 244f);
+
+            CreateLabel(mapPanel, "MapTitle", new Vector2(8f, -4f), new Vector2(220f, 20f), "1000m KONTINENT-RADAR (KLICK)", 11, Palette.UiTextMuted, TextAlignmentOptions.Center);
+
+            var rawGo = new GameObject("MinimapImage");
+            var rRect = rawGo.AddComponent<RectTransform>();
+            rRect.SetParent(mapPanel, false);
+            rRect.anchorMin = new Vector2(0.5f, 0f);
+            rRect.anchorMax = new Vector2(0.5f, 0f);
+            rRect.pivot = new Vector2(0.5f, 0f);
+            rRect.anchoredPosition = new Vector2(0f, 8f);
+            rRect.sizeDelta = new Vector2(216f, 216f);
+
+            _minimapImage = rawGo.AddComponent<UnityEngine.UI.RawImage>();
+            _minimapTex = new Texture2D(250, 250, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
+            _minimapPixels = new Color32[250 * 250];
+            _minimapImage.texture = _minimapTex;
+
+            var trigger = rawGo.AddComponent<EventTrigger>();
+            var entry = new EventTrigger.Entry { eventID = EventTriggerType.PointerDown };
+            entry.callback.AddListener(ev =>
+            {
+                var pe = ev as PointerEventData;
+                if (pe != null && RectTransformUtility.ScreenPointToLocalPointInRectangle(rRect, pe.position, pe.pressEventCamera, out var local))
+                {
+                    float nx = Mathf.Clamp01((local.x / rRect.rect.width) + 0.5f);
+                    float nz = Mathf.Clamp01((local.y / rRect.rect.height) + 0.5f);
+                    float half = TerrainBuilder2120.MapSize * 0.5f;
+                    Vector3 world = new Vector3(Mathf.Lerp(-half, half, nx), 0f, Mathf.Lerp(-half, half, nz));
+                    StrategicCameraController.Instance?.FocusOn(world);
+                }
+            });
+            trigger.triggers.Add(entry);
+        }
+
+        private void RefreshMinimapTexture()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null || _minimapTex == null) return;
+            var grid = sim.MapGrid;
+            int w = grid.Width;
+            int h = grid.Height;
+
+            Color32 cOcean = Palette.OceanDeep;
+            Color32 cLand = Palette.GroundPark;
+            Color32 cBridge = Palette.BridgeDeck;
+            Color32 cBlown = Palette.UiDanger;
+
+            for (int z = 0; z < h; z++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    var t = grid.GetCell(x, z);
+                    _minimapPixels[z * w + x] = t switch
+                    {
+                        CellTerrain.Land => cLand,
+                        CellTerrain.Road => cLand,
+                        CellTerrain.BridgeIntact => cBridge,
+                        CellTerrain.BridgeDestroyed => cBlown,
+                        _ => cOcean
+                    };
+                }
+            }
+
+            void Dot(Vector3 pos, Color32 col, int r)
+            {
+                var c = grid.WorldToCell(pos);
+                for (int dz = -r; dz <= r; dz++)
+                    for (int dx = -r; dx <= r; dx++)
+                        if (grid.InBounds(c.x + dx, c.y + dz))
+                            _minimapPixels[(c.y + dz) * w + (c.x + dx)] = col;
+            }
+
+            Color32 cMass = Palette.AlloyAccent;
+            for (int i = 0; i < sim.AlloyDeposits.Count; i++)
+                if (!sim.AlloyDeposits[i].IsClaimed) Dot(sim.AlloyDeposits[i].transform.position, cMass, 2);
+
+            for (int i = 0; i < sim.Districts.Count; i++)
+                Dot(sim.Districts[i].transform.position, sim.Districts[i].IsFallen ? (Color32)Palette.UiDanger : (Color32)Palette.CivilianAccent, 3);
+
+            Color32 cPlayer = sim.LocalFaction.PrimaryColor;
+            for (int i = 0; i < sim.Units.Count; i++)
+                if (sim.Units[i] != null && sim.Units[i].IsAlive)
+                    Dot(sim.Units[i].transform.position, sim.Units[i].Archetype == UnitArchetype.Commander ? (Color32)Palette.EnergyAccent : cPlayer, sim.Units[i].Stats.IsExperimental ? 3 : 2);
+
+            Color32 cZombie = Palette.ZombieRunner;
+            var zs = sim.HordeManager?.ActiveZombies;
+            if (zs != null)
+                for (int i = 0; i < zs.Count; i++) Dot(zs[i].Position, cZombie, 1);
+
+            Color32 cHive = Palette.HiveCore;
+            for (int i = 0; i < sim.Hives.Count; i++)
+                if (sim.Hives[i] != null && sim.Hives[i].IsAlive)
+                    Dot(sim.Hives[i].transform.position, cHive, sim.Hives[i].IsPrimary ? 4 : 3);
+
+            // Blinking Red Cross on Minimap when a Breed Spore-Nuke is inbound!
+            var smm = StrategicMissileManager.Instance;
+            if (smm != null && smm.HasIncomingBreedNuke && (Mathf.FloorToInt(Time.unscaledTime * 4f) % 2 == 0))
+                Dot(smm.IncomingImpactPos, Palette.UiDanger, 5);
+
+            _minimapTex.SetPixels32(_minimapPixels);
+            _minimapTex.Apply(false);
+        }
+
+        private void UpdateQuickFinderBadges()
+        {
+            var ctrl = RtsPlayerController.Instance;
+            var sim = MatchSimulation.Instance;
+            if (ctrl == null) return;
+            int idleEng = ctrl.CountIdleEngineers();
+            int idleFac = ctrl.CountIdleFactories();
+
+            if (_acuBtnText != null && sim != null && sim.LocalCommander != null && sim.LocalCommander.IsAlive)
+            {
+                int bq = sim.LocalCommander.ActiveBuildOrderCount;
+                _acuBtnText.text = bq > 0 ? $"ACU [,] BAU ({bq})" : (sim.LocalCommander.IsUpgrading ? "ACU [,] UPGR." : "ACU [,]");
+                _acuBtnImg.color = bq > 0 ? Palette.CivilianAccent : Palette.PlayerDark;
+                _acuBtnText.color = bq > 0 ? Palette.ShadowDeep : Palette.PlayerPrimary;
+            }
+
+            if (_idleTechBtnText != null)
+            {
+                _idleTechBtnText.text = $"IDLE TECH [.] ({idleEng})";
+                _idleTechBtnImg.color = idleEng > 0 ? Palette.AlloyAccent : Palette.PlayerDark;
+                _idleTechBtnText.color = idleEng > 0 ? Palette.ShadowDeep : Palette.AlloyAccent;
+            }
+            if (_idleFacBtnText != null)
+            {
+                _idleFacBtnText.text = $"IDLE FAB [/] ({idleFac})";
+                _idleFacBtnImg.color = idleFac > 0 ? Palette.EnergyAccent : Palette.PlayerDark;
+                _idleFacBtnText.color = idleFac > 0 ? Palette.ShadowDeep : Palette.EnergyAccent;
+            }
+        }
+    }
+}

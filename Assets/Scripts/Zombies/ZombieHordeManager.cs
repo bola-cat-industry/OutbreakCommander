@@ -147,19 +147,26 @@ namespace OutbreakCommander.Zombies
             }
         }
 
+        // Wiederverwendete Puffer für den Client-Abgleich (7× pro Sekunde)
+        private readonly Dictionary<int, ZombieEntity> _netZombieIndex = new Dictionary<int, ZombieEntity>();
+        private readonly HashSet<int> _netKeepIds = new HashSet<int>();
+
         public void ApplyNetworkSnapshot(int[] ids, byte[] kinds, Vector3[] positions, byte[] hpRatios)
         {
             int n = ids != null ? ids.Length : 0;
-            var keep = new HashSet<int>();
+
+            // Vorhandene Zombies einmal nach ID indizieren statt für jeden Eintrag die Liste zu durchsuchen.
+            var byId = _netZombieIndex;
+            byId.Clear();
+            for (int k = 0; k < _zombies.Count; k++) byId[_zombies[k].ZombieId] = _zombies[k];
+            var keep = _netKeepIds;
+            keep.Clear();
+
             for (int i = 0; i < n; i++)
             {
                 int id = ids[i];
                 keep.Add(id);
-                ZombieEntity found = null;
-                for (int k = 0; k < _zombies.Count; k++)
-                {
-                    if (_zombies[k].ZombieId == id) { found = _zombies[k]; break; }
-                }
+                byId.TryGetValue(id, out ZombieEntity found);
                 var kind = (ZombieKind)kinds[i];
                 if (found == null)
                 {

@@ -12,7 +12,7 @@ using OutbreakCommander.Zombies;
 namespace OutbreakCommander.Gameplay
 {
     /// <summary>
-    /// Bootstraps the massive 600m x 600m 3D Terrain Archipelago (v3.0):
+    /// Bootstraps the massive 1000m x 1000m 3D Terrain Archipelago (v3.0):
     /// Real Unity 3D Terrain with rolling hills, beaches, cliffs, ~260 3D forest trees, ~84 reclaimable rocks,
     /// 4 long destructible Sea-Bridges, 20 Mass Extraction Deposits, 5 City Sectors,
     /// Fixed T1 ACU Player Spawn, and Random Breed Outbreak with guaranteed >= 280m safe distance!
