@@ -1,0 +1,374 @@
+using System.Collections.Generic;
+using UnityEngine;
+using OutbreakCommander.Units;
+
+namespace OutbreakCommander.UI
+{
+    /// <summary>
+    /// Procedural 64x64 Miniature UI Card & Build-Queue Icon Atlas (crisp high-contrast silhouettes):
+    /// Gives every structure, factory, unit, and tactical action button a distinct visual silhouette
+    /// in the compact bottom HUD deck and Build-Order Queue Strip!
+    /// </summary>
+    public static class BuildCardIconAtlas
+    {
+        private static readonly Dictionary<string, Sprite> Cache = new Dictionary<string, Sprite>();
+
+        public static Sprite GetArchetypeIcon(UnitArchetype arch)
+        {
+            string key = $"ARCH_{(int)arch}";
+            if (Cache.TryGetValue(key, out var existing)) return existing;
+
+            const int N = 64;
+            var pixels = InitPlate(N, new Color(0.09f, 0.12f, 0.18f, 0.94f), new Color(0.35f, 0.45f, 0.60f, 0.9f));
+            Color hi = new Color(1f, 1f, 1f, 1f);
+            Color mid = new Color(0.74f, 0.84f, 0.95f, 1f);
+            Color dark = new Color(0.24f, 0.30f, 0.40f, 1f);
+
+            switch (arch)
+            {
+                case UnitArchetype.AlloyExtractor:
+                    FillRect(pixels, N, 14, 10, 50, 18, mid);
+                    FillRect(pixels, N, 20, 18, 44, 28, dark);
+                    FillRect(pixels, N, 26, 28, 38, 52, hi); // Drill rig tower
+                    FillRect(pixels, N, 18, 42, 46, 47, hi); // Crossbeam
+                    FillRect(pixels, N, 29, 10, 35, 28, hi); // Core shaft
+                    break;
+
+                case UnitArchetype.PowerGenerator:
+                    FillRect(pixels, N, 16, 12, 48, 22, dark);
+                    FillRect(pixels, N, 20, 22, 27, 48, hi);
+                    FillRect(pixels, N, 37, 22, 44, 48, hi);
+                    FillRect(pixels, N, 28, 30, 36, 38, mid);
+                    break;
+
+                case UnitArchetype.PowerGeneratorT2:
+                    FillRect(pixels, N, 12, 12, 52, 22, dark);
+                    FillRect(pixels, N, 16, 22, 24, 52, hi);
+                    FillRect(pixels, N, 28, 22, 36, 52, hi);
+                    FillRect(pixels, N, 40, 22, 48, 52, hi);
+                    FillRect(pixels, N, 14, 34, 50, 39, mid);
+                    break;
+
+                case UnitArchetype.PowerGeneratorT3:
+                    DrawDisc(pixels, N, 32f, 32f, 20f, mid);
+                    DrawDisc(pixels, N, 32f, 32f, 14f, dark);
+                    DrawDisc(pixels, N, 32f, 32f, 8f, hi);
+                    FillRect(pixels, N, 8, 30, 56, 34, hi);
+                    FillRect(pixels, N, 30, 8, 34, 56, hi);
+                    break;
+
+                case UnitArchetype.MassStorage:
+                    FillRect(pixels, N, 12, 14, 29, 48, hi);
+                    FillRect(pixels, N, 35, 14, 52, 48, hi);
+                    FillRect(pixels, N, 16, 20, 25, 42, mid);
+                    FillRect(pixels, N, 39, 20, 48, 42, mid);
+                    FillRect(pixels, N, 10, 10, 54, 15, dark);
+                    break;
+
+                case UnitArchetype.EnergyStorage:
+                    DrawDisc(pixels, N, 22f, 32f, 12f, hi);
+                    DrawDisc(pixels, N, 42f, 32f, 12f, hi);
+                    DrawDisc(pixels, N, 22f, 32f, 6f, dark);
+                    DrawDisc(pixels, N, 42f, 32f, 6f, dark);
+                    FillRect(pixels, N, 18, 12, 46, 17, mid);
+                    break;
+
+                case UnitArchetype.LandFactory:
+                    FillRect(pixels, N, 10, 12, 54, 22, dark);
+                    FillRect(pixels, N, 10, 22, 18, 50, hi);
+                    FillRect(pixels, N, 46, 22, 54, 50, hi);
+                    FillRect(pixels, N, 12, 46, 52, 52, hi); // Gantry roof
+                    FillRect(pixels, N, 23, 20, 41, 32, mid); // Tank chassis inside
+                    FillRect(pixels, N, 32, 27, 45, 30, hi);  // Barrel
+                    break;
+
+                case UnitArchetype.AirFactory:
+                    FillRect(pixels, N, 10, 12, 54, 18, mid); // Runway apron
+                    FillRect(pixels, N, 10, 18, 17, 48, hi);
+                    FillRect(pixels, N, 47, 18, 54, 48, hi);
+                    FillRect(pixels, N, 12, 44, 52, 50, hi);
+                    DrawTriangle(pixels, N, 32, 38, 22, 22, 42, 22, mid); // Wing silhouette
+                    break;
+
+                case UnitArchetype.NavalShipyard:
+                    FillRect(pixels, N, 10, 14, 54, 20, dark);
+                    FillRect(pixels, N, 12, 16, 19, 50, hi);
+                    FillRect(pixels, N, 45, 16, 52, 50, hi);
+                    FillRect(pixels, N, 14, 44, 50, 49, hi);
+                    DrawTrapezoidHull(pixels, N, 32, 22, 18, 10, mid); // Ship hull inside dock
+                    break;
+
+                case UnitArchetype.DefenseTurret:
+                    FillRect(pixels, N, 16, 12, 48, 22, dark);
+                    FillRect(pixels, N, 20, 22, 42, 38, hi);
+                    FillRect(pixels, N, 34, 30, 56, 35, hi); // Twin horizontal cannon
+                    FillRect(pixels, N, 34, 25, 53, 28, mid);
+                    break;
+
+                case UnitArchetype.AntiAirTurret:
+                    FillRect(pixels, N, 16, 12, 48, 22, dark);
+                    FillRect(pixels, N, 22, 22, 42, 34, mid);
+                    DrawThickLine(pixels, N, 28, 32, 18, 52, 3, hi);
+                    DrawThickLine(pixels, N, 36, 32, 46, 52, 3, hi);
+                    break;
+
+                case UnitArchetype.TorpedoLauncher:
+                    FillRect(pixels, N, 10, 14, 54, 20, dark);
+                    FillRect(pixels, N, 22, 22, 42, 38, hi);
+                    FillRect(pixels, N, 14, 30, 52, 34, mid); // Torpedo tube
+                    DrawTriangle(pixels, N, 56, 32, 46, 26, 46, 38, hi);
+                    break;
+
+                case UnitArchetype.ShieldGenerator:
+                case UnitArchetype.ShieldGeneratorT3:
+                    DrawArc(pixels, N, 32f, 20f, arch == UnitArchetype.ShieldGeneratorT3 ? 24f : 20f, 3.2f, hi);
+                    FillRect(pixels, N, 22, 12, 42, 24, mid);
+                    FillRect(pixels, N, 28, 24, 36, 38, hi);
+                    break;
+
+                case UnitArchetype.BioScanner:
+                    FillRect(pixels, N, 26, 12, 38, 30, mid);
+                    DrawArc(pixels, N, 32f, 32f, 18f, 3f, hi);
+                    DrawDisc(pixels, N, 32f, 38f, 5f, hi);
+                    break;
+
+                case UnitArchetype.NukeSilo:
+                    FillRect(pixels, N, 12, 12, 52, 24, dark);
+                    FillRect(pixels, N, 26, 20, 38, 46, hi); // Warhead body
+                    DrawTriangle(pixels, N, 32, 56, 25, 45, 39, 45, hi); // Nose cone
+                    FillRect(pixels, N, 18, 16, 26, 28, mid);
+                    FillRect(pixels, N, 38, 16, 46, 28, mid);
+                    break;
+
+                case UnitArchetype.AntiNukeDefense:
+                    DrawArc(pixels, N, 32f, 16f, 22f, 2.5f, mid);
+                    DrawThickLine(pixels, N, 20, 16, 36, 46, 3, hi); // Interceptor launching upward
+                    DrawTriangle(pixels, N, 38, 52, 31, 44, 42, 42, hi);
+                    break;
+
+                case UnitArchetype.Pioneer:
+                case UnitArchetype.EngineerT2:
+                case UnitArchetype.EngineerT3:
+                    FillRect(pixels, N, 16, 14, 48, 24, mid);
+                    FillRect(pixels, N, 24, 24, 40, 38, hi);
+                    DrawThickLine(pixels, N, 36, 34, 50, 48, 3, hi); // Crane arm
+                    FillRect(pixels, N, 46, 38, 52, 48, mid);
+                    break;
+
+                case UnitArchetype.RifleSquad:
+                    FillRect(pixels, N, 16, 14, 24, 32, hi);
+                    FillRect(pixels, N, 28, 18, 36, 38, hi);
+                    FillRect(pixels, N, 40, 14, 48, 32, hi);
+                    FillRect(pixels, N, 14, 34, 50, 40, mid);
+                    break;
+
+                case UnitArchetype.LightTank:
+                case UnitArchetype.FlameTank:
+                    FillRect(pixels, N, 12, 16, 46, 28, mid); // Treads/Hull
+                    FillRect(pixels, N, 20, 28, 38, 38, hi);  // Turret
+                    FillRect(pixels, N, 36, 31, 55, 35, hi);  // Barrel
+                    break;
+
+                case UnitArchetype.SiegeMech:
+                case UnitArchetype.ExpTitanAegis:
+                case UnitArchetype.ExpArachnoKraken:
+                    FillRect(pixels, N, 18, 12, 26, 28, mid);
+                    FillRect(pixels, N, 38, 12, 46, 28, mid);
+                    FillRect(pixels, N, 18, 28, 46, 46, hi);  // Heavy torso
+                    FillRect(pixels, N, 44, 34, 56, 39, hi);  // Shoulder cannon
+                    FillRect(pixels, N, 8, 34, 20, 39, hi);
+                    break;
+
+                case UnitArchetype.MobileArtillery:
+                case UnitArchetype.ExpHellfire:
+                case UnitArchetype.ExpArtillery:
+                    FillRect(pixels, N, 14, 14, 48, 24, mid);
+                    FillRect(pixels, N, 20, 24, 36, 36, hi);
+                    DrawThickLine(pixels, N, 26, 32, 54, 52, 4, hi); // Long siege barrel
+                    break;
+
+                case UnitArchetype.ScoutDrone:
+                    DrawTriangle(pixels, N, 32, 52, 14, 16, 50, 16, hi);
+                    FillRect(pixels, N, 28, 22, 36, 36, mid);
+                    break;
+
+                case UnitArchetype.Gunship:
+                case UnitArchetype.ExpValkyrie:
+                    FillRect(pixels, N, 10, 32, 54, 38, hi); // Wide rotor/wings
+                    FillRect(pixels, N, 26, 16, 38, 48, mid);
+                    DrawTriangle(pixels, N, 32, 54, 24, 40, 40, 40, hi);
+                    break;
+
+                case UnitArchetype.PlasmaBomber:
+                    DrawTriangle(pixels, N, 32, 52, 8, 20, 56, 20, hi);
+                    DrawDisc(pixels, N, 32f, 24f, 6f, mid); // Bomb core
+                    break;
+
+                case UnitArchetype.PatrolBoat:
+                case UnitArchetype.MissileFrigate:
+                case UnitArchetype.BattleCruiser:
+                    DrawTrapezoidHull(pixels, N, 32, 20, 22, 12, mid);
+                    FillRect(pixels, N, 24, 30, 40, 42, hi);
+                    FillRect(pixels, N, 30, 42, 35, 52, hi);
+                    break;
+
+                default:
+                    DrawDisc(pixels, N, 32f, 32f, 16f, hi);
+                    break;
+            }
+
+            Cache[key] = BuildSprite(pixels, N);
+            return Cache[key];
+        }
+
+        public static Sprite GetActionIcon(string actionKey)
+        {
+            string key = $"ACT_{actionKey}";
+            if (Cache.TryGetValue(key, out var existing)) return existing;
+
+            const int N = 64;
+            var pixels = InitPlate(N, new Color(0.09f, 0.12f, 0.18f, 0.94f), new Color(0.45f, 0.55f, 0.70f, 0.9f));
+            Color hi = new Color(1f, 1f, 1f, 1f);
+            Color mid = new Color(0.80f, 0.88f, 0.98f, 1f);
+
+            switch (actionKey)
+            {
+                case "overcharge":
+                    DrawDisc(pixels, N, 32f, 32f, 18f, mid);
+                    DrawDisc(pixels, N, 32f, 32f, 10f, hi);
+                    FillRect(pixels, N, 10, 30, 54, 34, hi);
+                    FillRect(pixels, N, 30, 10, 34, 54, hi);
+                    break;
+                case "upgrade":
+                    FillRect(pixels, N, 26, 12, 38, 36, hi);
+                    DrawTriangle(pixels, N, 32, 54, 14, 34, 50, 34, hi);
+                    break;
+                case "pause":
+                    FillRect(pixels, N, 18, 16, 28, 48, hi);
+                    FillRect(pixels, N, 36, 16, 46, 48, hi);
+                    break;
+                case "repeat":
+                    DrawArc(pixels, N, 32f, 32f, 16f, 4f, hi);
+                    FillRect(pixels, N, 14, 18, 50, 24, mid);
+                    DrawTriangle(pixels, N, 52, 32, 42, 24, 42, 40, hi);
+                    break;
+                case "cancel":
+                case "demolish":
+                    DrawThickLine(pixels, N, 16, 16, 48, 48, 4, hi);
+                    DrawThickLine(pixels, N, 16, 48, 48, 16, 4, hi);
+                    break;
+                case "nuke_launch":
+                    DrawDisc(pixels, N, 32f, 32f, 20f, mid);
+                    DrawDisc(pixels, N, 32f, 32f, 12f, new Color(0.10f, 0.12f, 0.16f, 1f));
+                    DrawDisc(pixels, N, 32f, 32f, 6f, hi);
+                    FillRect(pixels, N, 30, 10, 34, 54, hi);
+                    FillRect(pixels, N, 10, 30, 54, 34, hi);
+                    break;
+                case "shield":
+                    DrawArc(pixels, N, 32f, 18f, 22f, 3.5f, hi);
+                    DrawDisc(pixels, N, 32f, 26f, 8f, mid);
+                    break;
+                default:
+                    DrawDisc(pixels, N, 32f, 32f, 14f, hi);
+                    break;
+            }
+
+            Cache[key] = BuildSprite(pixels, N);
+            return Cache[key];
+        }
+
+        private static Color[] InitPlate(int n, Color bg, Color rim)
+        {
+            var p = new Color[n * n];
+            Color clear = new Color(0f, 0f, 0f, 0f);
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    int edge = Mathf.Min(Mathf.Min(x, n - 1 - x), Mathf.Min(y, n - 1 - y));
+                    bool cornerCut = (x < 4 || x >= n - 4) && (y < 4 || y >= n - 4);
+                    if (cornerCut) p[y * n + x] = clear;
+                    else if (edge <= 2) p[y * n + x] = rim;
+                    else p[y * n + x] = bg;
+                }
+            }
+            return p;
+        }
+
+        private static Sprite BuildSprite(Color[] p, int n)
+        {
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            tex.SetPixels(p);
+            tex.Apply(false);
+            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
+        }
+
+        private static void FillRect(Color[] p, int n, int x0, int y0, int x1, int y1, Color c)
+        {
+            for (int y = Mathf.Max(0, y0); y <= Mathf.Min(n - 1, y1); y++)
+                for (int x = Mathf.Max(0, x0); x <= Mathf.Min(n - 1, x1); x++)
+                    p[y * n + x] = c;
+        }
+
+        private static void DrawDisc(Color[] p, int n, float cx, float cy, float r, Color c)
+        {
+            float rSqr = r * r;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                    if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= rSqr) p[y * n + x] = c;
+        }
+
+        private static void DrawArc(Color[] p, int n, float cx, float cy, float r, float thickness, Color c)
+        {
+            for (int y = Mathf.RoundToInt(cy); y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x - cx) * (x - cx) + (y - cy) * (y - cy));
+                    if (Mathf.Abs(d - r) <= thickness) p[y * n + x] = c;
+                }
+            }
+        }
+
+        private static void DrawTriangle(Color[] p, int n, float x1, float y1, float x2, float y2, float x3, float y3, Color c)
+        {
+            float Cross(float ax, float ay, float bx, float by, float cx, float cy) => (cx - ax) * (by - ay) - (cy - ay) * (bx - ax);
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float d1 = Cross(x1, y1, x2, y2, x, y);
+                    float d2 = Cross(x2, y2, x3, y3, x, y);
+                    float d3 = Cross(x3, y3, x1, y1, x, y);
+                    bool neg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+                    bool pos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+                    if (!(neg && pos)) p[y * n + x] = c;
+                }
+            }
+        }
+
+        private static void DrawTrapezoidHull(Color[] p, int n, int cx, int y0, int halfTop, int height, Color c)
+        {
+            for (int dy = 0; dy <= height; dy++)
+            {
+                float t = dy / (float)Mathf.Max(1, height);
+                int hw = Mathf.RoundToInt(Mathf.Lerp(halfTop * 0.55f, halfTop, t));
+                FillRect(p, n, cx - hw, y0 + dy, cx + hw, y0 + dy, c);
+            }
+        }
+
+        private static void DrawThickLine(Color[] p, int n, float x0, float y0, float x1, float y1, float radius, Color c)
+        {
+            int steps = 40;
+            for (int s = 0; s <= steps; s++)
+            {
+                float t = s / (float)steps;
+                DrawDisc(p, n, Mathf.Lerp(x0, x1, t), Mathf.Lerp(y0, y1, t), radius, c);
+            }
+        }
+    }
+}

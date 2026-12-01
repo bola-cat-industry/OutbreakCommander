@@ -25,7 +25,16 @@ namespace OutbreakCommander.UI
         Shield,
         Mass,
         Energy,
-        Factory,
+        FactoryLand,
+        FactoryAir,
+        FactoryNaval,
+        AirFighter,
+        AirGunship,
+        AirBomber,
+        NavalSurface,
+        NavalMissile,
+        StorageMass,
+        StorageEnergy,
         Radar,
         Nuke,
         AntiNuke,
@@ -38,10 +47,10 @@ namespace OutbreakCommander.UI
     }
 
     /// <summary>
-    /// Procedural Supreme Commander Strategic Zoom Icon Atlas (32x32 crisp UI Sprites):
-    /// - Frame Shape = Domain (Circle=Land, Triangle=Air, U-Hull=Naval, Square=Building, Diamond=ACU/T4/Hive)
-    /// - Inner Glyph = Role (Engineer, DirectFire, Artillery, AA, Torpedo, Shield, Mass, Energy, Factory, Nuke, AntiNuke)
-    /// - Bottom Pips = Tech Tier (T1=1 dot, T2=2 dots, T3=3 dots, T4=solid bar)
+    /// Procedural Supreme Commander Strategic Zoom Icon Atlas (48x48 crisp dark-haloed UI Sprites):
+    /// - Frame Shape = Domain (Land Shield-Pentagon, Air Chevron Wing, Naval U-Hull, Square=Building, Diamond=ACU/T4/Hive)
+    /// - Inner Glyph = Authentic SupCom Role (Engineer Cross, Tank Turret, Air Interceptor/Gunship/Bomber, Naval Bow/Missile, Land/Air/Naval Factories, Mass/Energy/Storage, Shields, Nukes)
+    /// - Bottom Pips = Tech Tier (T1=1 bar, T2=2 bars, T3=3 bars, T4=solid bar)
     /// </summary>
     public static class StrategicIconAtlas
     {
@@ -69,20 +78,32 @@ namespace OutbreakCommander.UI
                 case UnitArchetype.PowerGenerator:
                 case UnitArchetype.PowerGeneratorT2:
                 case UnitArchetype.PowerGeneratorT3:
-                case UnitArchetype.EnergyStorage:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.Energy;
                     break;
+                case UnitArchetype.EnergyStorage:
+                    shape = StrategicShape.BuildingSquare;
+                    role = StrategicRole.StorageEnergy;
+                    break;
                 case UnitArchetype.AlloyExtractor:
-                case UnitArchetype.MassStorage:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.Mass;
                     break;
+                case UnitArchetype.MassStorage:
+                    shape = StrategicShape.BuildingSquare;
+                    role = StrategicRole.StorageMass;
+                    break;
                 case UnitArchetype.LandFactory:
+                    shape = StrategicShape.BuildingSquare;
+                    role = StrategicRole.FactoryLand;
+                    break;
                 case UnitArchetype.AirFactory:
+                    shape = StrategicShape.BuildingSquare;
+                    role = StrategicRole.FactoryAir;
+                    break;
                 case UnitArchetype.NavalShipyard:
                     shape = StrategicShape.BuildingSquare;
-                    role = StrategicRole.Factory;
+                    role = StrategicRole.FactoryNaval;
                     break;
                 case UnitArchetype.DefenseTurret:
                     shape = StrategicShape.BuildingSquare;
@@ -135,16 +156,28 @@ namespace OutbreakCommander.UI
                     role = StrategicRole.Artillery;
                     break;
                 case UnitArchetype.ScoutDrone:
+                    shape = StrategicShape.AirTriangle;
+                    role = StrategicRole.AirFighter;
+                    break;
                 case UnitArchetype.Gunship:
+                    shape = StrategicShape.AirTriangle;
+                    role = StrategicRole.AirGunship;
+                    break;
                 case UnitArchetype.PlasmaBomber:
                     shape = StrategicShape.AirTriangle;
-                    role = archetype == UnitArchetype.PlasmaBomber ? StrategicRole.Artillery : (archetype == UnitArchetype.ScoutDrone ? StrategicRole.AntiAir : StrategicRole.DirectFire);
+                    role = StrategicRole.AirBomber;
                     break;
                 case UnitArchetype.PatrolBoat:
+                    shape = StrategicShape.NavalBoat;
+                    role = StrategicRole.NavalSurface;
+                    break;
                 case UnitArchetype.MissileFrigate:
+                    shape = StrategicShape.NavalBoat;
+                    role = StrategicRole.NavalMissile;
+                    break;
                 case UnitArchetype.BattleCruiser:
                     shape = StrategicShape.NavalBoat;
-                    role = archetype == UnitArchetype.MissileFrigate ? StrategicRole.Torpedo : StrategicRole.DirectFire;
+                    role = StrategicRole.Artillery;
                     break;
                 default:
                     shape = StrategicShape.LandCircle;
@@ -178,43 +211,71 @@ namespace OutbreakCommander.UI
 
         private static Sprite GetOrBuild(StrategicShape shape, StrategicRole role, int tier)
         {
-            string key = $"{shape}_{role}_{tier}";
+            string key = $"V2_{shape}_{role}_{tier}";
             if (Cache.TryGetValue(key, out var existing)) return existing;
 
-            const int N = 32;
+            const int N = 48;
             var tex = new Texture2D(N, N, TextureFormat.RGBA32, false)
             {
-                filterMode = FilterMode.Point,
+                filterMode = FilterMode.Bilinear,
                 wrapMode = TextureWrapMode.Clamp
             };
 
             Color bright = new Color(1f, 1f, 1f, 1f);
-            Color fill = new Color(0.20f, 0.22f, 0.28f, 0.90f);
+            Color fill = new Color(0.16f, 0.20f, 0.27f, 0.94f);
+            Color halo = new Color(0.03f, 0.05f, 0.08f, 0.96f);
             Color clear = new Color(0f, 0f, 0f, 0f);
 
             var pixels = new Color[N * N];
             for (int i = 0; i < pixels.Length; i++) pixels[i] = clear;
 
-            // 1. Draw Frame Shape + Dark Interior Backing (leave bottom 4px for Tech Pips)
-            for (int y = 5; y < N - 1; y++)
+            // 1. Pass 1: 2px Dark Halo Silhouette for crisp contrast over grass/water/explosions
+            var shapeInside = new bool[N * N];
+            var shapeBorder = new bool[N * N];
+            for (int y = 7; y < N - 2; y++)
+            {
+                for (int x = 2; x < N - 2; x++)
+                {
+                    ClassifyShapePixel(shape, x, y, out bool inside, out bool border);
+                    shapeInside[y * N + x] = inside;
+                    shapeBorder[y * N + x] = border;
+                }
+            }
+            for (int y = 6; y < N - 1; y++)
             {
                 for (int x = 1; x < N - 1; x++)
                 {
-                    ClassifyShapePixel(shape, x, y, out bool inside, out bool border);
-                    if (border) pixels[y * N + x] = bright;
-                    else if (inside) pixels[y * N + x] = fill;
+                    if (shapeInside[y * N + x]) continue;
+                    bool near = false;
+                    for (int dy = -2; dy <= 2 && !near; dy++)
+                        for (int dx = -2; dx <= 2; dx++)
+                        {
+                            int nx = x + dx, ny = y + dy;
+                            if (nx >= 0 && nx < N && ny >= 0 && ny < N && shapeInside[ny * N + nx]) { near = true; break; }
+                        }
+                    if (near) pixels[y * N + x] = halo;
                 }
             }
 
-            // 2. Draw Role Glyph inside center (around 16, 18)
+            // 2. Draw Bright Frame & Dark Interior Backing
+            for (int y = 7; y < N - 2; y++)
+            {
+                for (int x = 2; x < N - 2; x++)
+                {
+                    if (shapeBorder[y * N + x]) pixels[y * N + x] = bright;
+                    else if (shapeInside[y * N + x]) pixels[y * N + x] = fill;
+                }
+            }
+
+            // 3. Draw High-Contrast Inner Role Glyph (scaled to 48x48 around center 23.5, 27)
             DrawRoleGlyph(pixels, N, role, bright);
 
-            // 3. Draw Tech Pips at bottom (y = 1..3)
-            DrawTechPips(pixels, N, tier, bright);
+            // 4. Draw Crisp Tech Pips at bottom (y = 1..5)
+            DrawTechPips(pixels, N, tier, bright, halo);
 
             tex.SetPixels(pixels);
             tex.Apply(false);
-            var sp = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 32f);
+            var sp = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), N);
             Cache[key] = sp;
             return sp;
         }
@@ -223,55 +284,55 @@ namespace OutbreakCommander.UI
         {
             inside = false;
             border = false;
-            float cx = 15.5f;
-            float cy = 18.0f;
+            float cx = 23.5f;
+            float cy = 26.5f;
 
             switch (shape)
             {
                 case StrategicShape.LandCircle:
                 {
                     float r = Vector2.Distance(new Vector2(x, y), new Vector2(cx, cy));
-                    inside = r <= 11.5f;
-                    border = r <= 11.5f && r >= 9.4f;
+                    inside = r <= 17.2f;
+                    border = inside && r >= 14.2f;
                     break;
                 }
                 case StrategicShape.AirTriangle:
                 {
-                    // Apex at (15.5, 29), base at y = 7 from x=4..27
-                    if (y >= 7 && y <= 29)
+                    // SupCom Upward Air Wing Chevron (apex at y=44, base y=10)
+                    if (y >= 10 && y <= 44)
                     {
-                        float t = (y - 7f) / 22f;
-                        float halfW = (1f - t) * 11.5f;
+                        float t = (y - 10f) / 34f;
+                        float halfW = (1f - t) * 18.0f;
                         float dx = Mathf.Abs(x - cx);
                         inside = dx <= halfW;
-                        border = inside && (y <= 8 || dx >= halfW - 2.1f);
+                        border = inside && (y <= 12 || dx >= halfW - 3.0f);
                     }
                     break;
                 }
                 case StrategicShape.NavalBoat:
                 {
-                    // Inverted U-hull / Boat shape: flat deck top at y=26, curved hull below down to y=7
-                    if (y >= 7 && y <= 26)
+                    // SupCom Inverted Boat Hull (flat deck y=39, keeled bottom y=10)
+                    if (y >= 10 && y <= 39)
                     {
-                        float t = (26f - y) / 19f; // 0 at top deck, 1 at keel
-                        float halfW = 11.5f * Mathf.Sqrt(Mathf.Max(0.05f, 1f - t * t * 0.78f));
+                        float t = (39f - y) / 29f;
+                        float halfW = 18.0f * Mathf.Sqrt(Mathf.Max(0.08f, 1f - t * t * 0.78f));
                         float dx = Mathf.Abs(x - cx);
                         inside = dx <= halfW;
-                        border = inside && (y >= 25 || y <= 8 || dx >= halfW - 2.1f);
+                        border = inside && (y >= 37 || y <= 12 || dx >= halfW - 3.0f);
                     }
                     break;
                 }
                 case StrategicShape.BuildingSquare:
                 {
-                    inside = x >= 4 && x <= 27 && y >= 7 && y <= 29;
-                    border = inside && (x <= 5 || x >= 26 || y <= 8 || y >= 28);
+                    inside = x >= 6 && x <= 41 && y >= 10 && y <= 44;
+                    border = inside && (x <= 8 || x >= 39 || y <= 12 || y >= 42);
                     break;
                 }
                 case StrategicShape.HeroDiamond:
                 {
                     float manh = Mathf.Abs(x - cx) + Mathf.Abs(y - cy);
-                    inside = manh <= 12.2f;
-                    border = manh <= 12.2f && manh >= 9.6f;
+                    inside = manh <= 18.5f;
+                    border = manh <= 18.5f && manh >= 15.0f;
                     break;
                 }
             }
@@ -295,123 +356,177 @@ namespace OutbreakCommander.UI
             {
                 case StrategicRole.DirectFire:
                 case StrategicRole.ZombieBasic:
-                    RectPx(p, n, 14, 16, 17, 19, c);
+                    RectPx(p, n, 20, 23, 27, 30, c);
+                    RectPx(p, n, 24, 25, 34, 28, c); // Turret barrel
                     break;
 
                 case StrategicRole.Engineer:
-                    RectPx(p, n, 14, 12, 17, 23, c);
-                    RectPx(p, n, 10, 16, 21, 19, c);
+                    RectPx(p, n, 21, 18, 26, 35, c);
+                    RectPx(p, n, 15, 24, 32, 29, c);
                     break;
 
                 case StrategicRole.Artillery:
-                    RectPx(p, n, 11, 15, 20, 16, c);
-                    RectPx(p, n, 12, 17, 19, 19, c);
-                    RectPx(p, n, 14, 20, 17, 22, c);
+                    RectPx(p, n, 16, 21, 31, 24, c);
+                    RectPx(p, n, 18, 25, 29, 28, c);
+                    RectPx(p, n, 21, 29, 26, 33, c);
                     break;
 
                 case StrategicRole.AntiAir:
                 case StrategicRole.ZombieAir:
-                    for (int k = 0; k < 5; k++)
+                    for (int k = 0; k < 7; k++)
                     {
-                        RectPx(p, n, 15 - k, 21 - k, 16 - k, 22 - k, c);
-                        RectPx(p, n, 15 + k, 21 - k, 16 + k, 22 - k, c);
+                        RectPx(p, n, 22 - k, 32 - k, 24 - k, 34 - k, c);
+                        RectPx(p, n, 23 + k, 32 - k, 25 + k, 34 - k, c);
                     }
-                    RectPx(p, n, 15, 13, 16, 20, c);
+                    RectPx(p, n, 22, 18, 25, 30, c);
+                    break;
+
+                case StrategicRole.AirFighter:
+                    RectPx(p, n, 22, 18, 25, 33, c);
+                    RectPx(p, n, 17, 22, 30, 25, c);
+                    break;
+
+                case StrategicRole.AirGunship:
+                    RectPx(p, n, 15, 24, 32, 28, c);
+                    RectPx(p, n, 21, 19, 26, 31, c);
+                    break;
+
+                case StrategicRole.AirBomber:
+                    RectPx(p, n, 15, 22, 32, 26, c);
+                    RectPx(p, n, 20, 17, 27, 21, c);
                     break;
 
                 case StrategicRole.Torpedo:
-                    RectPx(p, n, 10, 18, 21, 19, c);
-                    RectPx(p, n, 10, 14, 21, 15, c);
-                    RectPx(p, n, 19, 17, 22, 20, c);
+                case StrategicRole.NavalSurface:
+                    RectPx(p, n, 15, 26, 32, 29, c);
+                    RectPx(p, n, 16, 20, 31, 23, c);
+                    RectPx(p, n, 28, 24, 33, 30, c);
+                    break;
+
+                case StrategicRole.NavalMissile:
+                    RectPx(p, n, 21, 18, 26, 32, c);
+                    RectPx(p, n, 17, 26, 30, 29, c);
                     break;
 
                 case StrategicRole.Shield:
-                    RectPx(p, n, 11, 19, 20, 21, c);
-                    RectPx(p, n, 11, 16, 12, 20, c);
-                    RectPx(p, n, 19, 16, 20, 20, c);
-                    RectPx(p, n, 13, 13, 18, 15, c);
+                    RectPx(p, n, 16, 29, 31, 33, c);
+                    RectPx(p, n, 16, 23, 19, 30, c);
+                    RectPx(p, n, 28, 23, 31, 30, c);
+                    RectPx(p, n, 19, 19, 28, 22, c);
                     break;
 
                 case StrategicRole.Mass:
-                    RectPx(p, n, 11, 13, 12, 22, c);
-                    RectPx(p, n, 19, 13, 20, 22, c);
-                    RectPx(p, n, 13, 19, 14, 21, c);
-                    RectPx(p, n, 17, 19, 18, 21, c);
-                    RectPx(p, n, 15, 16, 16, 19, c);
+                    RectPx(p, n, 16, 19, 19, 34, c);
+                    RectPx(p, n, 28, 19, 31, 34, c);
+                    RectPx(p, n, 19, 28, 22, 32, c);
+                    RectPx(p, n, 25, 28, 28, 32, c);
+                    RectPx(p, n, 22, 24, 25, 28, c);
+                    break;
+
+                case StrategicRole.StorageMass:
+                    RectPx(p, n, 16, 20, 22, 33, c);
+                    RectPx(p, n, 25, 20, 31, 33, c);
                     break;
 
                 case StrategicRole.Energy:
-                    RectPx(p, n, 15, 19, 19, 22, c);
-                    RectPx(p, n, 12, 17, 19, 18, c);
-                    RectPx(p, n, 13, 13, 16, 16, c);
+                    RectPx(p, n, 22, 29, 29, 34, c);
+                    RectPx(p, n, 18, 25, 29, 28, c);
+                    RectPx(p, n, 19, 19, 25, 24, c);
                     break;
 
-                case StrategicRole.Factory:
-                    RectPx(p, n, 11, 13, 20, 14, c);
-                    RectPx(p, n, 11, 21, 20, 22, c);
-                    RectPx(p, n, 11, 13, 12, 22, c);
-                    RectPx(p, n, 19, 13, 20, 22, c);
-                    RectPx(p, n, 14, 16, 17, 19, c);
+                case StrategicRole.StorageEnergy:
+                    RectPx(p, n, 18, 21, 29, 32, c);
+                    RectPx(p, n, 22, 18, 25, 35, c);
+                    break;
+
+                case StrategicRole.FactoryLand:
+                    RectPx(p, n, 16, 19, 31, 22, c);
+                    RectPx(p, n, 16, 31, 31, 34, c);
+                    RectPx(p, n, 16, 19, 19, 34, c);
+                    RectPx(p, n, 28, 19, 31, 34, c);
+                    RectPx(p, n, 21, 24, 26, 29, c);
+                    break;
+
+                case StrategicRole.FactoryAir:
+                    RectPx(p, n, 16, 19, 31, 22, c);
+                    RectPx(p, n, 16, 31, 31, 34, c);
+                    RectPx(p, n, 16, 19, 19, 34, c);
+                    RectPx(p, n, 28, 19, 31, 34, c);
+                    for (int k = 0; k <= 3; k++) RectPx(p, n, 23 - k, 28 - k, 24 + k, 29 - k, c);
+                    break;
+
+                case StrategicRole.FactoryNaval:
+                    RectPx(p, n, 16, 19, 31, 22, c);
+                    RectPx(p, n, 16, 31, 31, 34, c);
+                    RectPx(p, n, 16, 19, 19, 34, c);
+                    RectPx(p, n, 28, 19, 31, 34, c);
+                    RectPx(p, n, 20, 25, 27, 29, c);
                     break;
 
                 case StrategicRole.Radar:
-                    RectPx(p, n, 15, 13, 16, 22, c);
-                    RectPx(p, n, 11, 18, 20, 20, c);
+                    RectPx(p, n, 22, 19, 25, 34, c);
+                    RectPx(p, n, 16, 28, 31, 31, c);
                     break;
 
                 case StrategicRole.Nuke:
                 case StrategicRole.ZombieHive:
-                    for (int k = -4; k <= 4; k++)
+                    for (int k = -6; k <= 6; k++)
                     {
-                        RectPx(p, n, 15 + k, 17 + k, 16 + k, 18 + k, c);
-                        RectPx(p, n, 15 + k, 17 - k, 16 + k, 18 - k, c);
+                        RectPx(p, n, 23 + k, 26 + k, 25 + k, 28 + k, c);
+                        RectPx(p, n, 23 + k, 26 - k, 25 + k, 28 - k, c);
                     }
                     break;
 
                 case StrategicRole.AntiNuke:
-                    RectPx(p, n, 14, 12, 17, 23, c);
-                    RectPx(p, n, 10, 17, 21, 18, c);
-                    RectPx(p, n, 12, 14, 19, 21, c);
+                    RectPx(p, n, 21, 18, 26, 35, c);
+                    RectPx(p, n, 15, 25, 32, 28, c);
+                    RectPx(p, n, 18, 21, 29, 32, c);
                     break;
 
                 case StrategicRole.Commander:
-                    RectPx(p, n, 13, 15, 18, 20, c);
-                    RectPx(p, n, 15, 12, 16, 23, c);
-                    RectPx(p, n, 10, 17, 21, 18, c);
+                    RectPx(p, n, 19, 23, 28, 31, c);
+                    RectPx(p, n, 22, 18, 25, 35, c);
+                    RectPx(p, n, 15, 25, 32, 28, c);
                     break;
 
                 case StrategicRole.ZombieFast:
-                    RectPx(p, n, 12, 17, 19, 18, c);
-                    RectPx(p, n, 16, 15, 20, 20, c);
+                    RectPx(p, n, 18, 25, 29, 28, c);
+                    RectPx(p, n, 24, 22, 31, 31, c);
                     break;
 
                 case StrategicRole.ZombieHeavy:
-                    RectPx(p, n, 12, 14, 19, 21, c);
+                    RectPx(p, n, 18, 21, 29, 32, c);
                     break;
             }
         }
 
-        private static void DrawTechPips(Color[] p, int n, int tier, Color c)
+        private static void DrawTechPips(Color[] p, int n, int tier, Color c, Color halo)
         {
+            void PipBar(int x0, int y0, int x1, int y1)
+            {
+                RectPx(p, n, x0 - 1, y0 - 1, x1 + 1, y1 + 1, halo);
+                RectPx(p, n, x0, y0, x1, y1, c);
+            }
+
             if (tier >= 4)
             {
-                RectPx(p, n, 8, 1, 23, 3, c);
+                PipBar(11, 2, 36, 5);
                 return;
             }
             if (tier == 1)
             {
-                RectPx(p, n, 14, 1, 17, 3, c);
+                PipBar(20, 2, 27, 5);
             }
             else if (tier == 2)
             {
-                RectPx(p, n, 10, 1, 13, 3, c);
-                RectPx(p, n, 18, 1, 21, 3, c);
+                PipBar(14, 2, 21, 5);
+                PipBar(26, 2, 33, 5);
             }
             else
             {
-                RectPx(p, n, 8, 1, 10, 3, c);
-                RectPx(p, n, 14, 1, 17, 3, c);
-                RectPx(p, n, 21, 1, 23, 3, c);
+                PipBar(10, 2, 16, 5);
+                PipBar(20, 2, 27, 5);
+                PipBar(31, 2, 37, 5);
             }
         }
     }

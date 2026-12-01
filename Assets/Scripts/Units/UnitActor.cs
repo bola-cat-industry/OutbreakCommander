@@ -85,8 +85,10 @@ namespace OutbreakCommander.Units
         public ReclaimableProp ReclaimTarget { get; set; }
         public bool IsPaused { get; set; }
         public bool IsBuilderUnit => Stats.CanBuild && !Stats.IsBuilding;
+        public int ActiveBuildOrderCount => (BuildAssistTarget != null && BuildAssistTarget.IsAlive ? 1 : 0) + BuildQueue.Count;
         public const float NanoBuildRange = 28f;
         private LineRenderer _nanoBeam;
+        private bool _assistWasBlueprint;
 
         // Strategic Missile Silo / Anti-Nuke state
         public bool IsNukeSilo => Archetype == UnitArchetype.NukeSilo;
@@ -376,11 +378,58 @@ namespace OutbreakCommander.Units
             IsAttackMoving = false;
             BuildQueue.Clear();
             BuildAssistTarget = null;
+            _assistWasBlueprint = false;
             GuardAssistBuilder = null;
             RepairTarget = null;
             ReclaimTarget = null;
             _waypoints.Clear();
             _currentMoveTarget = null;
+        }
+
+        public void AbortUnstartedBlueprint()
+        {
+            if (IsConstructed || BuildProgress > 0.12f) return;
+            if (ClaimedDeposit != null) { ClaimedDeposit.IsClaimed = false; ClaimedDeposit = null; }
+            _destructionHandled = true;
+            CurrentHp = 0f;
+            if (_nanoBeam != null) _nanoBeam.enabled = false;
+            if (_orderLine != null) _orderLine.enabled = false;
+        }
+
+        public void CancelBuildOrderAtIndex(int index)
+        {
+            if (index == 0)
+            {
+                if (BuildAssistTarget != null)
+                {
+                    if (!BuildAssistTarget.IsConstructed && BuildAssistTarget.BuildProgress < 0.12f)
+                        BuildAssistTarget.AbortUnstartedBlueprint();
+                    BuildAssistTarget = null;
+                    _assistWasBlueprint = false;
+                    while (BuildQueue.Count > 0 && BuildAssistTarget == null)
+                    {
+                        var next = BuildQueue.Dequeue();
+                        if (next != null && next.IsAlive)
+                        {
+                            BuildAssistTarget = next;
+                            _assistWasBlueprint = !next.IsConstructed;
+                        }
+                    }
+                }
+                SynthAudioManager.Instance?.PlayUiClick();
+                return;
+            }
+
+            int qIdx = index - 1;
+            if (qIdx < 0 || qIdx >= BuildQueue.Count) return;
+            var list = new List<UnitActor>(BuildQueue);
+            var removed = list[qIdx];
+            list.RemoveAt(qIdx);
+            BuildQueue.Clear();
+            for (int i = 0; i < list.Count; i++) BuildQueue.Enqueue(list[i]);
+            if (removed != null && !removed.IsConstructed && removed.BuildProgress < 0.12f)
+                removed.AbortUnstartedBlueprint();
+            SynthAudioManager.Instance?.PlayUiClick();
         }
 
         public void CancelProductionAtIndex(int index)
@@ -400,6 +449,7 @@ namespace OutbreakCommander.Units
             {
                 BuildQueue.Clear();
                 BuildAssistTarget = blueprint;
+                _assistWasBlueprint = true;
                 GuardAssistBuilder = null;
                 RepairTarget = null;
                 ReclaimTarget = null;
@@ -409,8 +459,15 @@ namespace OutbreakCommander.Units
             else
             {
                 GuardAssistBuilder = null;
-                if (BuildAssistTarget == null) BuildAssistTarget = blueprint;
-                else BuildQueue.Enqueue(blueprint);
+                if (BuildAssistTarget == null || !BuildAssistTarget.IsAlive)
+                {
+                    BuildAssistTarget = blueprint;
+                    _assistWasBlueprint = true;
+                }
+                else
+                {
+                    BuildQueue.Enqueue(blueprint);
+                }
             }
         }
 
@@ -430,6 +487,7 @@ namespace OutbreakCommander.Units
                     }
                     BuildQueue.Clear();
                     BuildAssistTarget = null;
+                    _assistWasBlueprint = false;
                     RepairTarget = null;
                     ReclaimTarget = null;
                     _waypoints.Clear();
@@ -456,6 +514,7 @@ namespace OutbreakCommander.Units
                 RepairTarget = null;
                 ReclaimTarget = null;
                 BuildAssistTarget = target;
+                _assistWasBlueprint = !target.IsConstructed;
                 _waypoints.Clear();
                 _currentMoveTarget = null;
                 IsPatrolling = false;
@@ -1033,16 +1092,23 @@ namespace OutbreakCommander.Units
             if (RepairTarget != null && (!RepairTarget.IsAlive || RepairTarget.CurrentHp >= RepairTarget.MaxHp - 0.5f))
                 RepairTarget = null;
 
-            // Advance build queue if current target finished or died
-            if (BuildAssistTarget != null && (!BuildAssistTarget.IsAlive || (BuildAssistTarget.IsConstructed && !BuildAssistTarget.IsFactory && !BuildAssistTarget.IsUpgrading && !BuildAssistTarget.IsMissileBuilding)))
+            // Advance build queue if current target finished or died (blueprints for Factories/Silos ALWAYS advance on completion!)
+            bool buildDone = BuildAssistTarget != null && (!BuildAssistTarget.IsAlive
+                || (BuildAssistTarget.IsConstructed && (_assistWasBlueprint || (!BuildAssistTarget.IsFactory && !BuildAssistTarget.IsUpgrading && !BuildAssistTarget.IsMissileBuilding))));
+            if (buildDone)
             {
                 BuildAssistTarget = null;
+                _assistWasBlueprint = false;
                 while (BuildQueue.Count > 0 && BuildAssistTarget == null && GuardAssistBuilder == null)
                 {
                     var next = BuildQueue.Dequeue();
                     if (next == null || !next.IsAlive) continue;
                     if (next.IsBuilderUnit) GuardAssistBuilder = next;
-                    else if (!next.IsConstructed || next.IsFactory || next.IsUpgrading || next.IsMissileBuilding) BuildAssistTarget = next;
+                    else if (!next.IsConstructed || next.IsFactory || next.IsUpgrading || next.IsMissileBuilding)
+                    {
+                        BuildAssistTarget = next;
+                        _assistWasBlueprint = !next.IsConstructed;
+                    }
                 }
             }
 
@@ -1230,11 +1296,15 @@ namespace OutbreakCommander.Units
         private void UpdateOrderLine()
         {
             if (_orderLine == null) return;
-            if (!IsSelected || !IsAlive)
+            bool showAllOrders = OutbreakCommander.Gameplay.RtsPlayerController.IsShiftHeld;
+            bool hasPersistentBuild = IsBuilderUnit && ((BuildAssistTarget != null && BuildAssistTarget.IsAlive) || BuildQueue.Count > 0 || (GuardAssistBuilder != null && GuardAssistBuilder.IsAlive));
+            if (!IsAlive || (!IsSelected && !showAllOrders && !hasPersistentBuild))
             {
                 _orderLine.enabled = false;
                 return;
             }
+
+            bool fullHighlight = IsSelected || showAllOrders;
 
             _orderLinePoints.Clear();
             Vector3 startPos = transform.position + Vector3.up * 1.4f;
@@ -1300,8 +1370,12 @@ namespace OutbreakCommander.Units
                 _orderLine.positionCount = _orderLinePoints.Count;
                 for (int i = 0; i < _orderLinePoints.Count; i++)
                     _orderLine.SetPosition(i, _orderLinePoints[i]);
-                _orderLine.startColor = lineCol;
-                _orderLine.endColor = lineCol;
+                Color finalCol = fullHighlight ? lineCol : Palette.WithAlpha(lineCol, 0.50f);
+                float width = fullHighlight ? 0.45f : 0.24f;
+                _orderLine.startWidth = width;
+                _orderLine.endWidth = width;
+                _orderLine.startColor = finalCol;
+                _orderLine.endColor = finalCol;
             }
             else
             {

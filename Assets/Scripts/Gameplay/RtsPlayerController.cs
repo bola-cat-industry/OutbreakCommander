@@ -44,18 +44,30 @@ namespace OutbreakCommander.Gameplay
         private Vector3 _rightDragStartWorld;
         private bool _isBuildLineDragging;
         private bool _buildLineQueueHeld;
+        private bool _placedInBuildChain;
         private Vector3 _buildLineStartWorld;
         private GameObject _placementGhost;
         private Renderer _ghostRenderer;
         private LineRenderer _formationPreviewLine;
         private LineRenderer _rangePreviewCircle;
         private readonly List<LineRenderer> _adjacencyPreviewLines = new List<LineRenderer>(6);
+        private readonly List<LineRenderer> _adjacencySlotOutlines = new List<LineRenderer>(12);
+        private readonly List<Vector3> _tempSnapSlots = new List<Vector3>(16);
 
         private readonly Dictionary<int, List<UnitActor>> _controlGroups = new Dictionary<int, List<UnitActor>>();
         private int _idleEngCycleIndex;
         private int _idleFacCycleIndex;
         private float _lastClickTime;
         private UnitActor _lastClickedUnit;
+
+        public static bool IsShiftHeld
+        {
+            get
+            {
+                var kb = Keyboard.current;
+                return kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed);
+            }
+        }
 
         public static bool IsQueueModifierHeld(Keyboard kb)
         {
@@ -124,12 +136,29 @@ namespace OutbreakCommander.Gameplay
                 lr.enabled = false;
                 _adjacencyPreviewLines.Add(lr);
             }
+
+            for (int i = 0; i < 12; i++)
+            {
+                var sGo = new GameObject($"AdjSlotOutline_{i}");
+                sGo.transform.SetParent(transform, false);
+                var slr = sGo.AddComponent<LineRenderer>();
+                slr.useWorldSpace = true;
+                slr.loop = true;
+                slr.positionCount = 4;
+                slr.startWidth = 0.24f;
+                slr.endWidth = 0.24f;
+                slr.sharedMaterial = MaterialLibrary.GetParticleMaterial("AdjSlotMat", Palette.CivilianAccent);
+                slr.enabled = false;
+                _adjacencySlotOutlines.Add(slr);
+            }
         }
 
         private void HideAdjacencyLines()
         {
             for (int i = 0; i < _adjacencyPreviewLines.Count; i++)
                 if (_adjacencyPreviewLines[i] != null) _adjacencyPreviewLines[i].enabled = false;
+            for (int i = 0; i < _adjacencySlotOutlines.Count; i++)
+                if (_adjacencySlotOutlines[i] != null) _adjacencySlotOutlines[i].enabled = false;
             if (_rangePreviewCircle != null) _rangePreviewCircle.enabled = false;
         }
 
@@ -143,6 +172,7 @@ namespace OutbreakCommander.Gameplay
         {
             CancelModes();
             PendingBuildArchetype = archetype;
+            _placedInBuildChain = false;
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
@@ -260,6 +290,7 @@ namespace OutbreakCommander.Gameplay
         public void CancelModes()
         {
             PendingBuildArchetype = null;
+            _placedInBuildChain = false;
             IsOverchargeTargeting = false;
             IsNukeTargeting = false;
             IsAttackMoveTargeting = false;
@@ -276,6 +307,7 @@ namespace OutbreakCommander.Gameplay
 
         public void SelectCommander()
         {
+            CancelModes();
             var sim = MatchSimulation.Instance;
             if (sim == null || sim.LocalCommander == null || !sim.LocalCommander.IsAlive) return;
             ClearSelection();
@@ -312,6 +344,7 @@ namespace OutbreakCommander.Gameplay
 
         public void SelectIdleEngineer()
         {
+            CancelModes();
             var sim = MatchSimulation.Instance;
             if (sim == null) return;
             var idle = new List<UnitActor>();
@@ -335,6 +368,7 @@ namespace OutbreakCommander.Gameplay
 
         public void SelectIdleFactory()
         {
+            CancelModes();
             var sim = MatchSimulation.Instance;
             if (sim == null) return;
             var idle = new List<UnitActor>();
@@ -356,6 +390,7 @@ namespace OutbreakCommander.Gameplay
 
         public void SelectAllCombatUnits()
         {
+            CancelModes();
             var sim = MatchSimulation.Instance;
             if (sim == null) return;
             ClearSelection();
@@ -384,6 +419,7 @@ namespace OutbreakCommander.Gameplay
 
         private int SelectUnitsWhere(System.Predicate<UnitActor> predicate, bool focusAverage = true)
         {
+            CancelModes();
             var sim = MatchSimulation.Instance;
             if (sim == null) return 0;
             var matches = new List<UnitActor>();
@@ -589,6 +625,11 @@ namespace OutbreakCommander.Gameplay
             }
 
             PruneDeadSelections();
+
+            // Auto-exit chained Shift/Ctrl/Cmd placement when the modifier key is released (SupCom UX!)
+            if (PendingBuildArchetype.HasValue && _placedInBuildChain && !_isBuildLineDragging && !IsQueueModifierHeld(kb))
+                CancelModes();
+
             HandleHotkeys(kb);
             HandleMouse(mouse, kb);
             UpdatePlacementGhost(mouse);
@@ -918,18 +959,20 @@ namespace OutbreakCommander.Gameplay
 
                 if (PendingBuildArchetype.HasValue)
                 {
-                    if (StrategicCameraController.TryGetGroundPoint(screenPos, out var buildPos))
+                    if (StrategicCameraController.TryGetTerrainPoint(screenPos, out var rawBuildPos))
                     {
+                        var sim = MatchSimulation.Instance;
+                        Vector3 snappedPos = sim != null ? sim.ComputeSnappedBuildPosition(PendingBuildArchetype.Value, rawBuildPos) : rawBuildPos;
                         var stats = UnitDefinitions.Get(PendingBuildArchetype.Value);
                         if (!stats.RequiresAlloyDeposit && !stats.RequiresCoastWater)
                         {
                             _isBuildLineDragging = true;
                             _buildLineQueueHeld = queueHeld;
-                            _buildLineStartWorld = buildPos;
+                            _buildLineStartWorld = snappedPos;
                         }
                         else
                         {
-                            SubmitSingleBuild(PendingBuildArchetype.Value, buildPos, queueHeld);
+                            SubmitSingleBuild(PendingBuildArchetype.Value, snappedPos, queueHeld);
                             if (!queueHeld) CancelModes();
                         }
                     }
@@ -944,7 +987,7 @@ namespace OutbreakCommander.Gameplay
             // Drag-to-Build Line (SupCom row placement!)
             if (_isBuildLineDragging && PendingBuildArchetype.HasValue)
             {
-                if (StrategicCameraController.TryGetGroundPoint(screenPos, out var curBuildWorld))
+                if (StrategicCameraController.TryGetTerrainPoint(screenPos, out var curBuildWorld))
                 {
                     float dist = Vector3.Distance(_buildLineStartWorld, curBuildWorld);
                     if (dist > 7.5f)
@@ -973,8 +1016,11 @@ namespace OutbreakCommander.Gameplay
                         for (int k = 0; k < count; k++)
                         {
                             float t = count > 1 ? (float)k / (count - 1) : 0f;
-                            Vector3 pos = Vector3.Lerp(_buildLineStartWorld, curBuildWorld, t);
-                            SubmitSingleBuild(arch, pos, keepChaining || k > 0);
+                            Vector3 rawPos = Vector3.Lerp(_buildLineStartWorld, curBuildWorld, t);
+                            Vector3 finalPos = count == 1 && MatchSimulation.Instance != null
+                                ? MatchSimulation.Instance.ComputeSnappedBuildPosition(arch, rawPos)
+                                : rawPos;
+                            SubmitSingleBuild(arch, finalPos, keepChaining || k > 0);
                         }
                         if (!keepChaining) CancelModes();
                     }
@@ -997,6 +1043,7 @@ namespace OutbreakCommander.Gameplay
 
         private void SubmitSingleBuild(UnitArchetype arch, Vector3 buildPos, bool queueChain)
         {
+            if (queueChain) _placedInBuildChain = true;
             MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
             {
                 PlayerId = MatchSimulation.LocalPlayerId,
@@ -1099,7 +1146,7 @@ namespace OutbreakCommander.Gameplay
                 return;
             }
 
-            if (!StrategicCameraController.TryGetGroundPoint(mouse.position.ReadValue(), out var worldPos))
+            if (!StrategicCameraController.TryGetTerrainPoint(mouse.position.ReadValue(), out var worldPos))
             {
                 _placementGhost.SetActive(false);
                 return;
@@ -1110,7 +1157,9 @@ namespace OutbreakCommander.Gameplay
             var stats = UnitDefinitions.Get(arch);
             var rule = UnitDefinitions.GetPlacementRule(arch);
             bool valid = true;
-            Vector3 snapPos = new Vector3(Mathf.Round(worldPos.x / 3f) * 3f, worldPos.y, Mathf.Round(worldPos.z / 3f) * 3f);
+            Vector3 snapPos = sim != null
+                ? sim.ComputeSnappedBuildPosition(arch, worldPos)
+                : new Vector3(Mathf.Round(worldPos.x / 1.5f) * 1.5f, worldPos.y, Mathf.Round(worldPos.z / 1.5f) * 1.5f);
 
             if (rule == BuildingPlacementRule.MassDeposit)
             {
@@ -1155,8 +1204,28 @@ namespace OutbreakCommander.Gameplay
                 ? MaterialLibrary.GetUnlit("GhostValid", Palette.WithAlpha(Palette.CivilianAccent, 0.48f), transparent: true)
                 : MaterialLibrary.GetUnlit("GhostInvalid", Palette.WithAlpha(Palette.UiDanger, 0.52f), transparent: true);
 
-            // Multi-Link SupCom Adjacency Preview Lines (Green = Mass, Yellow = Energy, Cyan = Turret/Factory!)
+            // Multi-Link SupCom Adjacency Preview Lines + Glowing Ground Snap Slot Outlines!
             HideAdjacencyLines();
+            if (sim != null)
+            {
+                sim.CollectAdjacencySnapSlots(arch, worldPos, _tempSnapSlots, out var anchorBuilding);
+                Color slotColor = Palette.WithAlpha(Palette.CivilianAccent, 0.72f);
+                float half = stats.Radius * 0.92f;
+                for (int s = 0; s < _tempSnapSlots.Count && s < _adjacencySlotOutlines.Count; s++)
+                {
+                    Vector3 sp = _tempSnapSlots[s];
+                    float y = sp.y + 0.45f;
+                    var slr = _adjacencySlotOutlines[s];
+                    slr.enabled = true;
+                    slr.startColor = slotColor;
+                    slr.endColor = slotColor;
+                    slr.SetPosition(0, new Vector3(sp.x - half, y, sp.z - half));
+                    slr.SetPosition(1, new Vector3(sp.x + half, y, sp.z - half));
+                    slr.SetPosition(2, new Vector3(sp.x + half, y, sp.z + half));
+                    slr.SetPosition(3, new Vector3(sp.x - half, y, sp.z + half));
+                }
+            }
+
             if (valid && sim != null)
             {
                 // Range / Shield Dome Preview Circle on the ground for Turrets, Anti-Nuke, Arty & Shield Generators!
@@ -1277,6 +1346,31 @@ namespace OutbreakCommander.Gameplay
 
                 var district = hit.collider.GetComponentInParent<CityDistrict>();
                 if (district != null) { SelectedDistrict = district; SynthAudioManager.Instance?.PlayUiClick(); return; }
+            }
+
+            // 2D Screen-Space Strategic Icon Fallback Selection (makes zoomed-out SupCom Icons clickable!)
+            if (sim != null)
+            {
+                UnitActor iconPick = null;
+                float bestDistSqr = 22f * 22f;
+                for (int i = 0; i < sim.Units.Count; i++)
+                {
+                    var u = sim.Units[i];
+                    if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId) continue;
+                    Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * 2f);
+                    if (sp.z <= 0f) continue;
+                    float dSqr = (new Vector2(sp.x, sp.y) - screenPos).sqrMagnitude;
+                    if (dSqr < bestDistSqr)
+                    {
+                        bestDistSqr = dSqr;
+                        iconPick = u;
+                    }
+                }
+                if (iconPick != null)
+                {
+                    AddSelected(iconPick);
+                    SynthAudioManager.Instance?.PlayUiClick();
+                }
             }
         }
 

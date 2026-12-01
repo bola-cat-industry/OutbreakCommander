@@ -664,7 +664,7 @@ namespace OutbreakCommander.Gameplay
                 return;
             }
 
-            Vector3 buildPos = new Vector3(Mathf.Round(cmd.WorldPosition.x / 3f) * 3f, 0f, Mathf.Round(cmd.WorldPosition.z / 3f) * 3f);
+            Vector3 buildPos = ComputeSnappedBuildPosition(type, cmd.WorldPosition);
             AlloyDeposit deposit = null;
             var rule = UnitDefinitions.GetPlacementRule(type);
 
@@ -973,7 +973,7 @@ namespace OutbreakCommander.Gameplay
             {
                 var u = Units[i];
                 if (u == null || !u.IsAlive || !u.Stats.IsBuilding) continue;
-                float limit = radius + u.Stats.Radius - 0.15f;
+                float limit = radius + u.Stats.Radius - 0.25f;
                 if (Mathf.Abs(buildPos.x - u.transform.position.x) < limit && Mathf.Abs(buildPos.z - u.transform.position.z) < limit)
                     return true;
             }
@@ -996,6 +996,135 @@ namespace OutbreakCommander.Gameplay
             }
 
             return false;
+        }
+
+        public static bool HasAdjacencySynergy(UnitArchetype placing, UnitActor neighbor)
+        {
+            if (neighbor == null || !neighbor.Stats.IsBuilding) return false;
+            bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3;
+            bool placingFactory = placing == UnitArchetype.LandFactory || placing == UnitArchetype.AirFactory || placing == UnitArchetype.NavalShipyard;
+            bool placingShield = placing == UnitArchetype.ShieldGenerator || placing == UnitArchetype.ShieldGeneratorT3;
+            bool placingTurret = placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.AntiAirTurret || placing == UnitArchetype.TorpedoLauncher || placing == UnitArchetype.ExpArtillery;
+
+            if (placing == UnitArchetype.MassStorage && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.IsFactory)) return true;
+            if (placing == UnitArchetype.EnergyStorage && (neighbor.IsPowerGenerator || neighbor.IsFactory || neighbor.IsAreaShieldGenerator)) return true;
+            if (placingPower && (neighbor.IsFactory || neighbor.Archetype == UnitArchetype.EnergyStorage || neighbor.IsAreaShieldGenerator || neighbor.IsDefenseTurret)) return true;
+            if (placingFactory && (neighbor.IsPowerGenerator || neighbor.Archetype == UnitArchetype.EnergyStorage || neighbor.Archetype == UnitArchetype.MassStorage || neighbor.Archetype == UnitArchetype.AlloyExtractor)) return true;
+            if ((placingShield || placingTurret) && neighbor.IsPowerGenerator) return true;
+            return false;
+        }
+
+        public bool IsPlacementTerrainValid(UnitArchetype arch, Vector3 pos)
+        {
+            var stats = UnitDefinitions.Get(arch);
+            var rule = UnitDefinitions.GetPlacementRule(arch);
+            if (rule == BuildingPlacementRule.WaterOnly)
+            {
+                return stats.RequiresCoastWater && arch == UnitArchetype.NavalShipyard
+                    ? MapGrid.IsCoastalWater(pos, 28f)
+                    : MapGrid.IsNavigableWater(pos);
+            }
+            if (rule == BuildingPlacementRule.LandOrWater)
+                return MapGrid.IsWalkableGround(pos, amphibious: true);
+            if (!stats.IsAir && !stats.IsNaval)
+                return MapGrid.IsWalkableGround(pos, amphibious: stats.IsAmphibious);
+            return true;
+        }
+
+        public void CollectAdjacencySnapSlots(UnitArchetype placing, Vector3 cursorWorld, List<Vector3> outSlots, out UnitActor anchorBuilding)
+        {
+            outSlots.Clear();
+            anchorBuilding = null;
+            var stats = UnitDefinitions.Get(placing);
+            if (!stats.IsBuilding && !stats.IsExperimental) return;
+            var rule = UnitDefinitions.GetPlacementRule(placing);
+            if (rule == BuildingPlacementRule.MassDeposit) return;
+
+            float bestDistSqr = 18f * 18f;
+            Vector2 cXZ = new Vector2(cursorWorld.x, cursorWorld.z);
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u == null || !u.IsAlive || !u.Stats.IsBuilding) continue;
+                if (!HasAdjacencySynergy(placing, u)) continue;
+                Vector2 uXZ = new Vector2(u.transform.position.x, u.transform.position.z);
+                float dSqr = (uXZ - cXZ).sqrMagnitude;
+                if (dSqr < bestDistSqr)
+                {
+                    bestDistSqr = dSqr;
+                    anchorBuilding = u;
+                }
+            }
+            if (anchorBuilding == null) return;
+
+            float r = stats.Radius;
+            float nr = anchorBuilding.Stats.Radius;
+            float flush = nr + r;
+            float nx = anchorBuilding.transform.position.x;
+            float nz = anchorBuilding.transform.position.z;
+            bool sitWater = rule == BuildingPlacementRule.WaterOnly;
+
+            void TryAdd(float sx, float sz)
+            {
+                Vector3 candidate = new Vector3(sx, 0f, sz);
+                candidate.y = MapGrid.SampleSurfaceY(candidate, sitWater || (rule == BuildingPlacementRule.LandOrWater && MapGrid.IsNavigableWater(candidate)));
+                if (IsPlacementTerrainValid(placing, candidate) && !IsBuildFootprintBlocked(candidate, r))
+                    outSlots.Add(candidate);
+            }
+
+            if (nr >= r)
+            {
+                int perSide = Mathf.Max(1, Mathf.FloorToInt((nr * 2f + 0.05f) / (r * 2f)));
+                for (int k = 0; k < perSide; k++)
+                {
+                    float along = (k - (perSide - 1) * 0.5f) * (r * 2f);
+                    TryAdd(nx + flush, nz + along);
+                    TryAdd(nx - flush, nz + along);
+                    TryAdd(nx + along, nz + flush);
+                    TryAdd(nx + along, nz - flush);
+                }
+            }
+            else
+            {
+                TryAdd(nx + flush, nz);
+                TryAdd(nx - flush, nz);
+                TryAdd(nx, nz + flush);
+                TryAdd(nx, nz - flush);
+            }
+        }
+
+        private readonly List<Vector3> _snapTemp = new List<Vector3>(16);
+
+        public Vector3 ComputeSnappedBuildPosition(UnitArchetype placing, Vector3 rawWorldPos)
+        {
+            var rule = UnitDefinitions.GetPlacementRule(placing);
+            if (rule == BuildingPlacementRule.MassDeposit)
+            {
+                var dep = FindNearestUnclaimedDeposit(rawWorldPos, 16f);
+                if (dep != null) return dep.transform.position;
+            }
+
+            CollectAdjacencySnapSlots(placing, rawWorldPos, _snapTemp, out _);
+            if (_snapTemp.Count > 0)
+            {
+                float bestDistSqr = 2.65f * 2.65f;
+                Vector3 bestSlot = Vector3.zero;
+                bool found = false;
+                Vector2 rawXZ = new Vector2(rawWorldPos.x, rawWorldPos.z);
+                for (int i = 0; i < _snapTemp.Count; i++)
+                {
+                    float dSqr = (new Vector2(_snapTemp[i].x, _snapTemp[i].z) - rawXZ).sqrMagnitude;
+                    if (dSqr < bestDistSqr)
+                    {
+                        bestDistSqr = dSqr;
+                        bestSlot = _snapTemp[i];
+                        found = true;
+                    }
+                }
+                if (found) return bestSlot;
+            }
+
+            return new Vector3(Mathf.Round(rawWorldPos.x / 1.5f) * 1.5f, rawWorldPos.y, Mathf.Round(rawWorldPos.z / 1.5f) * 1.5f);
         }
 
         public AlloyDeposit FindNearestUnclaimedDeposit(Vector3 pos, float maxDist)

@@ -17,7 +17,7 @@ namespace OutbreakCommander.CameraSystem
         [Header("Zoom & Pan Bounds")]
         public float minHeight = 16f;
         public float maxHeight = 175f;
-        public float strategicIconThreshold = 82f;
+        public float strategicIconThreshold = 58f;
         public Vector2 mapMin = new Vector2(-88f, -88f);
         public Vector2 mapMax = new Vector2(88f, 88f);
 
@@ -284,11 +284,49 @@ namespace OutbreakCommander.CameraSystem
             var cam = Camera.main;
             if (cam == null) return false;
             var ray = cam.ScreenPointToRay(screenPos);
-            if (Physics.Raycast(ray, out var hit, 1600f))
+            if (Physics.Raycast(ray, out var hit, 2400f))
             {
                 worldPoint = hit.point;
                 return true;
             }
+            var plane = new Plane(Vector3.up, new Vector3(0f, OutbreakCommander.World.TerrainBuilder2120.WaterLevel, 0f));
+            if (plane.Raycast(ray, out float enter))
+            {
+                worldPoint = ray.GetPoint(enter);
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Terrain-only raycast ignoring Unit/Prop/Hive colliders so tall Factories never hijack adjacent building placement!
+        /// </summary>
+        public static bool TryGetTerrainPoint(Vector2 screenPos, out Vector3 worldPoint)
+        {
+            worldPoint = Vector3.zero;
+            var cam = Camera.main;
+            if (cam == null) return false;
+            var ray = cam.ScreenPointToRay(screenPos);
+            var hits = Physics.RaycastAll(ray, 2400f);
+            float bestDist = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                var col = hits[i].collider;
+                if (col == null) continue;
+                if (col.GetComponentInParent<OutbreakCommander.Units.UnitActor>() != null
+                    || col.GetComponentInParent<OutbreakCommander.World.ReclaimableProp>() != null
+                    || col.GetComponentInParent<OutbreakCommander.World.OriginHive>() != null)
+                    continue;
+                if (hits[i].distance < bestDist)
+                {
+                    bestDist = hits[i].distance;
+                    worldPoint = hits[i].point;
+                    found = true;
+                }
+            }
+            if (found) return true;
+
             var plane = new Plane(Vector3.up, new Vector3(0f, OutbreakCommander.World.TerrainBuilder2120.WaterLevel, 0f));
             if (plane.Raycast(ray, out float enter))
             {
