@@ -122,53 +122,70 @@ namespace OutbreakCommander.UI
                 case UnitArchetype.DefenseTurret:
                 case UnitArchetype.HeavyDefenseT2:
                 case UnitArchetype.RavagerBunker:
+                case UnitArchetype.SolarAegisTower:
                     FillRect(pixels, N, 16, 12, 48, 22, dark);
                     FillRect(pixels, N, 20, 22, 42, 38, hi);
                     FillRect(pixels, N, 34, 30, 56, 35, hi);
                     FillRect(pixels, N, 34, 25, 53, 28, mid);
                     if (arch != UnitArchetype.DefenseTurret)
                         FillRect(pixels, N, 18, 38, 44, 44, mid);
+                    if (arch == UnitArchetype.SolarAegisTower)
+                        DrawArc(pixels, N, 32f, 24f, 22f, 2.5f, hi);
                     break;
 
                 case UnitArchetype.AntiAirTurret:
+                case UnitArchetype.FlakTurretT2:
                 case UnitArchetype.SamLauncherT3:
                 case UnitArchetype.MobileAntiAirT1:
+                case UnitArchetype.MobileFlakT2:
+                case UnitArchetype.MobileSamT3:
                     FillRect(pixels, N, 16, 12, 48, 22, dark);
                     FillRect(pixels, N, 22, 22, 42, 34, mid);
                     DrawThickLine(pixels, N, 28, 32, 18, 52, 3, hi);
                     DrawThickLine(pixels, N, 36, 32, 46, 52, 3, hi);
+                    if (arch == UnitArchetype.FlakTurretT2 || arch == UnitArchetype.MobileFlakT2)
+                        DrawDisc(pixels, N, 32f, 44f, 5f, hi);
                     break;
 
                 case UnitArchetype.TorpedoLauncher:
+                case UnitArchetype.TorpedoDefenseT2:
                 case UnitArchetype.AttackSubmarineT1:
+                case UnitArchetype.MissileSubT3:
                     FillRect(pixels, N, 10, 14, 54, 20, dark);
                     FillRect(pixels, N, 22, 22, 42, 38, hi);
                     FillRect(pixels, N, 14, 30, 52, 34, mid);
                     DrawTriangle(pixels, N, 56, 32, 46, 26, 46, 38, hi);
+                    if (arch == UnitArchetype.MissileSubT3) FillRect(pixels, N, 28, 38, 36, 48, hi);
                     break;
 
                 case UnitArchetype.ShieldGenerator:
                 case UnitArchetype.ShieldGeneratorT3:
                 case UnitArchetype.MobileShieldT2:
+                case UnitArchetype.ShieldBoatT2:
                     DrawArc(pixels, N, 32f, 20f, arch == UnitArchetype.ShieldGeneratorT3 ? 24f : 20f, 3.2f, hi);
                     FillRect(pixels, N, 22, 12, 42, 24, mid);
                     FillRect(pixels, N, 28, 24, 36, 38, hi);
+                    if (arch == UnitArchetype.ShieldBoatT2) DrawTrapezoidHull(pixels, N, 32, 12, 22, 8, hi);
                     break;
 
                 case UnitArchetype.BioScanner:
+                case UnitArchetype.OmniRadarT3:
                     FillRect(pixels, N, 26, 12, 38, 30, mid);
                     DrawArc(pixels, N, 32f, 32f, 18f, 3f, hi);
                     DrawDisc(pixels, N, 32f, 38f, 5f, hi);
+                    if (arch == UnitArchetype.OmniRadarT3) DrawArc(pixels, N, 32f, 32f, 24f, 2f, mid);
                     break;
 
                 case UnitArchetype.NukeSilo:
                 case UnitArchetype.TacticalMissileLauncher:
                 case UnitArchetype.MobileMissileT2:
+                case UnitArchetype.ExpNovaxCenter:
                     FillRect(pixels, N, 12, 12, 52, 24, dark);
                     FillRect(pixels, N, 26, 20, 38, 46, hi); // Warhead body
                     DrawTriangle(pixels, N, 32, 56, 25, 45, 39, 45, hi); // Nose cone
                     FillRect(pixels, N, 18, 16, 26, 28, mid);
                     FillRect(pixels, N, 38, 16, 46, 28, mid);
+                    if (arch == UnitArchetype.ExpNovaxCenter) DrawArc(pixels, N, 32f, 36f, 22f, 2.5f, hi);
                     break;
 
                 case UnitArchetype.AntiNukeDefense:
@@ -188,21 +205,37 @@ namespace OutbreakCommander.UI
                     if (arch == UnitArchetype.NanoHiveStation) DrawDisc(pixels, N, 24f, 44f, 6f, hi);
                     break;
 
+                case UnitArchetype.MassFabricatorT1:
+                    FillRect(pixels, N, 16, 14, 48, 22, dark);
+                    DrawDisc(pixels, N, 32f, 34f, 12f, mid);
+                    DrawDisc(pixels, N, 32f, 34f, 6f, hi);
+                    break;
+
                 case UnitArchetype.RifleSquad:
+                case UnitArchetype.GatlingBotT2:
                     FillRect(pixels, N, 16, 14, 24, 32, hi);
                     FillRect(pixels, N, 28, 18, 36, 38, hi);
                     FillRect(pixels, N, 40, 14, 48, 32, hi);
                     FillRect(pixels, N, 14, 34, 50, 40, mid);
                     break;
 
+                case UnitArchetype.LandScoutT1:
+                    FillRect(pixels, N, 14, 18, 48, 28, mid);
+                    FillRect(pixels, N, 22, 28, 38, 38, hi);
+                    DrawArc(pixels, N, 24f, 42f, 12f, 2.5f, hi);
+                    break;
+
                 case UnitArchetype.LightTank:
+                case UnitArchetype.HeavyTankT2:
+                case UnitArchetype.AmphibiousTankT2:
                 case UnitArchetype.FlameTank:
                 case UnitArchetype.PrismHoverTank:
                 case UnitArchetype.PercivalTank:
                     FillRect(pixels, N, 12, 16, 46, 28, mid);
                     FillRect(pixels, N, 20, 28, 38, 38, hi);
                     FillRect(pixels, N, 36, 31, 55, 35, hi);
-                    if (arch == UnitArchetype.PercivalTank) FillRect(pixels, N, 36, 25, 53, 29, mid);
+                    if (arch == UnitArchetype.PercivalTank || arch == UnitArchetype.HeavyTankT2) FillRect(pixels, N, 36, 25, 53, 29, mid);
+                    if (arch == UnitArchetype.AmphibiousTankT2) DrawArc(pixels, N, 32f, 14f, 18f, 2f, hi);
                     break;
 
                 case UnitArchetype.SiegeMech:
@@ -210,51 +243,66 @@ namespace OutbreakCommander.UI
                 case UnitArchetype.ExpTitanAegis:
                 case UnitArchetype.ExpArachnoKraken:
                 case UnitArchetype.ViperSpiderBot:
+                case UnitArchetype.BrickAssaultBot:
+                case UnitArchetype.HarbingerHoverBot:
                     FillRect(pixels, N, 18, 12, 26, 28, mid);
                     FillRect(pixels, N, 38, 12, 46, 28, mid);
                     FillRect(pixels, N, 18, 28, 46, 46, hi);
                     FillRect(pixels, N, 44, 34, 56, 39, hi);
                     FillRect(pixels, N, 8, 34, 20, 39, hi);
+                    if (arch == UnitArchetype.HarbingerHoverBot) DrawArc(pixels, N, 32f, 14f, 18f, 2.5f, hi);
                     break;
 
                 case UnitArchetype.MobileArtillery:
                 case UnitArchetype.MobileArtilleryT1:
                 case UnitArchetype.ArtilleryT2:
+                case UnitArchetype.HeavyArtilleryT3:
                 case UnitArchetype.SniperBotT3:
                 case UnitArchetype.ExpHellfire:
                 case UnitArchetype.ExpArtillery:
+                case UnitArchetype.ExpScathisArty:
                     FillRect(pixels, N, 14, 14, 48, 24, mid);
                     FillRect(pixels, N, 20, 24, 36, 36, hi);
                     DrawThickLine(pixels, N, 26, 32, 54, 52, 4, hi);
+                    if (arch == UnitArchetype.ExpScathisArty) DrawThickLine(pixels, N, 18, 36, 46, 54, 3, mid);
                     break;
 
                 case UnitArchetype.ScoutDrone:
+                case UnitArchetype.AirScoutT1:
                 case UnitArchetype.AirSuperiorityT3:
+                case UnitArchetype.FighterBomberT2:
                     DrawTriangle(pixels, N, 32, 52, 14, 16, 50, 16, hi);
                     FillRect(pixels, N, 28, 22, 36, 36, mid);
-                    if (arch == UnitArchetype.AirSuperiorityT3) FillRect(pixels, N, 10, 18, 54, 24, hi);
+                    if (arch == UnitArchetype.AirSuperiorityT3 || arch == UnitArchetype.FighterBomberT2) FillRect(pixels, N, 10, 18, 54, 24, hi);
                     break;
 
                 case UnitArchetype.Gunship:
+                case UnitArchetype.HeavyGunshipT3:
                 case UnitArchetype.ExpValkyrie:
                     FillRect(pixels, N, 10, 32, 54, 38, hi);
                     FillRect(pixels, N, 26, 16, 38, 48, mid);
                     DrawTriangle(pixels, N, 32, 54, 24, 40, 40, 40, hi);
+                    if (arch == UnitArchetype.HeavyGunshipT3) FillRect(pixels, N, 14, 24, 50, 28, mid);
                     break;
 
                 case UnitArchetype.PlasmaBomber:
                 case UnitArchetype.T1Bomber:
+                case UnitArchetype.TorpedoBomberT2:
                     DrawTriangle(pixels, N, 32, 52, 8, 20, 56, 20, hi);
                     DrawDisc(pixels, N, 32f, 24f, 6f, mid);
+                    if (arch == UnitArchetype.TorpedoBomberT2) FillRect(pixels, N, 24, 12, 40, 17, hi);
                     break;
 
                 case UnitArchetype.PatrolBoat:
                 case UnitArchetype.DestroyerT2:
+                case UnitArchetype.CruiserT2:
                 case UnitArchetype.MissileFrigate:
                 case UnitArchetype.BattleCruiser:
+                case UnitArchetype.BattleshipT3:
                     DrawTrapezoidHull(pixels, N, 32, 20, 22, 12, mid);
                     FillRect(pixels, N, 24, 30, 40, 42, hi);
                     FillRect(pixels, N, 30, 42, 35, 52, hi);
+                    if (arch == UnitArchetype.BattleshipT3) FillRect(pixels, N, 18, 34, 46, 40, hi);
                     break;
 
                 default:

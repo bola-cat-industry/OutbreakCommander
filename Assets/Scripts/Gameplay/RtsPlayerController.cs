@@ -1231,17 +1231,17 @@ namespace OutbreakCommander.Gameplay
                 // Range / Shield Dome / Engineering Aura Preview Circle on the ground!
                 float previewRadius = arch == UnitArchetype.ShieldGeneratorT3 ? 42f
                     : (arch == UnitArchetype.ShieldGenerator ? 26f
-                    : (arch == UnitArchetype.AntiNukeDefense ? 90f
+                    : (arch == UnitArchetype.AntiNukeDefense || arch == UnitArchetype.OmniRadarT3 ? 90f
                     : (arch == UnitArchetype.NanoHiveStation ? 36f
                     : (stats.AttackRange > 1f ? stats.AttackRange : 0f))));
                 if (previewRadius > 1f && _rangePreviewCircle != null)
                 {
                     _rangePreviewCircle.enabled = true;
-                    Color rCol = (arch == UnitArchetype.ShieldGenerator || arch == UnitArchetype.ShieldGeneratorT3 || arch == UnitArchetype.AntiNukeDefense)
+                    Color rCol = (arch == UnitArchetype.ShieldGenerator || arch == UnitArchetype.ShieldGeneratorT3 || arch == UnitArchetype.AntiNukeDefense || arch == UnitArchetype.SolarAegisTower)
                         ? Palette.PlayerPrimary
-                        : (arch == UnitArchetype.NanoHiveStation ? Palette.CivilianAccent
-                        : (arch == UnitArchetype.AntiAirTurret || arch == UnitArchetype.SamLauncherT3 ? Palette.EnergyAccent
-                        : (arch == UnitArchetype.TorpedoLauncher ? Palette.BuildingGlass : Palette.UiDanger)));
+                        : (arch == UnitArchetype.NanoHiveStation || arch == UnitArchetype.OmniRadarT3 ? Palette.CivilianAccent
+                        : (arch == UnitArchetype.AntiAirTurret || arch == UnitArchetype.FlakTurretT2 || arch == UnitArchetype.SamLauncherT3 ? Palette.EnergyAccent
+                        : (arch == UnitArchetype.TorpedoLauncher || arch == UnitArchetype.TorpedoDefenseT2 ? Palette.BuildingGlass : Palette.UiDanger)));
                     _rangePreviewCircle.startColor = rCol;
                     _rangePreviewCircle.endColor = rCol;
                     int segs = _rangePreviewCircle.positionCount;
@@ -1279,11 +1279,13 @@ namespace OutbreakCommander.Gameplay
         private static bool TryGetAdjacencyLinkColor(UnitArchetype placing, UnitActor neighbor, out Color col)
         {
             bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3 || placing == UnitArchetype.SolarParagonCore;
-            bool placingFab = placing == UnitArchetype.MassFabricatorT2 || placing == UnitArchetype.MassFabricatorT3;
+            bool placingFab = placing == UnitArchetype.MassFabricatorT1 || placing == UnitArchetype.MassFabricatorT2 || placing == UnitArchetype.MassFabricatorT3;
             bool placingFactory = placing == UnitArchetype.LandFactory || placing == UnitArchetype.AirFactory || placing == UnitArchetype.NavalShipyard || placing == UnitArchetype.SupportCommandGate;
             bool placingTurret = placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.AntiAirTurret || placing == UnitArchetype.TorpedoLauncher
-                || placing == UnitArchetype.HeavyDefenseT2 || placing == UnitArchetype.ArtilleryT2 || placing == UnitArchetype.TacticalMissileLauncher
-                || placing == UnitArchetype.SamLauncherT3 || placing == UnitArchetype.RavagerBunker;
+                || placing == UnitArchetype.HeavyDefenseT2 || placing == UnitArchetype.FlakTurretT2 || placing == UnitArchetype.TorpedoDefenseT2
+                || placing == UnitArchetype.ArtilleryT2 || placing == UnitArchetype.HeavyArtilleryT3 || placing == UnitArchetype.TacticalMissileLauncher
+                || placing == UnitArchetype.SamLauncherT3 || placing == UnitArchetype.RavagerBunker || placing == UnitArchetype.SolarAegisTower
+                || placing == UnitArchetype.ExpArtillery || placing == UnitArchetype.ExpNovaxCenter || placing == UnitArchetype.ExpScathisArty;
 
             // Mass Storage <-> Mass Extractor, Fabricator or Factory
             if (placing == UnitArchetype.MassStorage && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.IsFactory || neighbor.IsMassFabricator))

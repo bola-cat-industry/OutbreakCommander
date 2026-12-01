@@ -122,22 +122,30 @@ namespace OutbreakCommander.UI
                 case UnitArchetype.DefenseTurret:
                 case UnitArchetype.HeavyDefenseT2:
                 case UnitArchetype.RavagerBunker:
+                case UnitArchetype.SolarAegisTower:
                     shape = StrategicShape.BuildingSquare;
-                    role = StrategicRole.DirectFire;
+                    role = archetype == UnitArchetype.SolarAegisTower ? StrategicRole.Shield : StrategicRole.DirectFire;
                     break;
                 case UnitArchetype.ArtilleryT2:
+                case UnitArchetype.HeavyArtilleryT3:
                 case UnitArchetype.TacticalMissileLauncher:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.Artillery;
                     break;
                 case UnitArchetype.AntiAirTurret:
+                case UnitArchetype.FlakTurretT2:
                 case UnitArchetype.SamLauncherT3:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.AntiAir;
                     break;
                 case UnitArchetype.TorpedoLauncher:
+                case UnitArchetype.TorpedoDefenseT2:
                     shape = StrategicShape.NavalBoat;
                     role = StrategicRole.Torpedo;
+                    break;
+                case UnitArchetype.MassFabricatorT1:
+                    shape = StrategicShape.BuildingSquare;
+                    role = StrategicRole.Mass;
                     break;
                 case UnitArchetype.ShieldGenerator:
                 case UnitArchetype.ShieldGeneratorT3:
@@ -145,6 +153,7 @@ namespace OutbreakCommander.UI
                     role = StrategicRole.Shield;
                     break;
                 case UnitArchetype.BioScanner:
+                case UnitArchetype.OmniRadarT3:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.Radar;
                     break;
@@ -157,8 +166,14 @@ namespace OutbreakCommander.UI
                     role = StrategicRole.AntiNuke;
                     break;
                 case UnitArchetype.ExpArtillery:
+                case UnitArchetype.ExpScathisArty:
                     shape = StrategicShape.HeroDiamond;
                     role = StrategicRole.Artillery;
+                    clampedTier = 4;
+                    break;
+                case UnitArchetype.ExpNovaxCenter:
+                    shape = StrategicShape.HeroDiamond;
+                    role = StrategicRole.Nuke;
                     clampedTier = 4;
                     break;
                 case UnitArchetype.ExpTitanAegis:
@@ -173,11 +188,17 @@ namespace OutbreakCommander.UI
                     role = StrategicRole.AntiAir;
                     clampedTier = 4;
                     break;
+                case UnitArchetype.LandScoutT1:
+                    shape = StrategicShape.LandCircle;
+                    role = StrategicRole.Radar;
+                    break;
                 case UnitArchetype.MobileShieldT2:
                     shape = StrategicShape.LandCircle;
                     role = StrategicRole.Shield;
                     break;
                 case UnitArchetype.MobileAntiAirT1:
+                case UnitArchetype.MobileFlakT2:
+                case UnitArchetype.MobileSamT3:
                     shape = StrategicShape.LandCircle;
                     role = StrategicRole.AntiAir;
                     break;
@@ -187,26 +208,39 @@ namespace OutbreakCommander.UI
                     shape = StrategicShape.LandCircle;
                     role = StrategicRole.Artillery;
                     break;
+                case UnitArchetype.AirScoutT1:
+                    shape = StrategicShape.AirTriangle;
+                    role = StrategicRole.Radar;
+                    break;
                 case UnitArchetype.ScoutDrone:
                 case UnitArchetype.AirSuperiorityT3:
                     shape = StrategicShape.AirTriangle;
                     role = StrategicRole.AirFighter;
                     break;
                 case UnitArchetype.Gunship:
+                case UnitArchetype.HeavyGunshipT3:
                     shape = StrategicShape.AirTriangle;
                     role = StrategicRole.AirGunship;
                     break;
                 case UnitArchetype.T1Bomber:
+                case UnitArchetype.FighterBomberT2:
+                case UnitArchetype.TorpedoBomberT2:
                 case UnitArchetype.PlasmaBomber:
                     shape = StrategicShape.AirTriangle;
-                    role = StrategicRole.AirBomber;
+                    role = archetype == UnitArchetype.TorpedoBomberT2 ? StrategicRole.Torpedo : StrategicRole.AirBomber;
                     break;
                 case UnitArchetype.PatrolBoat:
                 case UnitArchetype.DestroyerT2:
+                case UnitArchetype.CruiserT2:
                     shape = StrategicShape.NavalBoat;
-                    role = StrategicRole.NavalSurface;
+                    role = archetype == UnitArchetype.CruiserT2 ? StrategicRole.AntiAir : StrategicRole.NavalSurface;
+                    break;
+                case UnitArchetype.ShieldBoatT2:
+                    shape = StrategicShape.NavalBoat;
+                    role = StrategicRole.Shield;
                     break;
                 case UnitArchetype.AttackSubmarineT1:
+                case UnitArchetype.MissileSubT3:
                     shape = StrategicShape.NavalBoat;
                     role = StrategicRole.Torpedo;
                     break;
@@ -215,6 +249,7 @@ namespace OutbreakCommander.UI
                     role = StrategicRole.NavalMissile;
                     break;
                 case UnitArchetype.BattleCruiser:
+                case UnitArchetype.BattleshipT3:
                     shape = StrategicShape.NavalBoat;
                     role = StrategicRole.Artillery;
                     break;

@@ -68,6 +68,7 @@ namespace OutbreakCommander.Units
             Archetype == UnitArchetype.SolarParagonCore;
 
         public bool IsMassFabricator =>
+            Archetype == UnitArchetype.MassFabricatorT1 ||
             Archetype == UnitArchetype.MassFabricatorT2 ||
             Archetype == UnitArchetype.MassFabricatorT3;
 
@@ -79,12 +80,14 @@ namespace OutbreakCommander.Units
         public bool IsAreaShieldGenerator =>
             Archetype == UnitArchetype.ShieldGenerator ||
             Archetype == UnitArchetype.ShieldGeneratorT3 ||
-            Archetype == UnitArchetype.MobileShieldT2;
+            Archetype == UnitArchetype.MobileShieldT2 ||
+            Archetype == UnitArchetype.ShieldBoatT2;
 
         public float AreaShieldRadius =>
             Archetype == UnitArchetype.ShieldGeneratorT3 || (Archetype == UnitArchetype.ShieldGenerator && UpgradeTier >= 3) ? 42f
             : (Archetype == UnitArchetype.ShieldGenerator ? 26f
-            : (Archetype == UnitArchetype.MobileShieldT2 ? 18f : 0f));
+            : (Archetype == UnitArchetype.ShieldBoatT2 ? 24f
+            : (Archetype == UnitArchetype.MobileShieldT2 ? 18f : 0f)));
 
         // Veterancy
         public int KillCount { get; private set; }
@@ -582,10 +585,17 @@ namespace OutbreakCommander.Units
             Archetype == UnitArchetype.AntiAirTurret ||
             Archetype == UnitArchetype.TorpedoLauncher ||
             Archetype == UnitArchetype.HeavyDefenseT2 ||
+            Archetype == UnitArchetype.FlakTurretT2 ||
+            Archetype == UnitArchetype.TorpedoDefenseT2 ||
             Archetype == UnitArchetype.ArtilleryT2 ||
+            Archetype == UnitArchetype.HeavyArtilleryT3 ||
             Archetype == UnitArchetype.TacticalMissileLauncher ||
             Archetype == UnitArchetype.SamLauncherT3 ||
-            Archetype == UnitArchetype.RavagerBunker;
+            Archetype == UnitArchetype.RavagerBunker ||
+            Archetype == UnitArchetype.SolarAegisTower ||
+            Archetype == UnitArchetype.ExpArtillery ||
+            Archetype == UnitArchetype.ExpNovaxCenter ||
+            Archetype == UnitArchetype.ExpScathisArty;
 
         public bool CanUpgradeTier()
         {
@@ -1077,7 +1087,7 @@ namespace OutbreakCommander.Units
                 }
 
                 float regen = (Archetype == UnitArchetype.Commander ? 22f : 0f)
-                    + (Faction.HasNanoSelfRepair ? MaxHp * 0.025f : 0f)
+                    + (Faction.HasNanoSelfRepair ? MaxHp * 0.015f : 0f)
                     + (VeteranRank * 4f);
                 if (regen > 0f && CurrentHp < MaxHp)
                 {
@@ -1100,19 +1110,23 @@ namespace OutbreakCommander.Units
                 {
                     float baseY = Archetype == UnitArchetype.ExpValkyrie ? 11.5f
                         : (Archetype == UnitArchetype.AirSuperiorityT3 ? 9.8f
-                        : (Archetype == UnitArchetype.PlasmaBomber ? 9.5f : (Archetype == UnitArchetype.T1Bomber ? 8.2f : 8.0f)));
+                        : (Archetype == UnitArchetype.HeavyGunshipT3 ? 9.6f
+                        : (Archetype == UnitArchetype.PlasmaBomber ? 9.5f
+                        : (Archetype == UnitArchetype.FighterBomberT2 || Archetype == UnitArchetype.TorpedoBomberT2 ? 8.7f
+                        : (Archetype == UnitArchetype.AirScoutT1 ? 8.5f
+                        : (Archetype == UnitArchetype.T1Bomber ? 8.2f : 8.0f))))));
                     _modelRoot.localPosition = new Vector3(0f, baseY + Mathf.Sin(_bobPhase) * 0.35f, 0f);
                 }
                 else if (Stats.IsNaval)
                 {
-                    float subOffset = Archetype == UnitArchetype.AttackSubmarineT1 ? -0.52f : -0.25f;
+                    float subOffset = (Archetype == UnitArchetype.AttackSubmarineT1 || Archetype == UnitArchetype.MissileSubT3) ? -0.52f : -0.25f;
                     _modelRoot.localPosition = new Vector3(0f, subOffset + Mathf.Sin(_bobPhase * 0.7f) * 0.14f, 0f);
                 }
                 else if (Archetype == UnitArchetype.AlloyExtractor && _turretRoot != null)
                 {
                     _turretRoot.Rotate(0f, (65f * UpgradeTier) * dt, 0f, Space.Self);
                 }
-                else if ((Archetype == UnitArchetype.BioScanner || Archetype == UnitArchetype.NanoHiveStation) && _turretRoot != null)
+                else if ((Archetype == UnitArchetype.BioScanner || Archetype == UnitArchetype.NanoHiveStation || Archetype == UnitArchetype.OmniRadarT3) && _turretRoot != null)
                 {
                     _turretRoot.Rotate(0f, 52f * dt, 0f, Space.Self);
                 }

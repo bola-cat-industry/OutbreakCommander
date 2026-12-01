@@ -165,7 +165,8 @@ namespace OutbreakCommander.Gameplay
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (u != null && u.IsAlive && u.IsConstructed && u.PlayerId == playerId && u.Archetype == UnitArchetype.BioScanner)
+                if (u != null && u.IsAlive && u.IsConstructed && u.PlayerId == playerId &&
+                    (u.Archetype == UnitArchetype.BioScanner || u.Archetype == UnitArchetype.OmniRadarT3))
                     return true;
             }
             return false;
@@ -450,11 +451,30 @@ namespace OutbreakCommander.Gameplay
                         turretPowerNeighbors++;
                 }
 
+                // 6. Omni-Sensor-Array within 90m gives +10% fire rate coordination bonus to turrets/artillery
+                float omniBonus = 0f;
+                if (u.IsDefenseTurret)
+                {
+                    for (int k = 0; k < Units.Count; k++)
+                    {
+                        var o = Units[k];
+                        if (o == null || !o.IsAlive || !o.IsConstructed || o.PlayerId != u.PlayerId) continue;
+                        if (o.Archetype != UnitArchetype.OmniRadarT3) continue;
+                        float dx = u.transform.position.x - o.transform.position.x;
+                        float dz = u.transform.position.z - o.transform.position.z;
+                        if (dx * dx + dz * dz <= 8100f)
+                        {
+                            omniBonus = 0.10f;
+                            break;
+                        }
+                    }
+                }
+
                 u.AdjacentMassStorages = adjMassStorages;
                 u.AdjacentEnergyStorages = adjEnergyStorages;
                 u.EnergyDrainDiscount = Mathf.Clamp(1f - energyDiscount, 0.50f, 1f);
                 u.MassDrainDiscount = Mathf.Clamp(1f - massDiscount, 0.625f, 1f);
-                u.FireRateAdjacencyBonus = Mathf.Clamp(1f + turretPowerNeighbors * 0.10f, 1f, 1.40f);
+                u.FireRateAdjacencyBonus = Mathf.Clamp(1f + turretPowerNeighbors * 0.10f + omniBonus, 1f, 1.50f);
             }
         }
 
@@ -1015,12 +1035,14 @@ namespace OutbreakCommander.Gameplay
         {
             if (neighbor == null || !neighbor.Stats.IsBuilding) return false;
             bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3 || placing == UnitArchetype.SolarParagonCore;
-            bool placingFab = placing == UnitArchetype.MassFabricatorT2 || placing == UnitArchetype.MassFabricatorT3;
+            bool placingFab = placing == UnitArchetype.MassFabricatorT1 || placing == UnitArchetype.MassFabricatorT2 || placing == UnitArchetype.MassFabricatorT3;
             bool placingFactory = placing == UnitArchetype.LandFactory || placing == UnitArchetype.AirFactory || placing == UnitArchetype.NavalShipyard || placing == UnitArchetype.SupportCommandGate;
-            bool placingShield = placing == UnitArchetype.ShieldGenerator || placing == UnitArchetype.ShieldGeneratorT3;
+            bool placingShield = placing == UnitArchetype.ShieldGenerator || placing == UnitArchetype.ShieldGeneratorT3 || placing == UnitArchetype.SolarAegisTower;
             bool placingTurret = placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.AntiAirTurret || placing == UnitArchetype.TorpedoLauncher
-                || placing == UnitArchetype.HeavyDefenseT2 || placing == UnitArchetype.ArtilleryT2 || placing == UnitArchetype.TacticalMissileLauncher
-                || placing == UnitArchetype.SamLauncherT3 || placing == UnitArchetype.RavagerBunker || placing == UnitArchetype.ExpArtillery;
+                || placing == UnitArchetype.HeavyDefenseT2 || placing == UnitArchetype.FlakTurretT2 || placing == UnitArchetype.TorpedoDefenseT2
+                || placing == UnitArchetype.ArtilleryT2 || placing == UnitArchetype.HeavyArtilleryT3 || placing == UnitArchetype.TacticalMissileLauncher
+                || placing == UnitArchetype.SamLauncherT3 || placing == UnitArchetype.RavagerBunker || placing == UnitArchetype.SolarAegisTower
+                || placing == UnitArchetype.ExpArtillery || placing == UnitArchetype.ExpNovaxCenter || placing == UnitArchetype.ExpScathisArty;
 
             if (placing == UnitArchetype.MassStorage && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.IsFactory || neighbor.IsMassFabricator)) return true;
             if (placing == UnitArchetype.EnergyStorage && (neighbor.IsPowerGenerator || neighbor.IsFactory || neighbor.IsAreaShieldGenerator || neighbor.IsMassFabricator)) return true;
