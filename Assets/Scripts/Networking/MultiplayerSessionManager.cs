@@ -66,7 +66,14 @@ namespace OutbreakCommander.Networking
         {
             _subscribedManager = NetworkManager.Singleton;
             if (_subscribedManager != null)
+            {
                 _subscribedManager.OnClientStopped += HandleClientStopped;
+
+                // Snapshots mit vielen Einheiten und Befehlen sind größer als die 96 KB Standard-Sendepuffer.
+                // Läuft der Puffer über (langsame Relay-Verbindung), trennt Unity die Verbindung.
+                var utp = _subscribedManager.GetComponent<UnityTransport>();
+                if (utp != null) utp.MaxSendQueueSize = 1024 * 1024;
+            }
             TryHandleCommandLineAutoJoin();
         }
 

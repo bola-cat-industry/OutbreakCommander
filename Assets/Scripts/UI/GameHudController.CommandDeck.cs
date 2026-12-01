@@ -139,7 +139,7 @@ namespace OutbreakCommander.UI
             if (ctrl.SelectedDistrict != null) return $"D_{ctrl.SelectedDistrict.DistrictId}_{ctrl.SelectedDistrict.IsEvacuated}";
             if (ctrl.SelectedUnits.Count == 0) return "NONE";
             var u = ctrl.SelectedUnits[0];
-            return $"U_{_activeTechTab}_{ctrl.SelectedUnits.Count}_{u.UnitId}_{u.Archetype}_{u.UpgradeTier}_{u.AcuEngineeringTier}_{u.AcuHasHeavyWeapon}_{u.AcuHasPersonalShield}_{u.IsUpgrading}_{u.IsPaused}_{u.RepeatProduction}_{u.MissileCount}_{u.QueuedMissiles}_{u.AutoBuildInterceptors}_{ctrl.GetHighestSelectedBuilderTier()}";
+            return $"U_{_activeTechTab}_{(int)ctrl.Formation}_{ctrl.SelectedUnits.Count}_{u.UnitId}_{u.Archetype}_{u.UpgradeTier}_{u.AcuEngineeringTier}_{u.AcuHasHeavyWeapon}_{u.AcuHasPersonalShield}_{u.IsUpgrading}_{u.IsPaused}_{u.RepeatProduction}_{u.MissileCount}_{u.QueuedMissiles}_{u.AutoBuildInterceptors}_{ctrl.GetHighestSelectedBuilderTier()}";
         }
 
         private void UpdateSelectionInfo()
@@ -400,7 +400,7 @@ namespace OutbreakCommander.UI
                     var chip = CreateButton(_queueStripRoot, $"BQChip_{k}", "",
                         active ? Palette.CivilianAccent : Palette.PlayerDark,
                         active ? Palette.ShadowDeep : Palette.UiTextLight,
-                        () => { capturedBuilder.CancelBuildOrderAtIndex(capturedIdx); _lastQueueSig = string.Empty; });
+                        () => { RtsPlayerController.Instance?.CancelBuildOrder(capturedBuilder, capturedIdx); _lastQueueSig = string.Empty; });
 
                     var r = chip.GetComponent<RectTransform>();
                     r.anchorMin = new Vector2(1f, 0.5f);
@@ -436,7 +436,7 @@ namespace OutbreakCommander.UI
                 var chip = CreateButton(_queueStripRoot, $"QChip_{k}", "",
                     active ? Palette.PlayerPrimary : Palette.PlayerDark,
                     active ? Palette.ShadowDeep : Palette.UiTextLight,
-                    () => { capturedFac.CancelProductionAtIndex(capturedIdx); _lastQueueSig = string.Empty; SynthAudioManager.Instance?.PlayUiClick(); });
+                    () => { RtsPlayerController.Instance?.CancelProduction(capturedFac, capturedIdx); _lastQueueSig = string.Empty; SynthAudioManager.Instance?.PlayUiClick(); });
 
                 var r = chip.GetComponent<RectTransform>();
                 r.anchorMin = new Vector2(1f, 0.5f);

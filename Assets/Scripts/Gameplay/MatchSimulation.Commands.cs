@@ -35,7 +35,54 @@ namespace OutbreakCommander.Gameplay
                 case CommandType.ScuttleUnit: ExecuteScuttleCommand(cmd); break;
                 case CommandType.RepairUnit: ExecuteRepairCommand(cmd); break;
                 case CommandType.TogglePauseUnit: ExecuteTogglePauseCommand(cmd); break;
+                case CommandType.AttackMove: ExecuteMoveCommand(cmd, attackMove: true); break;
+                case CommandType.Patrol: ExecutePatrolCommand(cmd); break;
+                case CommandType.StopUnits: ForEachOwnedUnit(cmd, u => u.StopAllOrders()); break;
+                case CommandType.CancelUpgrade: ForEachOwnedUnit(cmd, u => u.CancelUpgrade()); break;
+                case CommandType.ToggleRepeatProduction: ForEachOwnedUnit(cmd, u => { if (u.IsFactory) u.RepeatProduction = !u.RepeatProduction; }); break;
+                case CommandType.ToggleAutoInterceptors: ForEachOwnedUnit(cmd, u => { if (u.IsAntiNuke) u.AutoBuildInterceptors = !u.AutoBuildInterceptors; }); break;
+                case CommandType.CancelBuildOrder: ForEachOwnedUnit(cmd, u => u.CancelBuildOrderAtIndex(cmd.ParamInt)); break;
+                case CommandType.CancelProduction: ForEachOwnedUnit(cmd, u => u.CancelProductionAtIndex(cmd.ParamInt)); break;
             }
+        }
+
+        /// <summary>Führt eine Aktion für alle Zieleinheiten aus, die dem Absender gehören.</summary>
+        private void ForEachOwnedUnit(GameCommand cmd, Action<UnitActor> action)
+        {
+            if (cmd.TargetIds == null) return;
+            int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
+            for (int i = 0; i < cmd.TargetIds.Length; i++)
+            {
+                var u = FindUnitById(cmd.TargetIds[i]);
+                if (u != null && u.IsAlive && u.PlayerId == pid) action(u);
+            }
+        }
+
+        // Wiederverwendete Puffer für Formationsbefehle
+        private readonly List<UnitActor> _formationUnits = new List<UnitActor>();
+        private readonly List<(UnitActor unit, Vector3 target)> _formationSlots = new List<(UnitActor unit, Vector3 target)>();
+
+        /// <summary>Eigene Einheiten des Befehls einsammeln und auf Formationsplätze verteilen.</summary>
+        private List<(UnitActor unit, Vector3 target)> PlanFormation(GameCommand cmd, int pid)
+        {
+            _formationUnits.Clear();
+            for (int i = 0; i < cmd.TargetIds.Length; i++)
+            {
+                var u = FindUnitById(cmd.TargetIds[i]);
+                if (u != null && u.IsAlive && u.PlayerId == pid && !u.Stats.IsBuilding) _formationUnits.Add(u);
+            }
+            var type = (FormationType)Mathf.Clamp(cmd.ParamInt, 0, 2);
+            FormationPlanner.Plan(_formationUnits, cmd.WorldPosition, cmd.FormationRight, type, _formationSlots);
+            return _formationSlots;
+        }
+
+        private void ExecutePatrolCommand(GameCommand cmd)
+        {
+            int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
+            if (cmd.TargetIds == null || cmd.TargetIds.Length == 0) return;
+            var slots = PlanFormation(cmd, pid);
+            for (int i = 0; i < slots.Count; i++) slots[i].unit.IssuePatrol(slots[i].target);
+            if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayUiClick();
         }
 
         private void ExecuteRepairCommand(GameCommand cmd)
@@ -135,21 +182,25 @@ namespace OutbreakCommander.Gameplay
             StrategicMissileManager.Instance?.LaunchPlayerNuke(silo, cmd.WorldPosition);
         }
 
-        private void ExecuteMoveCommand(GameCommand cmd)
+        /// <summary>
+        /// Bewegung oder Angriffsbewegung in Formation (Linie, Block, Keil in ParamInt). FormationRight ist die
+        /// gezogene Linie (Rechts-Ziehen) oder null, dann richtet sich die Formation nach der Laufrichtung.
+        /// Ausgewählte Fabriken bekommen stattdessen ihren Sammelpunkt gesetzt.
+        /// </summary>
+        private void ExecuteMoveCommand(GameCommand cmd, bool attackMove = false)
         {
             int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
             if (cmd.TargetIds == null || cmd.TargetIds.Length == 0) return;
-            Vector3 right = cmd.FormationRight.sqrMagnitude > 0.01f ? cmd.FormationRight.normalized : Vector3.forward;
-            int count = cmd.TargetIds.Length;
-            float spacing = 3.8f;
 
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < cmd.TargetIds.Length; i++)
             {
-                var u = FindUnitById(cmd.TargetIds[i]);
-                if (u == null || u.PlayerId != pid) continue;
-                float offset = (i - (count - 1) * 0.5f) * spacing;
-                u.IssueMove(cmd.WorldPosition + right * offset, cmd.QueueShift);
+                var b = FindUnitById(cmd.TargetIds[i]);
+                if (b != null && b.PlayerId == pid && b.Stats.IsBuilding) b.IssueMove(cmd.WorldPosition, cmd.QueueShift);
             }
+
+            var slots = PlanFormation(cmd, pid);
+            for (int i = 0; i < slots.Count; i++)
+                slots[i].unit.IssueMove(slots[i].target, cmd.QueueShift, attackMove);
             if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayConfirmBlip();
         }
 
@@ -263,7 +314,7 @@ namespace OutbreakCommander.Gameplay
             if (cmd.TargetIds != null && cmd.TargetIds.Length > 0)
             {
                 var c = FindUnitById(cmd.TargetIds[0]);
-                if (c != null && c.PlayerId == pid && c.Archetype == neededFactory && c.IsConstructed && c.UpgradeTier >= stats.TechTier)
+                if (c != null && c.PlayerId == pid && UnitDefinitions.CanFactoryProduce(c.Archetype, type) && c.IsConstructed && c.UpgradeTier >= stats.TechTier)
                     factory = c;
             }
             if (factory == null)
@@ -271,7 +322,7 @@ namespace OutbreakCommander.Gameplay
                 for (int i = 0; i < Units.Count; i++)
                 {
                     var u = Units[i];
-                    if (u.PlayerId == pid && u.Archetype == neededFactory && u.IsConstructed && u.UpgradeTier >= stats.TechTier)
+                    if (u.PlayerId == pid && UnitDefinitions.CanFactoryProduce(u.Archetype, type) && u.IsConstructed && u.UpgradeTier >= stats.TechTier)
                     {
                         factory = u;
                         break;
@@ -281,7 +332,8 @@ namespace OutbreakCommander.Gameplay
 
             if (factory == null)
             {
-                if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke($"Benötigt eine Tech-{stats.TechTier} {UnitDefinitions.Get(neededFactory).DisplayName}!", Palette.UiWarning);
+                string factoryName = UnitDefinitions.IsEngineer(type) ? "Fabrik" : UnitDefinitions.Get(neededFactory).DisplayName;
+                if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke($"Benötigt eine Tech-{stats.TechTier} {factoryName}!", Palette.UiWarning);
                 return;
             }
 

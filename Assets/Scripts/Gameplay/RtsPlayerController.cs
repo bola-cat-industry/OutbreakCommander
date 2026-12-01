@@ -33,6 +33,9 @@ namespace OutbreakCommander.Gameplay
         public bool IsAttackMoveTargeting { get; private set; }
         public bool IsPatrolTargeting { get; private set; }
         public bool IsMoveTargeting { get; private set; }
+
+        /// <summary>Formation für Bewegungs-, Angriffs- und Patrouillenbefehle (Taste F wechselt).</summary>
+        public FormationType Formation { get; private set; } = FormationType.Block;
         public bool IsAssistTargeting { get; private set; }
         public bool IsReclaimTargeting { get; private set; }
         public bool IsRepairTargeting { get; private set; }

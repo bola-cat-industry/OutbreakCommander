@@ -4,7 +4,8 @@ Wo was liegt in `Assets/Scripts`. Mehrspieler-Details stehen in [NETWORKING.md](
 
 ## Grundprinzip
 
-- **Alles läuft über Befehle.** Klicks und Hotkeys erzeugen ein `GameCommand` (`Core/GameCommand.cs`). Solo landet es direkt im `CommandBus`, im Koop geht es erst zum Host. Nur `MatchSimulation` verändert den Spielzustand.
+- **Alles läuft über Befehle.** Klicks und Hotkeys erzeugen ein `GameCommand` (`Core/GameCommand.cs`). Solo landet es direkt im `CommandBus`, im Koop geht es erst zum Host. Nur `MatchSimulation` verändert den Spielzustand. **Nie** Einheiten direkt aus Steuerung oder HUD ändern (z. B. `unit.IssueMove(...)`): Das wirkt nur lokal, im Koop sieht der Host es nicht. Neue Befehlstypen immer hinten an `CommandType` anhängen, der Wert geht als Byte übers Netz.
+- **Formationen** berechnet `Gameplay/FormationPlanner.cs` (Linie, Block, Keil). Nahkämpfer vorne, Techniker hinten, jede Einheit behält ihre Seite.
 - **Eine Szene, alles per Code.** `BattlefieldBootstrap` baut Terrain, Brücken, Städte, Masse-Punkte und alle Manager. Die Oberfläche erzeugt `GameHudController` komplett im Code (keine Prefabs).
 - **Große Klassen sind `partial`.** Eine Klasse, mehrere Dateien nach Thema. `Klasse.cs` enthält Felder, Lebenszyklus (`Awake`, `Update`) und den Überblick.
 

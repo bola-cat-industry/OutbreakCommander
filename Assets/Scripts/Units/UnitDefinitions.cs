@@ -865,6 +865,22 @@ namespace OutbreakCommander.Units
             };
         }
 
+        public static bool IsEngineer(UnitArchetype unit) =>
+            unit == UnitArchetype.Pioneer || unit == UnitArchetype.EngineerT2 || unit == UnitArchetype.EngineerT3;
+
+        public static bool IsStandardFactory(UnitArchetype building) =>
+            building == UnitArchetype.LandFactory || building == UnitArchetype.AirFactory || building == UnitArchetype.NavalShipyard;
+
+        /// <summary>
+        /// Darf diese Fabrik die Einheit bauen? Techniker (amphibisch) kommen aus jeder Land-, Luft- und
+        /// Marine-Fabrik, alles andere nur aus der passenden Fabrik.
+        /// </summary>
+        public static bool CanFactoryProduce(UnitArchetype factory, UnitArchetype unit)
+        {
+            if (IsEngineer(unit)) return IsStandardFactory(factory);
+            return GetProducerFactory(unit) == factory;
+        }
+
         public static UnitArchetype GetProducerFactory(UnitArchetype unit)
         {
             if (unit == UnitArchetype.SupportCommander) return UnitArchetype.SupportCommandGate;

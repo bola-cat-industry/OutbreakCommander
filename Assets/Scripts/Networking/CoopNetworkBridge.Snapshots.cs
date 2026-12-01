@@ -18,6 +18,8 @@ namespace OutbreakCommander.Networking
     public partial class CoopNetworkBridge
     {
         private readonly HashSet<int> _seenUnitIds = new HashSet<int>();
+        private Func<int, UnitActor> _findUnit;
+        private Func<Vector3, ReclaimableProp> _findReclaim;
         private float _unitSyncTimer;
         private float _ecoSyncTimer;
         private float _zombieSyncTimer;
@@ -104,10 +106,12 @@ namespace OutbreakCommander.Networking
                 if (u.RepeatProduction) flags |= 1 << 3;
                 int pid = Mathf.Clamp(u.PlayerId, 0, MatchSimulation.MaxCoopPlayers - 1);
                 if (sim.Economies[pid].ShieldsPowered) flags |= 1 << 4;
+                if (u.AutoBuildInterceptors) flags |= 1 << 5;
                 bw.Write(flags);
 
                 bw.Write((byte)(u.Archetype == UnitArchetype.Commander ? u.AcuEngineeringTier : u.UpgradeTier));
                 bw.Write((byte)u.MissileCount);
+                u.WriteNetworkOrders(bw);
             }
 
             SyncUnitsClientRpc(ms.ToArray());
@@ -153,6 +157,8 @@ namespace OutbreakCommander.Networking
                     existing = sim.SpawnUnitWithId(unitId, playerId, arch, pos, constructed, sim.GetPlayerFaction(playerId));
 
                 existing.ApplyNetworkState(pos, yaw, hp, maxHp, shield, maxShield, buildProg, constructed, upgrading, paused, repeat, tier, missiles, shieldsPowered);
+                existing.ReadNetworkOrders(br);
+                existing.AutoBuildInterceptors = (flags & (1 << 5)) != 0;
             }
 
             for (int i = sim.Units.Count - 1; i >= 0; i--)
@@ -161,6 +167,10 @@ namespace OutbreakCommander.Networking
                 if (u == null || !seenIds.Contains(u.UnitId))
                     sim.RemoveClientUnitAt(i);
             }
+
+            // Verweise (Bauziel, Warteschlange …) erst jetzt auflösen: alle Einheiten des Snapshots existieren
+            for (int i = 0; i < sim.Units.Count; i++)
+                sim.Units[i]?.ResolveNetworkOrderRefs(_findUnit ??= sim.FindUnitById, _findReclaim ??= p => sim.FindNearestReclaimable(p, 3f));
 
             sim.SelectClientCommanderIfPending();
         }

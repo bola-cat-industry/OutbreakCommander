@@ -40,6 +40,8 @@ namespace OutbreakCommander.Gameplay
                 if (kb.tabKey.wasPressedThisFrame) SelectAllCombatUnits();
 
                 // Camera unit tracking (SupCom T)
+                if (kb.fKey.wasPressedThisFrame) CycleFormation();
+
                 if (kb.tKey.wasPressedThisFrame && SelectedUnits.Count > 0)
                     StrategicCameraController.Instance?.ToggleTrackTransform(SelectedUnits[0].transform);
 
@@ -168,18 +170,10 @@ namespace OutbreakCommander.Gameplay
                         _isRightDragging = false;
                         _formationPreviewLine.enabled = false;
 
+                        // Gezogene Linie = Breite und Ausrichtung der Formation; Klick ohne Ziehen = Laufrichtung
                         Vector3 center = dragDist > 3.0f ? (_rightDragStartWorld + curWorld) * 0.5f : _rightDragStartWorld;
-                        Vector3 formRight = dragDist > 3.0f ? (curWorld - _rightDragStartWorld).normalized : Vector3.forward;
-
-                        MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
-                        {
-                            PlayerId = MatchSimulation.LocalPlayerId,
-                            Type = CommandType.MoveUnits,
-                            TargetIds = GetSelectedIds(),
-                            WorldPosition = center,
-                            FormationRight = formRight,
-                            QueueShift = queueHeld
-                        });
+                        Vector3 drag = dragDist > 3.0f ? curWorld - _rightDragStartWorld : Vector3.zero;
+                        SubmitFormationOrder(CommandType.MoveUnits, center, drag, queueHeld);
                     }
                 }
             }
@@ -223,8 +217,7 @@ namespace OutbreakCommander.Gameplay
                 {
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var amPos))
                     {
-                        for (int i = 0; i < SelectedUnits.Count; i++)
-                            SelectedUnits[i]?.IssueMove(amPos, queueHeld, attackMove: true);
+                        SubmitFormationOrder(CommandType.AttackMove, amPos, Vector3.zero, queueHeld);
                         SynthAudioManager.Instance?.PlayUiClick();
                         if (!queueHeld) IsAttackMoveTargeting = false;
                     }
@@ -235,9 +228,7 @@ namespace OutbreakCommander.Gameplay
                 {
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var patPos))
                     {
-                        for (int i = 0; i < SelectedUnits.Count; i++)
-                            SelectedUnits[i]?.IssuePatrol(patPos);
-                        SynthAudioManager.Instance?.PlayUiClick();
+                        SubmitFormationOrder(CommandType.Patrol, patPos, Vector3.zero, false);
                         IsPatrolTargeting = false;
                     }
                     return;
@@ -247,15 +238,7 @@ namespace OutbreakCommander.Gameplay
                 {
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var movePos))
                     {
-                        MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
-                        {
-                            PlayerId = MatchSimulation.LocalPlayerId,
-                            Type = CommandType.MoveUnits,
-                            TargetIds = GetSelectedIds(),
-                            WorldPosition = movePos,
-                            FormationRight = Vector3.forward,
-                            QueueShift = queueHeld
-                        });
+                        SubmitFormationOrder(CommandType.MoveUnits, movePos, Vector3.zero, queueHeld);
                         if (!queueHeld) IsMoveTargeting = false;
                     }
                     return;

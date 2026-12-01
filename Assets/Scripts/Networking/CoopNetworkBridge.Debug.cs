@@ -41,6 +41,17 @@ namespace OutbreakCommander.Networking
                 sb.Append($" | P{pid}: ACU={(c != null && c.IsAlive ? c.UnitId.ToString() : "-")} Masse={e.MassStored:0}/{e.MassCapacity:0} (+{e.MassIncome:0.0}) Energie={e.EnergyStored:0}/{e.EnergyCapacity:0} (+{e.EnergyIncome:0.0})");
             }
             sb.Append($" | Zombies={sim.HordeManager?.ActiveZombies.Count ?? 0}");
+            int beams = 0, lines = 0, progress = 0, queued = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u == null) continue;
+                if (u.IsNanoBeamVisible) beams++;
+                if (u.IsOrderLineVisible) lines++;
+                if (u.TryGetActiveProgress(1f, out _, out _, out _)) progress++;
+                queued += u.ProductionQueue.Count;
+            }
+            sb.Append($" | Strahlen={beams} Linien={lines} Fortschritt={progress} FabrikAufträge={queued}");
             Debug.Log(sb.ToString());
 
             RunClientSelfTest(sim);

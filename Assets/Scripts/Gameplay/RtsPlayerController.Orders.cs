@@ -16,8 +16,73 @@ namespace OutbreakCommander.Gameplay
     {
         public void CancelSelectedUpgrades()
         {
-            for (int i = 0; i < SelectedUnits.Count; i++)
-                SelectedUnits[i]?.CancelUpgrade();
+            SubmitForSelection(CommandType.CancelUpgrade);
+        }
+
+        public void CycleFormation() => SetFormation((FormationType)(((int)Formation + 1) % 3));
+
+        public void SetFormation(FormationType type)
+        {
+            Formation = type;
+            SynthAudioManager.Instance?.PlayUiClick();
+            // Nur lokal anzeigen (über die Simulation würde der Host es an alle Mitspieler senden)
+            GameHudController.Instance?.ShowMilestoneBanner($"Formation: {FormationPlanner.DisplayName(Formation)} [F]", Palette.SelectionRing);
+        }
+
+        public void ToggleAutoInterceptors()
+        {
+            SubmitForSelection(CommandType.ToggleAutoInterceptors);
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void CancelBuildOrder(UnitActor builder, int index)
+        {
+            SubmitForUnit(CommandType.CancelBuildOrder, builder, index);
+        }
+
+        public void CancelProduction(UnitActor factory, int index)
+        {
+            SubmitForUnit(CommandType.CancelProduction, factory, index);
+        }
+
+        /// <summary>Bewegung, Angriffsbewegung oder Patrouille der Auswahl in der aktuellen Formation.</summary>
+        public void SubmitFormationOrder(CommandType type, Vector3 center, Vector3 dragVector, bool queue)
+        {
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = type,
+                TargetIds = GetSelectedIds(),
+                WorldPosition = center,
+                FormationRight = dragVector,
+                ParamInt = (int)Formation,
+                QueueShift = queue
+            });
+        }
+
+        // Alle Änderungen an Einheiten laufen als Befehl über die Simulation (im Koop über den Host),
+        // nie direkt am lokalen Objekt – sonst sieht der Host sie nicht.
+        private void SubmitForSelection(CommandType type, int param = 0)
+        {
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = type,
+                TargetIds = GetSelectedIds(),
+                ParamInt = param
+            });
+        }
+
+        private void SubmitForUnit(CommandType type, UnitActor unit, int param)
+        {
+            if (unit == null) return;
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = type,
+                TargetIds = new[] { unit.UnitId },
+                ParamInt = param
+            });
         }
 
         public void BeginBuildPlacement(UnitArchetype archetype)
@@ -121,8 +186,7 @@ namespace OutbreakCommander.Gameplay
 
         public void StopSelectedUnits()
         {
-            for (int i = 0; i < SelectedUnits.Count; i++)
-                SelectedUnits[i]?.StopAllOrders();
+            SubmitForSelection(CommandType.StopUnits);
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
@@ -213,11 +277,7 @@ namespace OutbreakCommander.Gameplay
 
         public void ToggleFactoryRepeat()
         {
-            for (int i = 0; i < SelectedUnits.Count; i++)
-            {
-                if (SelectedUnits[i].IsFactory)
-                    SelectedUnits[i].RepeatProduction = !SelectedUnits[i].RepeatProduction;
-            }
+            SubmitForSelection(CommandType.ToggleRepeatProduction);
             SynthAudioManager.Instance?.PlayUiClick();
         }
 

@@ -46,7 +46,7 @@ Assets/PlayerAuthentication/     Anonyme Anmeldung beim Spielstart (liest -profi
 
 | Snapshot | Rate | Inhalt |
 |---|---|---|
-| Einheiten | ~12 Hz | Position, HP, Schild, Bau-Fortschritt, Status, Tech-Stufe |
+| Einheiten | ~12 Hz | Position, HP, Schild, Bau-Fortschritt, Status, Tech-Stufe, dazu der Befehls-Zustand: Bauziel, Bau- und Fabrik-Warteschlange, Reparatur-/Bergeziel, Sammelpunkt, Wege, Upgrade-/Produktions-/Raketen-Fortschritt. Daraus zeichnet der Client Bau-Strahlen, Befehlslinien und Fortschrittsbalken selbst. |
 | Wirtschaft | ~8 Hz | Masse/Energie je Spieler, Spielzeit, Kills |
 | Zombies | ~7 Hz | ID, Typ, Position, HP (max. 150 aktiv) |
 | Welt | 2 Hz | Brücken, Stadtviertel, Nester, Evolution |

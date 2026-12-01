@@ -352,11 +352,13 @@ namespace OutbreakCommander.UI
                 {
                     if (_activeTechTab == 1)
                     {
+                        AddProdCard("T1 TECHNIKER", "Amphib. · 52M", UnitArchetype.Pioneer, Palette.UiPanel, Palette.AlloyAccent, 1);
                         AddProdCard("T1 KANONENBOOT", "145M · 1.1kE", UnitArchetype.PatrolBoat, Palette.UiPanel, Palette.BuildingGlass, 1);
                         AddProdCard("T1 U-BOOT", "Torpedo · 185M", UnitArchetype.AttackSubmarineT1, Palette.UiPanel, Palette.PlayerPrimary, 1);
                     }
                     else if (_activeTechTab == 2)
                     {
+                        AddProdCard("T2 TECHNIKER", "Amphib. · 130M", UnitArchetype.EngineerT2, Palette.PlayerDark, Palette.AlloyAccent, 2);
                         AddProdCard("T2 ZERSTÖRER", "68m Dual · 580M", UnitArchetype.DestroyerT2, Palette.PlayerDark, Palette.BuildingGlass, 2);
                         AddProdCard("T2 AA-KREUZER", "Luft 66m · 620M", UnitArchetype.CruiserT2, Palette.PlayerDark, Palette.EnergyAccent, 2);
                         AddProdCard("T2 SCHILD-BOOT", "24m Kuppel · 420M", UnitArchetype.ShieldBoatT2, Palette.PlayerDark, Palette.SelectionRing, 2);
@@ -364,6 +366,7 @@ namespace OutbreakCommander.UI
                     }
                     else if (_activeTechTab == 3)
                     {
+                        AddProdCard("T3 TECHNIKER", "Amphib. · 310M", UnitArchetype.EngineerT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
                         AddProdCard("T3 SCHLACHTSCH.", "110m 460D · 2.2kM", UnitArchetype.BattleshipT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
                         AddProdCard("T3 RAKETEN-UB", "130m 410D · 1.85kM", UnitArchetype.MissileSubT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
                         AddProdCard("T3 KREUZER", "1450M · 11.5kE", UnitArchetype.BattleCruiser, Palette.PlayerDark, Palette.EnergyAccent, 3);
@@ -401,7 +404,7 @@ namespace OutbreakCommander.UI
             else
             {
                 AddSlot("ABFANGR. BAUEN", $"{mm:0}M · {me / 1000f:0}kE", Palette.PlayerDark, Palette.CivilianAccent, () => ctrl.BuildMissileWithSelected(), BuildCardIconAtlas.GetArchetypeIcon(UnitArchetype.AntiNukeDefense));
-                AddSlot(m.AutoBuildInterceptors ? "AUTO: AN" : "AUTO: AUS", "Interceptors automatisch", m.AutoBuildInterceptors ? Palette.PlayerPrimary : Palette.UiPanel, m.AutoBuildInterceptors ? Palette.ShadowDeep : Palette.UiTextLight, () => { m.AutoBuildInterceptors = !m.AutoBuildInterceptors; _lastContextSignature = string.Empty; }, BuildCardIconAtlas.GetActionIcon("repeat"));
+                AddSlot(m.AutoBuildInterceptors ? "AUTO: AN" : "AUTO: AUS", "Interceptors automatisch", m.AutoBuildInterceptors ? Palette.PlayerPrimary : Palette.UiPanel, m.AutoBuildInterceptors ? Palette.ShadowDeep : Palette.UiTextLight, () => { ctrl.ToggleAutoInterceptors(); _lastContextSignature = string.Empty; }, BuildCardIconAtlas.GetActionIcon("repeat"));
             }
             AddSlot(m.IsPaused ? "WEITER [Z]" : "PAUSE [Z]", "Raketenbau pausieren", m.IsPaused ? Palette.UiWarning : Palette.UiPanel, m.IsPaused ? Palette.ShadowDeep : Palette.EnergyAccent, () => ctrl.TogglePauseSelectedUnits(), BuildCardIconAtlas.GetActionIcon("pause"));
             AddSlot("ABRISS [STRG+K]", "60% Masse zurück", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits(), BuildCardIconAtlas.GetActionIcon("demolish"));
@@ -428,8 +431,25 @@ namespace OutbreakCommander.UI
         /// <summary>Armee oder sonstige Einheiten ausgewählt: allgemeine Befehle.</summary>
         private void BuildDefaultActions(RtsPlayerController ctrl, MatchSimulation sim)
         {
-        SetHeaderPos(false);
-        _contextHeaderText.text = "ACU [,] · TECH [.] · ASSIST [I] · RECLAIM [E] · PAUSE [Z] · HILFE [F1]";
+            SetHeaderPos(false);
+            _contextHeaderText.text = $"FORMATION: {FormationPlanner.DisplayName(ctrl.Formation)} [F] · RECHTS ZIEHEN = BREITE & RICHTUNG · HILFE [F1]";
+            if (ctrl.SelectedUnits.Count == 0) return;
+
+            AddSlot("BEWEGEN [M]", "Ziel klicken", Palette.UiPanel, Palette.CivilianAccent, () => ctrl.BeginMoveMode());
+            AddSlot("ANGRIFF [A]", "Bewegen & kämpfen", Palette.UiPanel, Palette.UiDanger, () => ctrl.BeginAttackMoveMode(), BuildCardIconAtlas.GetActionIcon("overcharge"));
+            AddSlot("PATROUILLE [P]", "Hin und her", Palette.UiPanel, Palette.PlayerPrimary, () => ctrl.BeginPatrolMode(), BuildCardIconAtlas.GetActionIcon("repeat"));
+            AddSlot("STOPP [S]", "Befehle löschen", Palette.UiPanel, Palette.UiTextLight, () => ctrl.StopSelectedUnits(), BuildCardIconAtlas.GetActionIcon("cancel"));
+            AddFormationSlot(ctrl, FormationType.Linie, "Breite Front");
+            AddFormationSlot(ctrl, FormationType.Block, "Kompakt");
+            AddFormationSlot(ctrl, FormationType.Keil, "Spitze vorn");
+        }
+
+        private void AddFormationSlot(RtsPlayerController ctrl, FormationType type, string sub)
+        {
+            bool active = ctrl.Formation == type;
+            AddSlot(FormationPlanner.DisplayName(type), active ? $"{sub} · AKTIV" : sub,
+                active ? Palette.SelectionRing : Palette.UiPanel, active ? Palette.ShadowDeep : Palette.SelectionRing,
+                () => { ctrl.SetFormation(type); _lastContextSignature = string.Empty; });
         }
     }
 }

@@ -22,7 +22,16 @@ namespace OutbreakCommander.Core
         LaunchNuke,
         ScuttleUnit,
         RepairUnit,
-        TogglePauseUnit
+        TogglePauseUnit,
+        // Neue Typen nur hinten anhängen: der Wert wird als Byte übers Netz geschickt.
+        AttackMove,
+        Patrol,
+        StopUnits,
+        CancelUpgrade,
+        ToggleRepeatProduction,
+        ToggleAutoInterceptors,
+        CancelBuildOrder,
+        CancelProduction
     }
 
     public enum AcuUpgradeType

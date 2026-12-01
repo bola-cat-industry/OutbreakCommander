@@ -191,6 +191,8 @@ namespace OutbreakCommander.Gameplay
 
             if (IsNetworkClientOnly)
             {
+                for (int i = 0; i < Units.Count; i++)
+                    Units[i]?.TickClientVisuals();
                 HordeManager?.TickClientVisuals(dt);
                 CivilianCrowd?.TickCitizens(dt, MapGrid, HordeManager?.ActiveZombies, Units, HordeManager, EvolutionManager);
                 SelectClientCommanderIfPending();

@@ -80,6 +80,7 @@ namespace OutbreakCommander.UI
                 "• <b>Rechtsklick auf Fabrik/Silobau/Baustelle</b>: Bau beschleunigen\n" +
                 "• <b>Shift / Strg / Cmd + Klick</b>: Bau- & Befehlskette anreihen\n" +
                 "• <b>A</b>: Angriff-Bewegung   • <b>M</b>: Bewegen   • <b>P</b>: Patrouille   • <b>S</b> / <b>X</b>: Stopp\n" +
+                "• <b>F</b>: Formation wechseln (Linie / Block / Keil) · <b>Rechts ziehen</b>: Breite & Blickrichtung\n" +
                 "• <b>I</b>: Assist / Guard-Modus   • <b>R</b>: Reparieren (oder Fabrik-Repeat)\n" +
                 "• <b>E</b>: Reclaim-Modus (2× E = nächstes Objekt einsammeln)\n" +
                 "• <b>Z</b>: Bau, Fabrik-Produktion oder Upgrade pausieren\n" +
