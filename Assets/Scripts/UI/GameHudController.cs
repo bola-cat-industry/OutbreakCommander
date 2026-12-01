@@ -39,9 +39,25 @@ namespace OutbreakCommander.UI
         // Screens
         private GameObject _titleScreen;
         private GameObject _hudRoot;
+        private GameObject _controlsHelpPanel;
         private GameObject _pauseScreen;
         private GameObject _endScreen;
         private UnityEngine.UI.Image _fadeOverlay;
+
+        public bool IsControlsHelpOpen => _controlsHelpPanel != null && _controlsHelpPanel.activeSelf;
+
+        public void ToggleControlsHelp()
+        {
+            if (_controlsHelpPanel == null) return;
+            _controlsHelpPanel.SetActive(!_controlsHelpPanel.activeSelf);
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void CloseControlsHelp()
+        {
+            if (_controlsHelpPanel != null && _controlsHelpPanel.activeSelf)
+                _controlsHelpPanel.SetActive(false);
+        }
 
         // Title Faction Cards
         private readonly UnityEngine.UI.Image[] _factionCardBorders = new UnityEngine.UI.Image[3];
@@ -105,6 +121,7 @@ namespace OutbreakCommander.UI
         private RectTransform _dynamicActionGrid;
         private readonly List<GameObject> _dynamicButtons = new List<GameObject>();
         private string _lastContextSignature = string.Empty;
+        private string _lastModeBanner = string.Empty;
 
         // Pooled 2D Screen-Space SupCom Strategic Icons
         private readonly List<UnityEngine.UI.Image> _strategicIconPool = new List<UnityEngine.UI.Image>();
@@ -203,11 +220,12 @@ namespace OutbreakCommander.UI
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
+            scaler.matchWidthOrHeight = 0f; // Match Width so 16:10 MacBooks & narrow windows NEVER clip the right HUD edge!
 
             canvasGo.AddComponent<GraphicRaycaster>();
 
             BuildHudRoot(canvasGo.transform);
+            BuildControlsHelpPanel(canvasGo.transform);
             BuildTitleScreen(canvasGo.transform);
             BuildPauseScreen(canvasGo.transform);
             BuildEndScreen(canvasGo.transform);
@@ -395,8 +413,16 @@ namespace OutbreakCommander.UI
             BuildResourceMeter(topBar, "EnergyMeter", new Vector2(318f, -12f), new Vector2(310f, 60f), Palette.EnergyAccent, out _energyFill, out _energyText);
             _civiliansText = CreateLabel(topBar, "CiviliansLabel", new Vector2(644f, -10f), new Vector2(226f, 64f), "STADT-EINWOHNER\n510 / 510", 17, Palette.CivilianAccent, TextAlignmentOptions.Left);
             BuildResourceMeter(topBar, "HiveMeter", new Vector2(880f, -12f), new Vector2(290f, 60f), Palette.HiveCore, out _hiveFill, out _hiveText);
-            _evolutionText = CreateLabel(topBar, "EvolutionLabel", new Vector2(1186f, -10f), new Vector2(474f, 64f), "BREED-MUTATION IN 68s", 15, Palette.UiWarning, TextAlignmentOptions.Left);
-            _zoomModeText = CreateLabel(topBar, "ZoomModeLabel", new Vector2(1672f, -12f), new Vector2(120f, 60f), "3D ANSICHT\n68m", 14, Palette.UiTextMuted, TextAlignmentOptions.Center);
+            _evolutionText = CreateLabel(topBar, "EvolutionLabel", new Vector2(1186f, -10f), new Vector2(400f, 64f), "BREED-MUTATION IN 68s", 15, Palette.UiWarning, TextAlignmentOptions.Left);
+            _zoomModeText = CreateLabel(topBar, "ZoomModeLabel", new Vector2(1594f, -12f), new Vector2(106f, 60f), "3D ANSICHT\n68m", 13, Palette.UiTextMuted, TextAlignmentOptions.Center);
+
+            var helpBtn = CreateButton(topBar, "HelpButton", "HILFE [F1]", Palette.PlayerDark, Palette.EnergyAccent, ToggleControlsHelp);
+            var hRect = helpBtn.GetComponent<RectTransform>();
+            hRect.anchorMin = new Vector2(1f, 0.5f);
+            hRect.anchorMax = new Vector2(1f, 0.5f);
+            hRect.pivot = new Vector2(1f, 0.5f);
+            hRect.anchoredPosition = new Vector2(-116f, 0f);
+            hRect.sizeDelta = new Vector2(96f, 46f);
 
             var pauseBtn = CreateButton(topBar, "PauseButton", "PAUSE", Palette.UiPanelAlt, Palette.UiTextLight, () => GameLoop.Instance?.TogglePause());
             var pRect = pauseBtn.GetComponent<RectTransform>();
@@ -598,21 +624,26 @@ namespace OutbreakCommander.UI
             _multiSelectGrid.offsetMax = new Vector2(-10f, -58f);
             msGo.SetActive(false);
 
-            // Bottom 5 Compact Tactical Order Buttons (fits cleanly inside 404px!)
-            var atkBtn = CreateButton(infoPanel, "AtkMoveBtn", "ANGR. [A]", Palette.PlayerDark, Palette.UiTextLight, () => RtsPlayerController.Instance?.BeginAttackMoveMode());
-            PlaceButton(atkBtn, new Vector2(10f, 8f), new Vector2(72f, 34f));
+            // Bottom 6 Proportional Tactical Order Buttons (authentic SupCom hotkeys inside 404px!)
+            void AddOrderBtn(int idx, string name, string label, Color textCol, UnityEngine.Events.UnityAction onClick, Color? bgCol = null)
+            {
+                var btn = CreateButton(infoPanel, name, label, bgCol ?? Palette.PlayerDark, textCol, onClick);
+                var r = btn.GetComponent<RectTransform>();
+                r.anchorMin = new Vector2(idx / 6f, 0f);
+                r.anchorMax = new Vector2((idx + 1) / 6f, 0f);
+                r.pivot = new Vector2(0.5f, 0f);
+                r.offsetMin = new Vector2(idx == 0 ? 8f : 2.5f, 8f);
+                r.offsetMax = new Vector2(idx == 5 ? -8f : -2.5f, 40f);
+                var t = btn.GetComponentInChildren<TextMeshProUGUI>();
+                if (t != null) { t.enableAutoSizing = true; t.fontSizeMin = 8f; t.fontSizeMax = 10.5f; t.textWrappingMode = TextWrappingModes.NoWrap; }
+            }
 
-            var patBtn = CreateButton(infoPanel, "PatrolBtn", "PATR. [P]", Palette.PlayerDark, Palette.PlayerPrimary, () => RtsPlayerController.Instance?.BeginPatrolMode());
-            PlaceButton(patBtn, new Vector2(86f, 8f), new Vector2(68f, 34f));
-
-            var recBtn = CreateButton(infoPanel, "ReclaimBtn", "RECL. [R]", Palette.PlayerDark, Palette.CivilianAccent, () => RtsPlayerController.Instance?.ReclaimNearestWithSelected());
-            PlaceButton(recBtn, new Vector2(158f, 8f), new Vector2(68f, 34f));
-
-            var stopBtn = CreateButton(infoPanel, "StopBtn", "STOPP [X]", Palette.PlayerDark, Palette.UiWarning, () => RtsPlayerController.Instance?.StopSelectedUnits());
-            PlaceButton(stopBtn, new Vector2(230f, 8f), new Vector2(68f, 34f));
-
-            var scuttleBtn = CreateButton(infoPanel, "ScuttleBtn", "ABRISS [ENTF]", Palette.UiDanger, Palette.UiTextLight, () => RtsPlayerController.Instance?.ScuttleSelectedUnits());
-            PlaceButton(scuttleBtn, new Vector2(302f, 8f), new Vector2(92f, 34f));
+            AddOrderBtn(0, "AtkMoveBtn", "ANGR [A]", Palette.UiTextLight, () => RtsPlayerController.Instance?.BeginAttackMoveMode());
+            AddOrderBtn(1, "PatrolBtn", "PATR [P]", Palette.PlayerPrimary, () => RtsPlayerController.Instance?.BeginPatrolMode());
+            AddOrderBtn(2, "AssistBtn", "HELF [I]", Palette.PlayerPrimary, () => RtsPlayerController.Instance?.BeginAssistMode());
+            AddOrderBtn(3, "ReclaimBtn", "RECL [E]", Palette.CivilianAccent, () => RtsPlayerController.Instance?.BeginReclaimMode());
+            AddOrderBtn(4, "StopBtn", "STOP [S]", Palette.UiWarning, () => RtsPlayerController.Instance?.StopSelectedUnits());
+            AddOrderBtn(5, "ScuttleBtn", "ABR [K]", Palette.UiTextLight, () => RtsPlayerController.Instance?.ScuttleSelectedUnits(), Palette.UiDanger);
 
             // ZONE 2 (Right): Clean Left Tech-Tab Header + Spacious 6x2 Icon-Card Grid + Right Queue Strip
             var ctxPanel = CreatePanel("ContextCommandArea", deck, Palette.UiPanelAlt, Palette.UiBorder);
@@ -761,17 +792,15 @@ namespace OutbreakCommander.UI
             int row = 0;
             void AddSlot(string title, string sub, Color bg, Color accent, UnityEngine.Events.UnityAction act, Sprite icon = null)
             {
-                float w = 232f;
-                float h = 72f;
-                float x = col * (w + 8f);
-                float y = -row * (h + 8f);
+                if (row >= 2) return;
+                const int cols = 6;
                 var btn = CreateButton(_dynamicActionGrid, $"CtxBtn_{col}_{row}", "", bg, accent, act);
                 var r = btn.GetComponent<RectTransform>();
-                r.anchorMin = new Vector2(0f, 1f);
-                r.anchorMax = new Vector2(0f, 1f);
-                r.pivot = new Vector2(0f, 1f);
-                r.anchoredPosition = new Vector2(x, y);
-                r.sizeDelta = new Vector2(w, h);
+                r.anchorMin = new Vector2(col / (float)cols, row == 0 ? 0.515f : 0f);
+                r.anchorMax = new Vector2((col + 1) / (float)cols, row == 0 ? 1f : 0.485f);
+                r.pivot = new Vector2(0.5f, 0.5f);
+                r.offsetMin = new Vector2(4f, 3f);
+                r.offsetMax = new Vector2(-4f, -3f);
 
                 // Left category accent stripe
                 var stripe = new GameObject("AccentStripe");
@@ -787,7 +816,7 @@ namespace OutbreakCommander.UI
                 sImg.color = accent;
                 sImg.raycastTarget = false;
 
-                float textLeft = 14f;
+                float textLeft = 12f;
                 if (icon != null)
                 {
                     var icGo = new GameObject("CardIcon");
@@ -796,14 +825,14 @@ namespace OutbreakCommander.UI
                     icRect.anchorMin = new Vector2(0f, 0.5f);
                     icRect.anchorMax = new Vector2(0f, 0.5f);
                     icRect.pivot = new Vector2(0f, 0.5f);
-                    icRect.anchoredPosition = new Vector2(12f, 0f);
-                    icRect.sizeDelta = new Vector2(30f, 30f);
+                    icRect.anchoredPosition = new Vector2(10f, 0f);
+                    icRect.sizeDelta = new Vector2(28f, 28f);
                     var icImg = icGo.AddComponent<UnityEngine.UI.Image>();
                     icImg.sprite = icon;
                     icImg.color = accent;
                     icImg.preserveAspect = true;
                     icImg.raycastTarget = false;
-                    textLeft = 48f;
+                    textLeft = 44f;
                 }
 
                 var titleColor = (bg == Palette.PlayerPrimary || bg == Palette.CivilianAccent || bg == Palette.AlloyAccent || bg == Palette.SelectionRing)
@@ -811,14 +840,33 @@ namespace OutbreakCommander.UI
                 var subColor = (bg == Palette.PlayerPrimary || bg == Palette.CivilianAccent || bg == Palette.AlloyAccent || bg == Palette.SelectionRing)
                     ? Palette.ShadowDeep : accent;
 
-                var tLbl = CreateLabel(r, "Title", new Vector2(textLeft, -8f), new Vector2(w - textLeft - 8f, 24f), title, 13, titleColor, TextAlignmentOptions.Left);
+                var tLbl = CreateLabel(r, "Title", Vector2.zero, Vector2.zero, title, 12, titleColor, TextAlignmentOptions.Left);
                 tLbl.fontStyle = FontStyles.Bold;
-                CreateLabel(r, "Sub", new Vector2(textLeft, -34f), new Vector2(w - textLeft - 8f, 30f), sub, 11, subColor, TextAlignmentOptions.TopLeft);
+                tLbl.enableAutoSizing = true;
+                tLbl.fontSizeMin = 9f;
+                tLbl.fontSizeMax = 13f;
+                tLbl.overflowMode = TextOverflowModes.Ellipsis;
+                tLbl.rectTransform.anchorMin = new Vector2(0f, 0.48f);
+                tLbl.rectTransform.anchorMax = new Vector2(1f, 1f);
+                tLbl.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                tLbl.rectTransform.offsetMin = new Vector2(textLeft, 2f);
+                tLbl.rectTransform.offsetMax = new Vector2(-6f, -6f);
+
+                var sLbl = CreateLabel(r, "Sub", Vector2.zero, Vector2.zero, sub, 11, subColor, TextAlignmentOptions.TopLeft);
+                sLbl.enableAutoSizing = true;
+                sLbl.fontSizeMin = 8f;
+                sLbl.fontSizeMax = 11f;
+                sLbl.overflowMode = TextOverflowModes.Ellipsis;
+                sLbl.rectTransform.anchorMin = new Vector2(0f, 0f);
+                sLbl.rectTransform.anchorMax = new Vector2(1f, 0.52f);
+                sLbl.rectTransform.pivot = new Vector2(0.5f, 0.5f);
+                sLbl.rectTransform.offsetMin = new Vector2(textLeft, 4f);
+                sLbl.rectTransform.offsetMax = new Vector2(-6f, -2f);
 
                 _dynamicButtons.Add(btn.gameObject);
 
                 col++;
-                if (col >= 6) { col = 0; row++; }
+                if (col >= cols) { col = 0; row++; }
             }
 
             void SetHeaderPos(bool tabsVisible)
@@ -969,7 +1017,8 @@ namespace OutbreakCommander.UI
                         AddSlot($"FABRIK → TECH {f.UpgradeTier + 1} [U]", $"{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
                     }
                     AddSlot(f.RepeatProduction ? "ENDLOS-BAU: AN [R]" : "ENDLOS-BAU: AUS [R]", "Warteschlange wiederholen", f.RepeatProduction ? Palette.CivilianAccent : Palette.UiPanel, f.RepeatProduction ? Palette.ShadowDeep : Palette.UiTextLight, () => ctrl.ToggleFactoryRepeat());
-                    AddSlot("ABREISSEN [ENTF]", "60% Masse als Trümmer", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits());
+                    AddSlot(f.IsPaused ? "FORTSETZEN [Z]" : "PAUSIEREN [Z]", "Produktion / Upgrade pausieren", f.IsPaused ? Palette.UiWarning : Palette.UiPanel, f.IsPaused ? Palette.ShadowDeep : Palette.EnergyAccent, () => ctrl.TogglePauseSelectedUnits());
+                    AddSlot("ABREISSEN [STRG+K]", "60% Masse als Trümmer", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits());
                 }
                 else if (_activeTechTab > f.UpgradeTier)
                 {
@@ -1031,6 +1080,7 @@ namespace OutbreakCommander.UI
                         AddSlot($"FABRIK → TECH {f.UpgradeTier + 1} [U]", $"{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
                     }
                     AddSlot(f.RepeatProduction ? "ENDLOS-BAU: AN [R]" : "ENDLOS-BAU: AUS [R]", "Endlos-Schleife", f.RepeatProduction ? Palette.CivilianAccent : Palette.UiPanel, f.RepeatProduction ? Palette.ShadowDeep : Palette.UiTextLight, () => ctrl.ToggleFactoryRepeat());
+                    AddSlot(f.IsPaused ? "FORTSETZEN [Z]" : "PAUSIEREN [Z]", "Fabrik anhalten", f.IsPaused ? Palette.UiWarning : Palette.UiPanel, f.IsPaused ? Palette.ShadowDeep : Palette.EnergyAccent, () => ctrl.TogglePauseSelectedUnits());
                 }
                 return;
             }
@@ -1054,7 +1104,8 @@ namespace OutbreakCommander.UI
                     AddSlot("ABFANGR. BAUEN", $"{mm:0}M / {me / 1000f:0}kE", Palette.PlayerDark, Palette.CivilianAccent, () => ctrl.BuildMissileWithSelected(), StrategicIconAtlas.GetUnitIcon(UnitArchetype.AntiNukeDefense, 3));
                     AddSlot(m.AutoBuildInterceptors ? "AUTO-BAU: AN" : "AUTO-BAU: AUS", "Interceptors automatisch", m.AutoBuildInterceptors ? Palette.PlayerPrimary : Palette.UiPanel, m.AutoBuildInterceptors ? Palette.ShadowDeep : Palette.UiTextLight, () => { m.AutoBuildInterceptors = !m.AutoBuildInterceptors; _lastContextSignature = string.Empty; });
                 }
-                AddSlot("ABREISSEN [ENTF]", "60% Masse als Trümmer", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits());
+                AddSlot(m.IsPaused ? "FORTSETZEN [Z]" : "PAUSIEREN [Z]", "Raketenbau pausieren", m.IsPaused ? Palette.UiWarning : Palette.UiPanel, m.IsPaused ? Palette.ShadowDeep : Palette.EnergyAccent, () => ctrl.TogglePauseSelectedUnits());
+                AddSlot("ABREISSEN [STRG+K]", "60% Masse als Trümmer", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits());
                 return;
             }
 
@@ -1071,13 +1122,15 @@ namespace OutbreakCommander.UI
                     u.GetTierUpgradeCosts(out float e, out float m, out _);
                     AddSlot($"AUF TECH {u.UpgradeTier + 1} [U]", $"{m:0}M / {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures());
                 }
-                AddSlot("ABREISSEN [ENTF]", "60% Masse als Trümmer", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits());
+                if (u.IsUpgrading || u.IsFactory || u.IsMissileBuilding)
+                    AddSlot(u.IsPaused ? "FORTSETZEN [Z]" : "PAUSIEREN [Z]", "Upgrade / Bau pausieren", u.IsPaused ? Palette.UiWarning : Palette.UiPanel, u.IsPaused ? Palette.ShadowDeep : Palette.EnergyAccent, () => ctrl.TogglePauseSelectedUnits());
+                AddSlot("ABREISSEN [STRG+K]", "60% Masse als Trümmer", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits());
                 return;
             }
 
             // 4. Default / Combat Force Selected
             SetHeaderPos(false);
-            _contextHeaderText.text = "TIPP: WÄHLE ACU [,] ODER TECHNIKER [.] FÜR BAUMENÜ · [ENTF] = ABREISSEN (60% MASSE)";
+            _contextHeaderText.text = "ACU [,] · TECH [.] · ASSIST [I] · RECLAIM [E] · PAUSE [Z] · HILFE [F1]";
         }
 
         private void RefreshTechTabVisuals(int maxTier, bool showT4, bool showUpgrades)
@@ -1108,7 +1161,70 @@ namespace OutbreakCommander.UI
             if (ctrl.SelectedDistrict != null) return $"D_{ctrl.SelectedDistrict.DistrictId}_{ctrl.SelectedDistrict.IsEvacuated}";
             if (ctrl.SelectedUnits.Count == 0) return "NONE";
             var u = ctrl.SelectedUnits[0];
-            return $"U_{_activeTechTab}_{ctrl.SelectedUnits.Count}_{u.UnitId}_{u.Archetype}_{u.UpgradeTier}_{u.AcuEngineeringTier}_{u.AcuHasHeavyWeapon}_{u.AcuHasPersonalShield}_{u.IsUpgrading}_{u.RepeatProduction}_{u.MissileCount}_{u.QueuedMissiles}_{u.AutoBuildInterceptors}_{ctrl.GetHighestSelectedBuilderTier()}";
+            return $"U_{_activeTechTab}_{ctrl.SelectedUnits.Count}_{u.UnitId}_{u.Archetype}_{u.UpgradeTier}_{u.AcuEngineeringTier}_{u.AcuHasHeavyWeapon}_{u.AcuHasPersonalShield}_{u.IsUpgrading}_{u.IsPaused}_{u.RepeatProduction}_{u.MissileCount}_{u.QueuedMissiles}_{u.AutoBuildInterceptors}_{ctrl.GetHighestSelectedBuilderTier()}";
+        }
+
+        private void BuildControlsHelpPanel(Transform root)
+        {
+            _controlsHelpPanel = new GameObject("ControlsHelpOverlay");
+            var rect = _controlsHelpPanel.AddComponent<RectTransform>();
+            rect.SetParent(root, false);
+            Stretch(rect);
+
+            var scrim = _controlsHelpPanel.AddComponent<UnityEngine.UI.Image>();
+            scrim.sprite = _whiteSprite;
+            scrim.color = Palette.WithAlpha(Palette.ShadowDeep, 0.72f);
+
+            var card = CreatePanel("ControlsCard", rect, Palette.UiTitleCard, Palette.PlayerPrimary);
+            card.anchorMin = new Vector2(0.5f, 0.5f);
+            card.anchorMax = new Vector2(0.5f, 0.5f);
+            card.sizeDelta = new Vector2(960f, 570f);
+
+            var hdr = CreateLabel(card, "HelpHdr", new Vector2(24f, -14f), new Vector2(912f, 34f),
+                "SUPREME COMMANDER STEUERUNG — OUTBREAK 2120 [F1]", 22, Palette.PlayerPrimary, TextAlignmentOptions.Center);
+            hdr.fontStyle = FontStyles.Bold;
+
+            string leftCol =
+                "<b><color=#4DD2FF>KAMERA (SUPCOM)</color></b>\n" +
+                "• <b>Pfeiltasten / Mittlere Maus</b>: Kamera verschieben\n" +
+                "• <b>Mausrad / Q / W</b>: Rein- & Rauszoomen (<b>+Shift</b> schnell)\n" +
+                "• <b>Leertaste + Maus</b>: Kamera frei drehen\n" +
+                "• <b>V</b>: Kamera nach Norden zurücksetzen\n" +
+                "• <b>T</b>: Ausgewählte Einheit live verfolgen\n\n" +
+                "<b><color=#FFD24C>AUSWAHL-HOTKEYS</color></b>\n" +
+                "• <b>,</b> oder <b>Alt + ,</b>: ACU Commander wählen\n" +
+                "• <b>.</b> oder <b>Alt + .</b>: Untätigen Techniker durchschalten\n" +
+                "• <b>/</b>: Untätige Fabrik wählen   • <b>Tab</b> / <b>Strg+X</b>: Alle Kampf\n" +
+                "• <b>Strg/⌘ + A / L / S</b>: Alle Luft / Land / Marine\n" +
+                "• <b>Strg/⌘ + B</b>: Alle Techniker   • <b>Strg/⌘ + C</b>: Alle im Bild\n" +
+                "• <b>Strg/⌘ + 0–9</b>: Gruppe speichern · <b>0–9</b>: Abrufen";
+
+            string rightCol =
+                "<b><color=#44EE99>BAU-, ASSIST- & EINHEITENBEFEHLE</color></b>\n" +
+                "• <b>Rechtsklick auf ACU/Techniker</b>: <b>Builder-Assist!</b> (hilft bauen & folgt Queue)\n" +
+                "• <b>Rechtsklick auf Fabrik/Silobau/Baustelle</b>: Bau beschleunigen\n" +
+                "• <b>Shift / Strg / ⌘ + Klick</b>: Bau- & Befehlskette anreihen\n" +
+                "• <b>A</b>: Angriff-Bewegung   • <b>M</b>: Bewegen   • <b>P</b>: Patrouille   • <b>S</b> / <b>X</b>: Stopp\n" +
+                "• <b>I</b>: Assist / Guard-Modus   • <b>R</b>: Reparieren (oder Fabrik-Repeat)\n" +
+                "• <b>E</b>: Reclaim-Modus (2× E = nächstes Objekt einsammeln)\n" +
+                "• <b>Z</b>: Bau, Fabrik-Produktion oder Upgrade pausieren\n" +
+                "• <b>U</b>: Tech-Upgrade   • <b>O</b>: ACU Overcharge   • <b>N</b>: Nuke starten\n" +
+                "• <b>Strg/⌘ + K</b> oder <b>Entf</b>: Abriss / Selbstzerstörung (60% Masse)";
+
+            var lTxt = CreateLabel(card, "HelpLeft", new Vector2(26f, -58f), new Vector2(442f, 444f), leftCol, 14, Palette.UiTextLight, TextAlignmentOptions.TopLeft);
+            lTxt.richText = true;
+            var rTxt = CreateLabel(card, "HelpRight", new Vector2(492f, -58f), new Vector2(442f, 444f), rightCol, 14, Palette.UiTextLight, TextAlignmentOptions.TopLeft);
+            rTxt.richText = true;
+
+            var closeBtn = CreateButton(card, "CloseHelpBtn", "SCHLIESSEN [F1 / ESC]", Palette.PlayerPrimary, Palette.ShadowDeep, CloseControlsHelp);
+            var cbRect = closeBtn.GetComponent<RectTransform>();
+            cbRect.anchorMin = new Vector2(0.5f, 0f);
+            cbRect.anchorMax = new Vector2(0.5f, 0f);
+            cbRect.pivot = new Vector2(0.5f, 0f);
+            cbRect.anchoredPosition = new Vector2(0f, 16f);
+            cbRect.sizeDelta = new Vector2(280f, 42f);
+
+            _controlsHelpPanel.SetActive(false);
         }
 
         private void BuildPauseScreen(Transform root)
@@ -1213,6 +1329,7 @@ namespace OutbreakCommander.UI
         {
             _titleScreen.SetActive(state == GameState.Title);
             _hudRoot.SetActive(state == GameState.Playing || state == GameState.Paused);
+            if (state != GameState.Playing && _controlsHelpPanel != null) _controlsHelpPanel.SetActive(false);
             _pauseScreen.SetActive(state == GameState.Paused);
             _endScreen.SetActive(state == GameState.Won || state == GameState.Lost);
 
@@ -1514,10 +1631,18 @@ namespace OutbreakCommander.UI
                     extra = $"ZIEL: {UnitDefinitions.GetTargetMaskLabel(u.Archetype)} · {u.EffectiveAttackRange:0}m{adjFire}";
                 }
                 else if (u.Stats.CanBuild)
-                    extra = $"BUILD POWER: {u.EffectiveBuildPower:0} · TECH T{u.EffectiveBuilderTier}";
+                {
+                    if (u.GuardAssistBuilder != null && u.GuardAssistBuilder.IsAlive)
+                        extra = $"ASSISTIERT: {u.GuardAssistBuilder.Stats.DisplayName} (BP +{u.EffectiveBuildPower:0})";
+                    else if (u.RepairTarget != null && u.RepairTarget.IsAlive)
+                        extra = $"REPARIERT: {u.RepairTarget.Stats.DisplayName}";
+                    else
+                        extra = $"BUILD POWER: {u.EffectiveBuildPower:0} · TECH T{u.EffectiveBuilderTier}";
+                }
                 else if (u.Stats.AttackDamage > 0f)
                     extra = $"ZIEL: {UnitDefinitions.GetTargetMaskLabel(u.Archetype)} · DMG {u.EffectiveAttackDamage:0}";
 
+                if (u.IsPaused) extra += " · [PAUSIERT — Z]";
                 _selectionInfoText.text = extra;
 
                 // Show live Build / Upgrade / Production Progress Bar with remaining time!
@@ -1525,10 +1650,10 @@ namespace OutbreakCommander.UI
                 {
                     showSingleBar = true;
                     _singleProgressFill.fillAmount = ratio;
-                    _singleProgressFill.color = sim.LocalEconomy.IsEnergyStalled ? Palette.UiDanger : Palette.CivilianAccent;
+                    _singleProgressFill.color = u.IsPaused ? Palette.UiWarning : (sim.LocalEconomy.IsEnergyStalled ? Palette.UiDanger : Palette.CivilianAccent);
                     int sm = Mathf.FloorToInt(secs / 60f);
                     int ss = Mathf.FloorToInt(secs % 60f);
-                    _singleProgressLabel.text = $"{lbl}  ·  RESTZEIT {sm:00}:{ss:00}";
+                    _singleProgressLabel.text = u.IsPaused ? $"{lbl}  ·  PAUSIERT [Z]" : $"{lbl}  ·  RESTZEIT {sm:00}:{ss:00}";
                 }
             }
             else if (multiMode)
@@ -1553,6 +1678,13 @@ namespace OutbreakCommander.UI
             if (_multiSelectGrid != null)
                 _multiSelectGrid.offsetMax = new Vector2(-10f, -62f);
             if (_singleProgressRoot != null) _singleProgressRoot.SetActive(showSingleBar && !multiMode);
+
+            string modeBanner = ctrl.GetActiveModeBannerText();
+            if (!string.IsNullOrEmpty(modeBanner) && _contextHeaderText != null)
+                _contextHeaderText.text = modeBanner;
+            else if (!string.IsNullOrEmpty(_lastModeBanner))
+                _lastContextSignature = string.Empty;
+            _lastModeBanner = modeBanner;
         }
 
         private void UpdateMultiSelectGrid()

@@ -34,11 +34,14 @@ namespace OutbreakCommander.CameraSystem
         private float _titleOrbitAngle = -20f;
 
         private bool _isMiddleDragging;
+        private bool _isSpaceRotating;
         private Vector2 _lastMousePos;
+        private Transform _trackedTransform;
 
         public float CurrentHeight => _currentHeight;
         public float NormalizedZoom => Mathf.InverseLerp(minHeight, maxHeight, _currentHeight);
         public bool IsStrategicIconMode => _currentHeight >= strategicIconThreshold;
+        public bool IsTrackingUnit => _trackedTransform != null;
         public Vector3 FocusPoint => _focusPoint;
 
         private void Awake()
@@ -78,6 +81,7 @@ namespace OutbreakCommander.CameraSystem
 
         public void FocusOn(Vector3 worldPos, float? desiredHeight = null)
         {
+            _trackedTransform = null;
             _targetFocusPoint = new Vector3(
                 Mathf.Clamp(worldPos.x, mapMin.x, mapMax.x),
                 0f,
@@ -87,6 +91,19 @@ namespace OutbreakCommander.CameraSystem
             {
                 _targetHeight = Mathf.Clamp(desiredHeight.Value, minHeight, maxHeight);
             }
+        }
+
+        public void ToggleTrackTransform(Transform target)
+        {
+            if (target == null || _trackedTransform == target)
+                _trackedTransform = null;
+            else
+                _trackedTransform = target;
+        }
+
+        public void StopTracking()
+        {
+            _trackedTransform = null;
         }
 
         public void SetZoomImmediate(float height)
@@ -134,20 +151,35 @@ namespace OutbreakCommander.CameraSystem
             // Zoom-scaled pan speed (faster when zoomed out across 1000m world like Supreme Commander)
             float panSpeed = Mathf.Lerp(40f, 340f, NormalizedZoom);
             Vector3 move = Vector3.zero;
+            bool ctrlOrCmd = kb != null && (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed || kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed);
+            bool shiftHeld = kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed);
 
             if (kb != null)
             {
-                if (kb.wKey.isPressed || kb.upArrowKey.isPressed) move.z += 1f;
-                if (kb.sKey.isPressed || kb.downArrowKey.isPressed) move.z -= 1f;
-                if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) move.x += 1f;
-                if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) move.x -= 1f;
+                // SupCom Camera Pan: Arrow keys (leaves A, S, E, Q, W free for authentic SupCom unit & zoom hotkeys!)
+                if (kb.upArrowKey.isPressed) move.z += 1f;
+                if (kb.downArrowKey.isPressed) move.z -= 1f;
+                if (kb.rightArrowKey.isPressed) move.x += 1f;
+                if (kb.leftArrowKey.isPressed) move.x -= 1f;
 
-                if (kb.qKey.isPressed) _targetYawDegrees -= 60f * dt;
-                if (kb.eKey.isPressed) _targetYawDegrees += 60f * dt;
+                // SupCom Camera Zoom In/Out: Q / W (+ Shift for fast zoom)
+                if (!ctrlOrCmd)
+                {
+                    float zoomRate = shiftHeld ? 1.85f : 0.85f;
+                    if (kb.qKey.isPressed)
+                        _targetHeight = Mathf.Clamp(_targetHeight * (1f - zoomRate * dt), minHeight, maxHeight);
+                    if (kb.wKey.isPressed)
+                        _targetHeight = Mathf.Clamp(_targetHeight * (1f + zoomRate * dt), minHeight, maxHeight);
+
+                    // Reset camera rotation to North (SupCom V)
+                    if (kb.vKey.wasPressedThisFrame)
+                        _targetYawDegrees = 0f;
+                }
             }
 
             if (move.sqrMagnitude > 0.001f)
             {
+                StopTracking();
                 move.Normalize();
                 Quaternion yawRot = Quaternion.Euler(0f, _yawDegrees, 0f);
                 Vector3 worldDelta = yawRot * move * (panSpeed * dt);
@@ -171,6 +203,27 @@ namespace OutbreakCommander.CameraSystem
                     _targetHeight = nextHeight;
                 }
 
+                // SupCom Free Camera Rotation: hold Space + move Mouse!
+                if (kb != null && kb.spaceKey.isPressed)
+                {
+                    Vector2 cur = mouse.position.ReadValue();
+                    if (!_isSpaceRotating || kb.spaceKey.wasPressedThisFrame)
+                    {
+                        _isSpaceRotating = true;
+                        _lastMousePos = cur;
+                    }
+                    else
+                    {
+                        Vector2 delta = cur - _lastMousePos;
+                        _lastMousePos = cur;
+                        _targetYawDegrees += delta.x * 0.35f;
+                    }
+                }
+                else
+                {
+                    _isSpaceRotating = false;
+                }
+
                 // Middle-mouse drag pan
                 if (mouse.middleButton.wasPressedThisFrame)
                 {
@@ -184,6 +237,7 @@ namespace OutbreakCommander.CameraSystem
 
                 if (_isMiddleDragging)
                 {
+                    StopTracking();
                     Vector2 cur = mouse.position.ReadValue();
                     Vector2 delta = cur - _lastMousePos;
                     _lastMousePos = cur;
@@ -194,6 +248,9 @@ namespace OutbreakCommander.CameraSystem
                     _targetFocusPoint += dragWorld;
                 }
             }
+
+            if (_trackedTransform != null)
+                _targetFocusPoint = _trackedTransform.position;
 
             _targetFocusPoint.x = Mathf.Clamp(_targetFocusPoint.x, mapMin.x, mapMax.x);
             _targetFocusPoint.z = Mathf.Clamp(_targetFocusPoint.z, mapMin.y, mapMax.y);

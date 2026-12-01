@@ -5,6 +5,7 @@ using UnityEngine.InputSystem;
 using OutbreakCommander.Audio;
 using OutbreakCommander.CameraSystem;
 using OutbreakCommander.Core;
+using OutbreakCommander.UI;
 using OutbreakCommander.Units;
 using OutbreakCommander.World;
 
@@ -31,6 +32,10 @@ namespace OutbreakCommander.Gameplay
         public bool IsNukeTargeting { get; private set; }
         public bool IsAttackMoveTargeting { get; private set; }
         public bool IsPatrolTargeting { get; private set; }
+        public bool IsMoveTargeting { get; private set; }
+        public bool IsAssistTargeting { get; private set; }
+        public bool IsReclaimTargeting { get; private set; }
+        public bool IsRepairTargeting { get; private set; }
         public bool IsBoxSelecting { get; private set; }
         public Vector2 BoxStartScreen { get; private set; }
         public Vector2 BoxCurrentScreen { get; private set; }
@@ -180,6 +185,58 @@ namespace OutbreakCommander.Gameplay
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
+        public void BeginMoveMode()
+        {
+            CancelModes();
+            IsMoveTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginAssistMode()
+        {
+            CancelModes();
+            IsAssistTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginReclaimMode()
+        {
+            CancelModes();
+            IsReclaimTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void BeginRepairMode()
+        {
+            CancelModes();
+            IsRepairTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        public void TogglePauseSelectedUnits()
+        {
+            if (SelectedUnits.Count == 0) return;
+            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.TogglePauseUnit,
+                TargetIds = GetSelectedIds()
+            });
+        }
+
+        public string GetActiveModeBannerText()
+        {
+            if (IsNukeTargeting) return "NUKE-ZIEL WÄHLEN (LINKSKLICK) · RECHTS/ESC = ABBRECHEN";
+            if (IsOverchargeTargeting) return "OVERCHARGE-ZIEL WÄHLEN (LINKSKLICK) · RECHTS/ESC = ABBRECHEN";
+            if (IsAttackMoveTargeting) return "ANGRIFFSBEWEGUNG [A]: ZIEL KLICKEN (+SHIFT FÜR KETTE)";
+            if (IsMoveTargeting) return "BEWEGUNG [M]: ZIELPUNKT KLICKEN (+SHIFT FÜR KETTE)";
+            if (IsPatrolTargeting) return "PATROUILLE [P]: PATROUILLEN-PUNKT KLICKEN";
+            if (IsAssistTargeting) return "ASSIST / GUARD [I]: ACU, TECHNIKER, FABRIK ODER BAUSTELLE ANKLICKEN!";
+            if (IsRepairTargeting) return "REPARATUR [R]: BESCHÄDIGTES OBJEKT ANKLICKEN!";
+            if (IsReclaimTargeting) return "RECLAIM [E]: BAUM, FELS ODER TRÜMMER KLICKEN (NOCHMAL E = NÄCHSTES!)";
+            return string.Empty;
+        }
+
         public void StopSelectedUnits()
         {
             for (int i = 0; i < SelectedUnits.Count; i++)
@@ -207,6 +264,10 @@ namespace OutbreakCommander.Gameplay
             IsNukeTargeting = false;
             IsAttackMoveTargeting = false;
             IsPatrolTargeting = false;
+            IsMoveTargeting = false;
+            IsAssistTargeting = false;
+            IsReclaimTargeting = false;
+            IsRepairTargeting = false;
             _isBuildLineDragging = false;
             if (_placementGhost != null) _placementGhost.SetActive(false);
             HideAdjacencyLines();
@@ -319,6 +380,50 @@ namespace OutbreakCommander.Gameplay
             {
                 SelectCommander();
             }
+        }
+
+        private int SelectUnitsWhere(System.Predicate<UnitActor> predicate, bool focusAverage = true)
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return 0;
+            var matches = new List<UnitActor>();
+            Vector3 avg = Vector3.zero;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.IsAlive && u.IsConstructed && u.PlayerId == MatchSimulation.LocalPlayerId && predicate(u))
+                {
+                    matches.Add(u);
+                    avg += u.transform.position;
+                }
+            }
+            if (matches.Count == 0) return 0;
+            ClearSelection();
+            for (int i = 0; i < matches.Count; i++) AddSelected(matches[i]);
+            if (focusAverage)
+                StrategicCameraController.Instance?.FocusOn(avg / matches.Count, 85f);
+            SynthAudioManager.Instance?.PlayUiClick();
+            return matches.Count;
+        }
+
+        public int SelectAllAirUnits() => SelectUnitsWhere(u => u.Stats.IsAir && !u.Stats.IsBuilding);
+
+        public int SelectAllLandUnits() => SelectUnitsWhere(u => !u.Stats.IsBuilding && !u.Stats.IsAir && !u.Stats.IsNaval && !u.Stats.CanBuild && u.Stats.AttackDamage > 0f);
+
+        public int SelectAllNavalUnits() => SelectUnitsWhere(u => u.Stats.IsNaval && !u.Stats.IsBuilding);
+
+        public int SelectAllEngineers() => SelectUnitsWhere(u => u.Stats.CanBuild && !u.Stats.IsBuilding && u.Archetype != UnitArchetype.Commander);
+
+        public int SelectAllOnScreenUnits()
+        {
+            var cam = Camera.main;
+            if (cam == null) return 0;
+            return SelectUnitsWhere(u =>
+            {
+                if (u.Stats.IsBuilding) return false;
+                Vector3 vp = cam.WorldToViewportPoint(u.transform.position);
+                return vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f;
+            }, focusAverage: false);
         }
 
         public void FilterSelectionToArchetype(UnitArchetype archetype, bool removeInstead)
@@ -462,9 +567,17 @@ namespace OutbreakCommander.Gameplay
 
             if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {
-                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsNukeTargeting || IsAttackMoveTargeting || IsPatrolTargeting) CancelModes();
-                else if (loop.State == GameState.Playing || loop.State == GameState.Paused) loop.TogglePause();
+                if (GameHudController.Instance != null && GameHudController.Instance.IsControlsHelpOpen)
+                    GameHudController.Instance.CloseControlsHelp();
+                else if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsNukeTargeting || IsAttackMoveTargeting || IsPatrolTargeting
+                    || IsMoveTargeting || IsAssistTargeting || IsReclaimTargeting || IsRepairTargeting)
+                    CancelModes();
+                else if (loop.State == GameState.Playing || loop.State == GameState.Paused)
+                    loop.TogglePause();
             }
+
+            if (kb != null && kb.f1Key.wasPressedThisFrame && (loop.State == GameState.Playing || loop.State == GameState.Paused))
+                GameHudController.Instance?.ToggleControlsHelp();
 
             if (loop.State != GameState.Playing)
             {
@@ -486,32 +599,62 @@ namespace OutbreakCommander.Gameplay
             if (kb == null) return;
             bool ctrlOrCmd = kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed || kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed;
 
-            if (kb.commaKey.wasPressedThisFrame || kb.homeKey.wasPressedThisFrame) SelectCommander();
-            if (kb.periodKey.wasPressedThisFrame) SelectIdleEngineer();
-            if (kb.slashKey.wasPressedThisFrame) SelectIdleFactory();
-            if (kb.tabKey.wasPressedThisFrame) SelectAllCombatUnits();
-
-            if (kb.oKey.wasPressedThisFrame) BeginOverchargeTargeting();
-            if (kb.nKey.wasPressedThisFrame && SelectedUnits.Exists(u => u != null && u.IsNukeSilo && u.MissileCount > 0)) BeginNukeTargeting();
-            if (kb.pKey.wasPressedThisFrame && SelectedUnits.Count > 0) BeginPatrolMode();
-            if (kb.xKey.wasPressedThisFrame && SelectedUnits.Count > 0) StopSelectedUnits();
-            if (kb.rKey.wasPressedThisFrame)
+            // SupCom Ctrl/Cmd hotkeys (domain selections, Self-Destruct Ctrl+K, Control Groups 0..9)
+            if (ctrlOrCmd)
             {
-                if (SelectedUnits.Count > 0 && SelectedUnits[0].IsFactory) ToggleFactoryRepeat();
-                else ReclaimNearestWithSelected();
+                if (kb.kKey.wasPressedThisFrame && SelectedUnits.Exists(u => u != null && u.IsAlive && u.Archetype != UnitArchetype.Commander))
+                { ScuttleSelectedUnits(); return; }
+                if (kb.aKey.wasPressedThisFrame) { SelectAllAirUnits(); return; }
+                if (kb.lKey.wasPressedThisFrame) { SelectAllLandUnits(); return; }
+                if (kb.sKey.wasPressedThisFrame) { SelectAllNavalUnits(); return; }
+                if (kb.bKey.wasPressedThisFrame) { SelectAllEngineers(); return; }
+                if (kb.cKey.wasPressedThisFrame) { SelectAllOnScreenUnits(); return; }
+                if (kb.xKey.wasPressedThisFrame) { SelectAllCombatUnits(); return; }
             }
-            if (kb.uKey.wasPressedThisFrame) UpgradeSelectedStructures();
-            if (kb.bKey.wasPressedThisFrame && SelectedBridge != null) ToggleSelectedBridge();
-            if ((kb.deleteKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame)
-                && SelectedUnits.Exists(u => u != null && u.IsAlive && u.Archetype != UnitArchetype.Commander))
-                ScuttleSelectedUnits();
+            else
+            {
+                // Selection shortcuts (Alt+, / , for ACU, Alt+. / Shift+. / . for Idle Eng, / Idle Fac, Tab Army)
+                if (kb.commaKey.wasPressedThisFrame || kb.homeKey.wasPressedThisFrame) SelectCommander();
+                if (kb.periodKey.wasPressedThisFrame) SelectIdleEngineer();
+                if (kb.slashKey.wasPressedThisFrame) SelectIdleFactory();
+                if (kb.tabKey.wasPressedThisFrame) SelectAllCombatUnits();
 
-            // Control Groups: Ctrl/Cmd + 1..9 saves group; pressing 1..9 recalls group if assigned (else builder build hotkey!)
-            Key[] digitKeys = { kb.digit1Key.keyCode, kb.digit2Key.keyCode, kb.digit3Key.keyCode, kb.digit4Key.keyCode, kb.digit5Key.keyCode, kb.digit6Key.keyCode, kb.digit7Key.keyCode, kb.digit8Key.keyCode, kb.digit9Key.keyCode };
+                // Camera unit tracking (SupCom T)
+                if (kb.tKey.wasPressedThisFrame && SelectedUnits.Count > 0)
+                    StrategicCameraController.Instance?.ToggleTrackTransform(SelectedUnits[0].transform);
+
+                // Authentic SupCom Unit Order Hotkeys
+                if (kb.aKey.wasPressedThisFrame && SelectedUnits.Count > 0) BeginAttackMoveMode();
+                if (kb.mKey.wasPressedThisFrame && SelectedUnits.Count > 0) BeginMoveMode();
+                if ((kb.sKey.wasPressedThisFrame || kb.xKey.wasPressedThisFrame) && SelectedUnits.Count > 0) StopSelectedUnits();
+                if (kb.pKey.wasPressedThisFrame && SelectedUnits.Count > 0) BeginPatrolMode();
+                if (kb.iKey.wasPressedThisFrame && SelectedUnits.Count > 0) BeginAssistMode();
+                if (kb.eKey.wasPressedThisFrame)
+                {
+                    if (IsReclaimTargeting) { ReclaimNearestWithSelected(); CancelModes(); }
+                    else if (GetHighestSelectedBuilderTier() > 0) BeginReclaimMode();
+                }
+                if (kb.rKey.wasPressedThisFrame)
+                {
+                    if (SelectedUnits.Count > 0 && SelectedUnits[0].IsFactory) ToggleFactoryRepeat();
+                    else if (GetHighestSelectedBuilderTier() > 0) BeginRepairMode();
+                }
+                if (kb.zKey.wasPressedThisFrame && SelectedUnits.Count > 0) TogglePauseSelectedUnits();
+                if (kb.oKey.wasPressedThisFrame) BeginOverchargeTargeting();
+                if (kb.nKey.wasPressedThisFrame && SelectedUnits.Exists(u => u != null && u.IsNukeSilo && u.MissileCount > 0)) BeginNukeTargeting();
+                if (kb.uKey.wasPressedThisFrame) UpgradeSelectedStructures();
+                if (kb.bKey.wasPressedThisFrame && SelectedBridge != null) ToggleSelectedBridge();
+                if ((kb.deleteKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame)
+                    && SelectedUnits.Exists(u => u != null && u.IsAlive && u.Archetype != UnitArchetype.Commander))
+                    ScuttleSelectedUnits();
+            }
+
+            // Control Groups: Ctrl/Cmd + 0..9 saves group; pressing 0..9 recalls group if assigned (else builder build hotkey!)
+            Key[] digitKeys = { kb.digit1Key.keyCode, kb.digit2Key.keyCode, kb.digit3Key.keyCode, kb.digit4Key.keyCode, kb.digit5Key.keyCode, kb.digit6Key.keyCode, kb.digit7Key.keyCode, kb.digit8Key.keyCode, kb.digit9Key.keyCode, kb.digit0Key.keyCode };
             for (int g = 0; g < digitKeys.Length; g++)
             {
                 if (!kb[digitKeys[g]].wasPressedThisFrame) continue;
-                int groupNum = g + 1;
+                int groupNum = g == 9 ? 0 : g + 1;
                 if (ctrlOrCmd && SelectedUnits.Count > 0)
                 {
                     _controlGroups[groupNum] = new List<UnitActor>(SelectedUnits);
@@ -533,7 +676,7 @@ namespace OutbreakCommander.Gameplay
                 }
 
                 // Fallback: Builder structure hotkeys 1..8 when no control group is assigned to that digit
-                if (GetHighestSelectedBuilderTier() >= 1)
+                if (!ctrlOrCmd && groupNum >= 1 && GetHighestSelectedBuilderTier() >= 1)
                 {
                     UnitArchetype? arch = groupNum switch
                     {
@@ -559,10 +702,11 @@ namespace OutbreakCommander.Gameplay
             bool pointerOverUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
             bool queueHeld = IsQueueModifierHeld(kb);
 
-            // Right-click: cancel mode, Assist blueprint/factory, Reclaim tree/rock/wreckage, or Move/Formation!
+            // Right-click: cancel mode, Assist blueprint/builder/factory, Repair damaged friendly, Reclaim tree/rock/wreckage, or Move/Formation!
             if (mouse.rightButton.wasPressedThisFrame && !pointerOverUi)
             {
-                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsNukeTargeting || IsAttackMoveTargeting || IsPatrolTargeting)
+                if (PendingBuildArchetype.HasValue || IsOverchargeTargeting || IsNukeTargeting || IsAttackMoveTargeting || IsPatrolTargeting
+                    || IsMoveTargeting || IsAssistTargeting || IsReclaimTargeting || IsRepairTargeting)
                 {
                     CancelModes();
                     return;
@@ -679,6 +823,99 @@ namespace OutbreakCommander.Gameplay
                     return;
                 }
 
+                if (IsMoveTargeting)
+                {
+                    if (StrategicCameraController.TryGetGroundPoint(screenPos, out var movePos))
+                    {
+                        MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                        {
+                            PlayerId = MatchSimulation.LocalPlayerId,
+                            Type = CommandType.MoveUnits,
+                            TargetIds = GetSelectedIds(),
+                            WorldPosition = movePos,
+                            FormationRight = Vector3.forward,
+                            QueueShift = queueHeld
+                        });
+                        if (!queueHeld) IsMoveTargeting = false;
+                    }
+                    return;
+                }
+
+                if (IsAssistTargeting)
+                {
+                    var cam = Camera.main;
+                    if (cam != null && Physics.Raycast(cam.ScreenPointToRay(screenPos), out var assistHit, 2400f))
+                    {
+                        var friendly = assistHit.collider.GetComponentInParent<UnitActor>();
+                        if (friendly != null && friendly.IsAlive && friendly.PlayerId == MatchSimulation.LocalPlayerId
+                            && !(SelectedUnits.Count == 1 && SelectedUnits[0] == friendly))
+                        {
+                            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                            {
+                                PlayerId = MatchSimulation.LocalPlayerId,
+                                Type = CommandType.AssistUnit,
+                                TargetIds = GetSelectedIds(),
+                                ParamInt = friendly.UnitId,
+                                QueueShift = queueHeld
+                            });
+                            if (!queueHeld) IsAssistTargeting = false;
+                        }
+                    }
+                    return;
+                }
+
+                if (IsRepairTargeting)
+                {
+                    var cam = Camera.main;
+                    if (cam != null && Physics.Raycast(cam.ScreenPointToRay(screenPos), out var repHit, 2400f))
+                    {
+                        var friendly = repHit.collider.GetComponentInParent<UnitActor>();
+                        if (friendly != null && friendly.IsAlive && friendly.PlayerId == MatchSimulation.LocalPlayerId)
+                        {
+                            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                            {
+                                PlayerId = MatchSimulation.LocalPlayerId,
+                                Type = CommandType.RepairUnit,
+                                TargetIds = GetSelectedIds(),
+                                ParamInt = friendly.UnitId,
+                                QueueShift = queueHeld
+                            });
+                            if (!queueHeld) IsRepairTargeting = false;
+                        }
+                    }
+                    return;
+                }
+
+                if (IsReclaimTargeting)
+                {
+                    var cam = Camera.main;
+                    Vector3 recPos = Vector3.zero;
+                    bool hasPos = false;
+                    if (cam != null && Physics.Raycast(cam.ScreenPointToRay(screenPos), out var recHit, 2400f))
+                    {
+                        var prop = recHit.collider.GetComponentInParent<ReclaimableProp>();
+                        recPos = prop != null ? prop.transform.position : recHit.point;
+                        hasPos = true;
+                    }
+                    else if (StrategicCameraController.TryGetGroundPoint(screenPos, out recPos))
+                    {
+                        hasPos = true;
+                    }
+                    if (hasPos)
+                    {
+                        MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                        {
+                            PlayerId = MatchSimulation.LocalPlayerId,
+                            Type = CommandType.ReclaimNearest,
+                            TargetIds = GetSelectedIds(),
+                            WorldPosition = recPos,
+                            QueueShift = queueHeld
+                        });
+                        if (!queueHeld) IsReclaimTargeting = false;
+                    }
+                    return;
+                }
+
                 if (PendingBuildArchetype.HasValue)
                 {
                     if (StrategicCameraController.TryGetGroundPoint(screenPos, out var buildPos))
@@ -776,20 +1013,38 @@ namespace OutbreakCommander.Gameplay
             var cam = Camera.main;
             if (cam == null) return false;
             var ray = cam.ScreenPointToRay(screenPos);
-            if (!Physics.Raycast(ray, out var hit, 1600f)) return false;
+            if (!Physics.Raycast(ray, out var hit, 2400f)) return false;
 
             var friendly = hit.collider.GetComponentInParent<UnitActor>();
-            if (friendly != null && friendly.IsAlive && (!friendly.IsConstructed || friendly.IsFactory || friendly.IsUpgrading))
+            if (friendly != null && friendly.IsAlive && friendly.PlayerId == MatchSimulation.LocalPlayerId
+                && !(SelectedUnits.Count == 1 && SelectedUnits[0] == friendly))
             {
-                MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                bool assistable = !friendly.IsConstructed || friendly.IsFactory || friendly.IsUpgrading || friendly.IsMissileBuilding || friendly.IsBuilderUnit;
+                if (assistable)
                 {
-                    PlayerId = MatchSimulation.LocalPlayerId,
-                    Type = CommandType.AssistUnit,
-                    TargetIds = GetSelectedIds(),
-                    ParamInt = friendly.UnitId,
-                    QueueShift = queueHeld
-                });
-                return true;
+                    MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                    {
+                        PlayerId = MatchSimulation.LocalPlayerId,
+                        Type = CommandType.AssistUnit,
+                        TargetIds = GetSelectedIds(),
+                        ParamInt = friendly.UnitId,
+                        QueueShift = queueHeld
+                    });
+                    return true;
+                }
+
+                if (friendly.CurrentHp < friendly.MaxHp - 0.5f)
+                {
+                    MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+                    {
+                        PlayerId = MatchSimulation.LocalPlayerId,
+                        Type = CommandType.RepairUnit,
+                        TargetIds = GetSelectedIds(),
+                        ParamInt = friendly.UnitId,
+                        QueueShift = queueHeld
+                    });
+                    return true;
+                }
             }
 
             var prop = hit.collider.GetComponentInParent<ReclaimableProp>();

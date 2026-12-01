@@ -20,7 +20,9 @@ namespace OutbreakCommander.Core
         EvacuateDistrict,
         BuildMissile,
         LaunchNuke,
-        ScuttleUnit
+        ScuttleUnit,
+        RepairUnit,
+        TogglePauseUnit
     }
 
     public enum AcuUpgradeType

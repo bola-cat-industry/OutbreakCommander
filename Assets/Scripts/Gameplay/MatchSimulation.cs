@@ -290,7 +290,7 @@ namespace OutbreakCommander.Gameplay
                     float upkeep = u.EffectiveEnergyUpkeep;
                     if (upkeep > 0f) eco.RegisterDemand(upkeep, 0f);
 
-                    if (u.IsUpgrading)
+                    if (u.IsUpgrading && !u.IsPaused)
                     {
                         float bp = (u.IsFactory || u.Archetype == UnitArchetype.Commander ? u.EffectiveBuildPower : 10f) + GetAssistingBuildPower(u);
                         float fracPerSec = bp / Mathf.Max(1f, u.UpgradeWorkTotal);
@@ -298,7 +298,7 @@ namespace OutbreakCommander.Gameplay
                             u.UpgradeEnergyCost * fracPerSec * u.EnergyDrainDiscount,
                             u.UpgradeMassCost * fracPerSec * u.MassDrainDiscount);
                     }
-                    else if (u.IsFactory && u.ProductionQueue.Count > 0)
+                    else if (u.IsFactory && !u.IsPaused && u.ProductionQueue.Count > 0)
                     {
                         var nextStats = UnitDefinitions.Get(u.ProductionQueue.Peek());
                         float totalBP = u.EffectiveBuildPower + GetAssistingBuildPower(u);
@@ -307,7 +307,7 @@ namespace OutbreakCommander.Gameplay
                             nextStats.EnergyCost * fracPerSec * u.EnergyDrainDiscount,
                             nextStats.AlloyCost * fracPerSec * u.MassDrainDiscount);
                     }
-                    else if (u.IsMissileBuilding && u.QueuedMissiles > 0 && u.MissileCount < u.MaxMissiles)
+                    else if (u.IsMissileBuilding && !u.IsPaused && u.QueuedMissiles > 0 && u.MissileCount < u.MaxMissiles)
                     {
                         u.GetMissileCosts(out float mEnergy, out float mMass, out float mWork);
                         float totalBP = u.EffectiveBuildPower + GetAssistingBuildPower(u);
@@ -359,7 +359,7 @@ namespace OutbreakCommander.Gameplay
                         }
                     }
                 }
-                else if (u.IsUpgrading)
+                else if (u.IsUpgrading && !u.IsPaused)
                 {
                     float selfBP = (u.IsFactory || u.Archetype == UnitArchetype.Commander ? u.EffectiveBuildPower : 10f);
                     if (u.AdvanceSelfUpgrade(dt, selfBP + assistBP, eco.Efficiency))
@@ -457,7 +457,7 @@ namespace OutbreakCommander.Gameplay
             }
         }
 
-        private float GetAssistingBuildPower(UnitActor target)
+        public float GetAssistingBuildPower(UnitActor target)
         {
             float total = 0f;
             for (int i = 0; i < Units.Count; i++)
@@ -527,6 +527,43 @@ namespace OutbreakCommander.Gameplay
                 case CommandType.BuildMissile: ExecuteBuildMissileCommand(cmd); break;
                 case CommandType.LaunchNuke: ExecuteLaunchNukeCommand(cmd); break;
                 case CommandType.ScuttleUnit: ExecuteScuttleCommand(cmd); break;
+                case CommandType.RepairUnit: ExecuteRepairCommand(cmd); break;
+                case CommandType.TogglePauseUnit: ExecuteTogglePauseCommand(cmd); break;
+            }
+        }
+
+        private void ExecuteRepairCommand(GameCommand cmd)
+        {
+            var target = FindUnitById(cmd.ParamInt);
+            if (target == null || !target.IsAlive || cmd.TargetIds == null) return;
+            for (int i = 0; i < cmd.TargetIds.Length; i++)
+            {
+                var b = FindUnitById(cmd.TargetIds[i]);
+                if (b != null && b.IsBuilderUnit)
+                    b.AssignRepair(target, cmd.QueueShift);
+            }
+            SynthAudioManager.Instance?.PlayConfirmBlip();
+        }
+
+        private void ExecuteTogglePauseCommand(GameCommand cmd)
+        {
+            if (cmd.TargetIds == null || cmd.TargetIds.Length == 0) return;
+            int pausedCount = 0;
+            int resumedCount = 0;
+            for (int i = 0; i < cmd.TargetIds.Length; i++)
+            {
+                var u = FindUnitById(cmd.TargetIds[i]);
+                if (u == null || !u.IsAlive) continue;
+                u.IsPaused = !u.IsPaused;
+                if (u.IsPaused) pausedCount++;
+                else resumedCount++;
+            }
+            if (pausedCount > 0 || resumedCount > 0)
+            {
+                SynthAudioManager.Instance?.PlayUiClick();
+                MilestoneAnnouncement?.Invoke(
+                    pausedCount >= resumedCount ? "Bau / Produktion pausiert [Z]" : "Bau / Produktion fortgesetzt [Z]",
+                    pausedCount >= resumedCount ? Palette.UiWarning : Palette.CivilianAccent);
             }
         }
 
@@ -758,11 +795,11 @@ namespace OutbreakCommander.Gameplay
         private void ExecuteAssistCommand(GameCommand cmd)
         {
             var target = FindUnitById(cmd.ParamInt);
-            if (target == null || cmd.TargetIds == null) return;
+            if (target == null || !target.IsAlive || cmd.TargetIds == null) return;
             for (int i = 0; i < cmd.TargetIds.Length; i++)
             {
                 var b = FindUnitById(cmd.TargetIds[i]);
-                if (b != null && b.Stats.CanBuild && !b.Stats.IsBuilding)
+                if (b != null && b.IsAlive && !b.Stats.IsBuilding && b != target)
                     b.AssignAssist(target, cmd.QueueShift);
             }
             SynthAudioManager.Instance?.PlayConfirmBlip();

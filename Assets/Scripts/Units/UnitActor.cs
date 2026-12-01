@@ -77,10 +77,14 @@ namespace OutbreakCommander.Units
         public int KillCount { get; private set; }
         public int VeteranRank { get; private set; }
 
-        // SupCom Engineer / ACU Build Queue, Assist & Reclaim
+        // SupCom Engineer / ACU Build Queue, Assist, Guard, Repair & Reclaim
         public readonly Queue<UnitActor> BuildQueue = new Queue<UnitActor>();
         public UnitActor BuildAssistTarget { get; set; }
+        public UnitActor GuardAssistBuilder { get; set; }
+        public UnitActor RepairTarget { get; set; }
         public ReclaimableProp ReclaimTarget { get; set; }
+        public bool IsPaused { get; set; }
+        public bool IsBuilderUnit => Stats.CanBuild && !Stats.IsBuilding;
         public const float NanoBuildRange = 28f;
         private LineRenderer _nanoBeam;
 
@@ -197,7 +201,7 @@ namespace OutbreakCommander.Units
 
         public bool IsIdleEngineer =>
             Stats.CanBuild && !Stats.IsBuilding && IsAlive && IsConstructed &&
-            BuildAssistTarget == null && BuildQueue.Count == 0 && ReclaimTarget == null && !_currentMoveTarget.HasValue && !IsPatrolling;
+            BuildAssistTarget == null && GuardAssistBuilder == null && RepairTarget == null && BuildQueue.Count == 0 && ReclaimTarget == null && !_currentMoveTarget.HasValue && !IsPatrolling;
 
         public bool IsIdleFactory =>
             IsFactory && IsAlive && IsConstructed && !IsUpgrading && ProductionQueue.Count == 0;
@@ -330,6 +334,8 @@ namespace OutbreakCommander.Units
                 IsAttackMoving = attackMove;
                 BuildQueue.Clear();
                 BuildAssistTarget = null;
+                GuardAssistBuilder = null;
+                RepairTarget = null;
                 ReclaimTarget = null;
                 _waypoints.Clear();
                 _currentMoveTarget = target;
@@ -337,7 +343,7 @@ namespace OutbreakCommander.Units
             else
             {
                 if (attackMove) IsAttackMoving = true;
-                if (!_currentMoveTarget.HasValue && BuildAssistTarget == null && ReclaimTarget == null)
+                if (!_currentMoveTarget.HasValue && BuildAssistTarget == null && GuardAssistBuilder == null && RepairTarget == null && ReclaimTarget == null)
                     _currentMoveTarget = target;
                 else
                     _waypoints.Enqueue(target);
@@ -353,6 +359,8 @@ namespace OutbreakCommander.Units
             }
             BuildQueue.Clear();
             BuildAssistTarget = null;
+            GuardAssistBuilder = null;
+            RepairTarget = null;
             ReclaimTarget = null;
             _waypoints.Clear();
             IsAttackMoving = true;
@@ -368,6 +376,8 @@ namespace OutbreakCommander.Units
             IsAttackMoving = false;
             BuildQueue.Clear();
             BuildAssistTarget = null;
+            GuardAssistBuilder = null;
+            RepairTarget = null;
             ReclaimTarget = null;
             _waypoints.Clear();
             _currentMoveTarget = null;
@@ -390,12 +400,15 @@ namespace OutbreakCommander.Units
             {
                 BuildQueue.Clear();
                 BuildAssistTarget = blueprint;
+                GuardAssistBuilder = null;
+                RepairTarget = null;
                 ReclaimTarget = null;
                 _waypoints.Clear();
                 _currentMoveTarget = null;
             }
             else
             {
+                GuardAssistBuilder = null;
                 if (BuildAssistTarget == null) BuildAssistTarget = blueprint;
                 else BuildQueue.Enqueue(blueprint);
             }
@@ -403,17 +416,75 @@ namespace OutbreakCommander.Units
 
         public void AssignAssist(UnitActor target, bool queueAppend = false)
         {
-            if (!Stats.CanBuild || Stats.IsBuilding || target == null || target == this) return;
-            if (queueAppend && BuildAssistTarget != null && BuildAssistTarget.IsAlive)
+            if (Stats.IsBuilding || target == null || !target.IsAlive || target == this) return;
+
+            if (IsBuilderUnit)
             {
-                BuildQueue.Enqueue(target);
-                return;
+                if (target.IsBuilderUnit)
+                {
+                    if (target.GuardAssistBuilder == this) target.GuardAssistBuilder = null;
+                    if (queueAppend && (BuildAssistTarget != null && BuildAssistTarget.IsAlive))
+                    {
+                        BuildQueue.Enqueue(target);
+                        return;
+                    }
+                    BuildQueue.Clear();
+                    BuildAssistTarget = null;
+                    RepairTarget = null;
+                    ReclaimTarget = null;
+                    _waypoints.Clear();
+                    _currentMoveTarget = null;
+                    IsPatrolling = false;
+                    GuardAssistBuilder = target;
+                    return;
+                }
+
+                if (target.IsConstructed && !target.IsFactory && !target.IsUpgrading && !target.IsMissileBuilding && target.CurrentHp < target.MaxHp - 0.5f)
+                {
+                    AssignRepair(target, queueAppend);
+                    return;
+                }
+
+                if (queueAppend && BuildAssistTarget != null && BuildAssistTarget.IsAlive)
+                {
+                    BuildQueue.Enqueue(target);
+                    return;
+                }
+
+                BuildQueue.Clear();
+                GuardAssistBuilder = null;
+                RepairTarget = null;
+                ReclaimTarget = null;
+                BuildAssistTarget = target;
+                _waypoints.Clear();
+                _currentMoveTarget = null;
+                IsPatrolling = false;
             }
-            BuildQueue.Clear();
-            ReclaimTarget = null;
-            BuildAssistTarget = target;
-            _waypoints.Clear();
-            _currentMoveTarget = null;
+            else
+            {
+                // Mobile combat units can Guard any friendly unit and follow/escort it!
+                IsPatrolling = false;
+                IsAttackMoving = true;
+                _waypoints.Clear();
+                _currentMoveTarget = null;
+                GuardAssistBuilder = target;
+            }
+        }
+
+        public void AssignRepair(UnitActor target, bool queueAppend = false)
+        {
+            if (!IsBuilderUnit || target == null || !target.IsAlive) return;
+            if (!queueAppend)
+            {
+                BuildQueue.Clear();
+                BuildAssistTarget = null;
+                GuardAssistBuilder = null;
+                ReclaimTarget = null;
+                _waypoints.Clear();
+                _currentMoveTarget = null;
+                IsPatrolling = false;
+            }
+            RepairTarget = target;
         }
 
         public void AssignReclaim(ReclaimableProp prop, bool queueAppend = false)
@@ -426,6 +497,8 @@ namespace OutbreakCommander.Units
             }
             BuildQueue.Clear();
             BuildAssistTarget = null;
+            GuardAssistBuilder = null;
+            RepairTarget = null;
             ReclaimTarget = prop;
             _waypoints.Clear();
             _currentMoveTarget = null;
@@ -515,6 +588,8 @@ namespace OutbreakCommander.Units
             PendingAcuUpgrade = type;
             _currentMoveTarget = null;
             BuildAssistTarget = null;
+            GuardAssistBuilder = null;
+            RepairTarget = null;
             return true;
         }
 
@@ -811,10 +886,76 @@ namespace OutbreakCommander.Units
             CurrentShield *= 0.4f;
         }
 
+        public UnitActor ResolveEffectiveBuildBeamTarget()
+        {
+            if (!IsAlive || !IsConstructed || !IsBuilderUnit || IsUpgrading || IsPaused)
+                return null;
+            if (BuildAssistTarget != null && BuildAssistTarget.IsAlive)
+                return BuildAssistTarget;
+
+            var cur = GuardAssistBuilder;
+            for (int hop = 0; hop < 4 && cur != null; hop++)
+            {
+                if (!cur.IsAlive || cur == this) break;
+                if (cur.IsUpgrading) return cur;
+                if (cur.BuildAssistTarget != null && cur.BuildAssistTarget.IsAlive)
+                    return cur.BuildAssistTarget;
+                cur = cur.GuardAssistBuilder;
+            }
+            return null;
+        }
+
+        private ReclaimableProp ResolveEffectiveReclaimTarget()
+        {
+            if (!IsAlive || !IsConstructed || !IsBuilderUnit || IsUpgrading || IsPaused)
+                return null;
+            if (ReclaimTarget != null && !ReclaimTarget.IsDepleted)
+                return ReclaimTarget;
+
+            var cur = GuardAssistBuilder;
+            for (int hop = 0; hop < 4 && cur != null; hop++)
+            {
+                if (!cur.IsAlive || cur == this) break;
+                if (cur.ReclaimTarget != null && !cur.ReclaimTarget.IsDepleted)
+                    return cur.ReclaimTarget;
+                cur = cur.GuardAssistBuilder;
+            }
+            return null;
+        }
+
+        private UnitActor ResolveEffectiveRepairTarget()
+        {
+            if (!IsAlive || !IsConstructed || !IsBuilderUnit || IsUpgrading || IsPaused)
+                return null;
+            if (RepairTarget != null && RepairTarget.IsAlive && RepairTarget.CurrentHp < RepairTarget.MaxHp - 0.5f)
+                return RepairTarget;
+
+            var cur = GuardAssistBuilder;
+            for (int hop = 0; hop < 4 && cur != null; hop++)
+            {
+                if (!cur.IsAlive || cur == this) break;
+                if (cur.RepairTarget != null && cur.RepairTarget.IsAlive && cur.RepairTarget.CurrentHp < cur.RepairTarget.MaxHp - 0.5f)
+                    return cur.RepairTarget;
+                if (cur.CurrentHp < cur.MaxHp - 0.5f)
+                    return cur;
+                cur = cur.GuardAssistBuilder;
+            }
+            return null;
+        }
+
+        public void ApplyRepair(float hpAmount)
+        {
+            if (!IsAlive || hpAmount <= 0f || CurrentHp >= MaxHp) return;
+            CurrentHp = Mathf.Min(MaxHp, CurrentHp + hpAmount);
+            UpdateHealthBar();
+        }
+
         public bool IsActivelyBeamingTarget(UnitActor target)
         {
-            if (!IsAlive || !IsConstructed || target == null || !target.IsAlive || BuildAssistTarget != target)
+            if (!IsAlive || !IsConstructed || target == null || !target.IsAlive || IsPaused)
                 return false;
+            var resolved = ResolveEffectiveBuildBeamTarget();
+            if (resolved != target) return false;
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(target.transform.position.x, target.transform.position.z));
             return d <= NanoBuildRange + target.Stats.Radius;
         }
@@ -886,41 +1027,73 @@ namespace OutbreakCommander.Units
                 }
             }
 
-            // Engineer / ACU Nano-Beam (Build / Assist / Reclaim)
-            if (_nanoBeam != null && !IsUpgrading)
-            {
-                // Advance build queue if current target finished or died
-                if (BuildAssistTarget != null && (!BuildAssistTarget.IsAlive || (BuildAssistTarget.IsConstructed && !BuildAssistTarget.IsFactory && !BuildAssistTarget.IsUpgrading)))
-                {
-                    BuildAssistTarget = null;
-                    while (BuildQueue.Count > 0 && BuildAssistTarget == null)
-                    {
-                        var next = BuildQueue.Dequeue();
-                        if (next != null && next.IsAlive && (!next.IsConstructed || next.IsFactory || next.IsUpgrading)) BuildAssistTarget = next;
-                    }
-                }
+            // Prune stale Guard / Repair references
+            if (GuardAssistBuilder != null && !GuardAssistBuilder.IsAlive)
+                GuardAssistBuilder = null;
+            if (RepairTarget != null && (!RepairTarget.IsAlive || RepairTarget.CurrentHp >= RepairTarget.MaxHp - 0.5f))
+                RepairTarget = null;
 
-                if (BuildAssistTarget != null)
+            // Advance build queue if current target finished or died
+            if (BuildAssistTarget != null && (!BuildAssistTarget.IsAlive || (BuildAssistTarget.IsConstructed && !BuildAssistTarget.IsFactory && !BuildAssistTarget.IsUpgrading && !BuildAssistTarget.IsMissileBuilding)))
+            {
+                BuildAssistTarget = null;
+                while (BuildQueue.Count > 0 && BuildAssistTarget == null && GuardAssistBuilder == null)
                 {
-                    float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(BuildAssistTarget.transform.position.x, BuildAssistTarget.transform.position.z));
-                    if (d <= NanoBuildRange + BuildAssistTarget.Stats.Radius)
+                    var next = BuildQueue.Dequeue();
+                    if (next == null || !next.IsAlive) continue;
+                    if (next.IsBuilderUnit) GuardAssistBuilder = next;
+                    else if (!next.IsConstructed || next.IsFactory || next.IsUpgrading || next.IsMissileBuilding) BuildAssistTarget = next;
+                }
+            }
+
+            // Engineer / ACU Nano-Beam (Build / Builder-to-Builder Assist / Repair / Reclaim / Guard)
+            if (_nanoBeam != null && !IsUpgrading && !IsPaused)
+            {
+                var effectiveBuild = ResolveEffectiveBuildBeamTarget();
+                var effectiveRepair = ResolveEffectiveRepairTarget();
+                var effectiveReclaim = ResolveEffectiveReclaimTarget();
+
+                if (effectiveBuild != null)
+                {
+                    float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(effectiveBuild.transform.position.x, effectiveBuild.transform.position.z));
+                    if (d <= NanoBuildRange + effectiveBuild.Stats.Radius)
                     {
                         _currentMoveTarget = null;
                         _nanoBeam.enabled = true;
                         _nanoBeam.startColor = Faction.AccentColor;
                         _nanoBeam.endColor = Palette.NanoBeam;
                         _nanoBeam.SetPosition(0, GetMuzzlePosition());
-                        _nanoBeam.SetPosition(1, BuildAssistTarget.transform.position + Vector3.up * 1.6f);
+                        _nanoBeam.SetPosition(1, effectiveBuild.transform.position + Vector3.up * 1.6f);
                     }
                     else
                     {
                         _nanoBeam.enabled = false;
-                        _currentMoveTarget = BuildAssistTarget.transform.position;
+                        _currentMoveTarget = effectiveBuild.transform.position;
                     }
                 }
-                else if (ReclaimTarget != null && !ReclaimTarget.IsDepleted)
+                else if (effectiveRepair != null)
                 {
-                    float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(ReclaimTarget.transform.position.x, ReclaimTarget.transform.position.z));
+                    float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(effectiveRepair.transform.position.x, effectiveRepair.transform.position.z));
+                    if (d <= NanoBuildRange + effectiveRepair.Stats.Radius)
+                    {
+                        _currentMoveTarget = null;
+                        _nanoBeam.enabled = true;
+                        _nanoBeam.startColor = Palette.CivilianAccent;
+                        _nanoBeam.endColor = Palette.PlayerPrimary;
+                        _nanoBeam.SetPosition(0, GetMuzzlePosition());
+                        _nanoBeam.SetPosition(1, effectiveRepair.transform.position + Vector3.up * 1.6f);
+                        float heal = EffectiveBuildPower * 6f * dt * (eco != null ? eco.Efficiency : 1f);
+                        effectiveRepair.ApplyRepair(heal);
+                    }
+                    else
+                    {
+                        _nanoBeam.enabled = false;
+                        _currentMoveTarget = effectiveRepair.transform.position;
+                    }
+                }
+                else if (effectiveReclaim != null)
+                {
+                    float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(effectiveReclaim.transform.position.x, effectiveReclaim.transform.position.z));
                     if (d <= NanoBuildRange)
                     {
                         _currentMoveTarget = null;
@@ -928,29 +1101,48 @@ namespace OutbreakCommander.Units
                         _nanoBeam.startColor = Palette.CivilianAccent;
                         _nanoBeam.endColor = Palette.AlloyAccent;
                         _nanoBeam.SetPosition(0, GetMuzzlePosition());
-                        _nanoBeam.SetPosition(1, ReclaimTarget.transform.position + Vector3.up * 1.2f);
-                        ReclaimTarget.Harvest(EffectiveBuildPower, dt, out float mGain, out float eGain);
+                        _nanoBeam.SetPosition(1, effectiveReclaim.transform.position + Vector3.up * 1.2f);
+                        effectiveReclaim.Harvest(EffectiveBuildPower, dt, out float mGain, out float eGain);
                         eco?.AddReclaim(eGain, mGain);
-                        if (ReclaimTarget.IsDepleted) ReclaimTarget = null;
+                        if (effectiveReclaim == ReclaimTarget && ReclaimTarget.IsDepleted) ReclaimTarget = null;
                     }
                     else
                     {
                         _nanoBeam.enabled = false;
-                        _currentMoveTarget = ReclaimTarget.transform.position;
+                        _currentMoveTarget = effectiveReclaim.transform.position;
                     }
                 }
                 else
                 {
                     _nanoBeam.enabled = false;
+                    if (GuardAssistBuilder != null)
+                    {
+                        float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(GuardAssistBuilder.transform.position.x, GuardAssistBuilder.transform.position.z));
+                        if (d > 7.5f + GuardAssistBuilder.Stats.Radius) _currentMoveTarget = GuardAssistBuilder.transform.position;
+                        else if (d <= 5.5f + GuardAssistBuilder.Stats.Radius) _currentMoveTarget = null;
+                    }
                 }
             }
             else if (_nanoBeam != null)
             {
                 _nanoBeam.enabled = false;
             }
+            else if (!IsBuilderUnit && !Stats.IsBuilding && GuardAssistBuilder != null && GuardAssistBuilder.IsAlive)
+            {
+                float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(GuardAssistBuilder.transform.position.x, GuardAssistBuilder.transform.position.z));
+                if (d > 9f + GuardAssistBuilder.Stats.Radius)
+                {
+                    _currentMoveTarget = GuardAssistBuilder.transform.position;
+                    IsAttackMoving = true;
+                }
+                else
+                {
+                    _currentMoveTarget = null;
+                }
+            }
 
-            // Factory production (paused while factory is upgrading itself T1->T2->T3!)
-            if (IsConstructed && IsFactory && !IsUpgrading && ProductionQueue.Count > 0)
+            // Factory production (paused while factory is upgrading or manually paused with [Z]!)
+            if (IsConstructed && IsFactory && !IsUpgrading && !IsPaused && ProductionQueue.Count > 0)
             {
                 var nextType = ProductionQueue.Peek();
                 var nextStats = UnitDefinitions.Get(nextType);
@@ -965,8 +1157,8 @@ namespace OutbreakCommander.Units
                 }
             }
 
-            // Strategic Missile / Anti-Nuke Interceptor fabrication
-            if (IsConstructed && IsMissileBuilding)
+            // Strategic Missile / Anti-Nuke Interceptor fabrication (respects [Z] Pause!)
+            if (IsConstructed && IsMissileBuilding && !IsPaused)
             {
                 if (IsAntiNuke && AutoBuildInterceptors && QueuedMissiles == 0 && MissileCount < MaxMissiles)
                     QueuedMissiles = 1;
@@ -1064,6 +1256,21 @@ namespace OutbreakCommander.Units
                         _orderLinePoints.Add(q.transform.position + Vector3.up * 1.6f);
                 }
                 lineCol = Palette.EnergyAccent;
+            }
+            else if (GuardAssistBuilder != null && GuardAssistBuilder.IsAlive)
+            {
+                _orderLinePoints.Add(startPos);
+                _orderLinePoints.Add(GuardAssistBuilder.transform.position + Vector3.up * 1.6f);
+                var resolved = ResolveEffectiveBuildBeamTarget();
+                if (resolved != null && resolved != GuardAssistBuilder && resolved.IsAlive)
+                    _orderLinePoints.Add(resolved.transform.position + Vector3.up * 1.6f);
+                lineCol = Palette.PlayerPrimary;
+            }
+            else if (RepairTarget != null && RepairTarget.IsAlive)
+            {
+                _orderLinePoints.Add(startPos);
+                _orderLinePoints.Add(RepairTarget.transform.position + Vector3.up * 1.6f);
+                lineCol = Palette.CivilianAccent;
             }
             else if (ReclaimTarget != null && !ReclaimTarget.IsDepleted)
             {
