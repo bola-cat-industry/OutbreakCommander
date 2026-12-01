@@ -66,7 +66,7 @@ namespace OutbreakCommander.Zombies
             new EvolutionInfo(EvolutionId.ApexBehemoths, EvolutionSeverity.RedApexCatastrophe, "Patient-Omega-Leviathan", "Haushohe Kaiju-Mutanten steigen aus dem Nest!")
         };
 
-        public float EvolutionIntervalSeconds = 95f;
+        // Takt kommt aus der Schwierigkeitsstufe (vorher alle 95 s, durch Infektionen oft noch schneller)
         public float TimeUntilNextEvolution { get; private set; }
         public float BiomassCollected { get; private set; }
         public EvolutionInfo? UpcomingEvolution { get; private set; }
@@ -83,8 +83,7 @@ namespace OutbreakCommander.Zombies
             _active.Clear();
             _activeSet.Clear();
             BiomassCollected = 0f;
-            // First evolution arrives well after the 90s early buildup phase!
-            TimeUntilNextEvolution = 140f;
+            TimeUntilNextEvolution = OutbreakCommander.Core.DifficultySettings.Current.FirstEvolution;
             RollNextUpcoming();
         }
 
@@ -98,7 +97,8 @@ namespace OutbreakCommander.Zombies
         public void AddInfectionBiomass(int infectedCivilians)
         {
             BiomassCollected += infectedCivilians;
-            TimeUntilNextEvolution = Mathf.Max(2f, TimeUntilNextEvolution - infectedCivilians * 0.7f);
+            // Infektionen beschleunigen die nächste Evolution nur leicht, höchstens bis 60 s vorher
+            TimeUntilNextEvolution = Mathf.Max(Mathf.Min(TimeUntilNextEvolution, 60f), TimeUntilNextEvolution - infectedCivilians * 0.2f);
         }
 
         public void TickEvolution(float dt)
@@ -109,7 +109,8 @@ namespace OutbreakCommander.Zombies
             if (TimeUntilNextEvolution <= 0f)
             {
                 TriggerEvolution(UpcomingEvolution.Value);
-                TimeUntilNextEvolution = Mathf.Max(42f, EvolutionIntervalSeconds - _active.Count * 3.5f);
+                var diff = OutbreakCommander.Core.DifficultySettings.Current;
+                TimeUntilNextEvolution = Mathf.Max(diff.EvolutionMinInterval, diff.EvolutionInterval - _active.Count * 10f);
                 RollNextUpcoming();
             }
         }

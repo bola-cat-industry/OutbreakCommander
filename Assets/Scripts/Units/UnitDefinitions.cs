@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace OutbreakCommander.Units
 {
@@ -759,6 +760,60 @@ namespace OutbreakCommander.Units
         };
 
         public static UnitStats Get(UnitArchetype archetype) => Table[archetype];
+
+        // ---------------------------------------------------------------------------------
+        // Bau-Balance nach Supreme-Commander-Vorbild: Bauzeit hängt an den Massekosten,
+        // Sekunden = Bauzeit / Bauleistung. Die Tabelle oben liefert Kosten und Kampfwerte,
+        // Bauzeit und Bauleistung werden hier einheitlich gesetzt.
+        // ---------------------------------------------------------------------------------
+        static UnitDefinitions()
+        {
+            var keys = new List<UnitArchetype>(Table.Keys);
+            foreach (var k in keys)
+                Table[k] = ApplySupComBuildBalance(Table[k]);
+        }
+
+        private static UnitStats ApplySupComBuildBalance(UnitStats s)
+        {
+            if (s.Archetype == UnitArchetype.Commander) return s;
+
+            float buildTime;
+            float m = Mathf.Max(1f, s.AlloyCost);
+            if (!s.IsBuilding)
+                buildTime = s.IsExperimental ? 2.0f * m : 4.0f * m;
+            else if (s.Archetype == UnitArchetype.WallSegment)
+                buildTime = 1.0f * m;
+            else if (s.IsExperimental)
+                buildTime = 2.0f * m;
+            else if (IsStandardFactory(s.Archetype) || s.Archetype == UnitArchetype.SupportCommandGate)
+                buildTime = 1.3f * m;
+            else if (s.AttackRange > 0f || s.MaxShield > 0f || s.Archetype == UnitArchetype.ShieldGenerator || s.Archetype == UnitArchetype.ShieldGeneratorT3)
+                buildTime = 1.5f * m;
+            else
+                buildTime = 1.6f * m;
+
+            float buildPower = s.Archetype switch
+            {
+                UnitArchetype.LandFactory => 20f,
+                UnitArchetype.AirFactory => 20f,
+                UnitArchetype.NavalShipyard => 20f,
+                UnitArchetype.SupportCommandGate => 100f,
+                UnitArchetype.Pioneer => 5f,
+                UnitArchetype.EngineerT2 => 12.5f,
+                UnitArchetype.EngineerT3 => 30f,
+                UnitArchetype.SupportCommander => 56f,
+                UnitArchetype.NanoHiveStation => 20f,
+                _ => s.BuildPower
+            };
+
+            return new UnitStats(
+                s.Archetype, s.DisplayName, s.TechTier, s.BuilderTier, buildPower,
+                s.Domain, s.IsBuilding, s.RequiresAlloyDeposit, s.RequiresCoastWater, s.CanRigBridges,
+                s.MaxHp, s.MaxShield, s.MoveSpeed,
+                s.AttackRange, s.AttackDamage, s.AttackCooldown, s.SplashRadius, s.ShotEnergyCost,
+                buildTime, s.EnergyCost, s.AlloyCost,
+                s.EnergyIncome, s.AlloyIncome, s.EnergyUpkeep, s.Radius);
+        }
 
         public static Core.FactionId? GetExclusiveFaction(UnitArchetype a)
         {

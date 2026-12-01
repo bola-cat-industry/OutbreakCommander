@@ -20,12 +20,16 @@ namespace OutbreakCommander.Gameplay
             return _unitsById.TryGetValue(id, out var u) && u != null ? u : null;
         }
 
-        public bool IsBuildFootprintBlocked(Vector3 buildPos, float radius)
+        /// <param name="forPlayer">Für wen geprüft wird (-1 = lokaler Spieler). Baupläne anderer Spieler blockieren nicht.</param>
+        /// <param name="ignore">Diese Einheit nicht mitzählen (z. B. der Bauplan selbst).</param>
+        public bool IsBuildFootprintBlocked(Vector3 buildPos, float radius, int forPlayer = -1, UnitActor ignore = null)
         {
+            if (forPlayer < 0) forPlayer = LocalPlayerId;
             for (int i = 0; i < Units.Count; i++)
             {
                 var u = Units[i];
-                if (u == null || !u.IsAlive || !u.Stats.IsBuilding) continue;
+                if (u == null || u == ignore || !u.IsAlive || !u.Stats.IsBuilding) continue;
+                if (u.IsPlanned && u.PlayerId != forPlayer) continue;
                 float limit = radius + u.Stats.Radius - 0.25f;
                 if (Mathf.Abs(buildPos.x - u.transform.position.x) < limit && Mathf.Abs(buildPos.z - u.transform.position.z) < limit)
                     return true;
@@ -90,8 +94,9 @@ namespace OutbreakCommander.Gameplay
             return true;
         }
 
-        public void CollectAdjacencySnapSlots(UnitArchetype placing, Vector3 cursorWorld, List<Vector3> outSlots, out UnitActor anchorBuilding)
+        public void CollectAdjacencySnapSlots(UnitArchetype placing, Vector3 cursorWorld, List<Vector3> outSlots, out UnitActor anchorBuilding, int forPlayer = -1)
         {
+            if (forPlayer < 0) forPlayer = LocalPlayerId;
             outSlots.Clear();
             anchorBuilding = null;
             var stats = UnitDefinitions.Get(placing);
@@ -105,6 +110,7 @@ namespace OutbreakCommander.Gameplay
             {
                 var u = Units[i];
                 if (u == null || !u.IsAlive || !u.Stats.IsBuilding) continue;
+                if (u.IsPlanned && u.PlayerId != forPlayer) continue;
                 if (!HasAdjacencySynergy(placing, u)) continue;
                 Vector2 uXZ = new Vector2(u.transform.position.x, u.transform.position.z);
                 float dSqr = (uXZ - cXZ).sqrMagnitude;
@@ -127,7 +133,7 @@ namespace OutbreakCommander.Gameplay
             {
                 Vector3 candidate = new Vector3(sx, 0f, sz);
                 candidate.y = MapGrid.SampleSurfaceY(candidate, sitWater || (rule == BuildingPlacementRule.LandOrWater && MapGrid.IsNavigableWater(candidate)));
-                if (IsPlacementTerrainValid(placing, candidate) && !IsBuildFootprintBlocked(candidate, r))
+                if (IsPlacementTerrainValid(placing, candidate) && !IsBuildFootprintBlocked(candidate, r, forPlayer))
                     outSlots.Add(candidate);
             }
 
@@ -152,7 +158,7 @@ namespace OutbreakCommander.Gameplay
             }
         }
 
-        public Vector3 ComputeSnappedBuildPosition(UnitArchetype placing, Vector3 rawWorldPos)
+        public Vector3 ComputeSnappedBuildPosition(UnitArchetype placing, Vector3 rawWorldPos, int forPlayer = -1)
         {
             var rule = UnitDefinitions.GetPlacementRule(placing);
             if (rule == BuildingPlacementRule.MassDeposit)
@@ -161,7 +167,7 @@ namespace OutbreakCommander.Gameplay
                 if (dep != null) return dep.transform.position;
             }
 
-            CollectAdjacencySnapSlots(placing, rawWorldPos, _snapTemp, out _);
+            CollectAdjacencySnapSlots(placing, rawWorldPos, _snapTemp, out _, forPlayer);
             if (_snapTemp.Count > 0)
             {
                 float bestDistSqr = 2.65f * 2.65f;

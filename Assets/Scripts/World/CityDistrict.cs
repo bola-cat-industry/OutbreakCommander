@@ -32,6 +32,39 @@ namespace OutbreakCommander.World
 
         public event Action<CityDistrict, int> CiviliansInfected;
         public event Action<CityDistrict> DistrictEvacuated;
+        public event Action<CityDistrict> DistrictRecaptured;
+
+        /// <summary>Rückeroberung einer gefallenen Stadt (0–1). Steigt, solange eigene Einheiten dort und keine Zombies in der Nähe sind.</summary>
+        public float RecaptureProgress { get; private set; }
+
+        public const float RecaptureRadius = 32f;
+        private const float RecaptureSeconds = 20f;
+
+        /// <summary>Host: Fortschritt der Rückeroberung fortschreiben. Gibt true zurück, wenn die Stadt gerade befreit wurde.</summary>
+        public bool TickRecapture(float dt, bool playerPresent, bool zombiesPresent)
+        {
+            if (!IsFallen)
+            {
+                RecaptureProgress = 0f;
+                return false;
+            }
+
+            if (playerPresent && !zombiesPresent)
+                RecaptureProgress += dt / RecaptureSeconds;
+            else
+                RecaptureProgress = Mathf.Max(0f, RecaptureProgress - dt / (RecaptureSeconds * 2f));
+
+            if (RecaptureProgress < 1f) return false;
+
+            // Befreit: ein Teil der Bewohner kehrt zurück, die Stadt liefert wieder Ressourcen
+            RecaptureProgress = 0f;
+            CiviliansAlive = Mathf.Max(1, Mathf.CeilToInt(MaxCivilians * 0.3f));
+            _infectionTickAccum = 0f;
+            CombatVfxManager.Instance?.SpawnMilestoneBurst(transform.position, Palette.CivilianAccent);
+            RefreshVisuals();
+            DistrictRecaptured?.Invoke(this);
+            return true;
+        }
 
         public void Initialize(int id, string name, Vector3 center, int civilianCount, int seed)
         {
@@ -144,8 +177,9 @@ namespace OutbreakCommander.World
             return true;
         }
 
-        public void ApplyNetworkState(int civiliansAlive, bool isEvacuated)
+        public void ApplyNetworkState(int civiliansAlive, bool isEvacuated, float recaptureProgress = 0f)
         {
+            RecaptureProgress = recaptureProgress;
             if (CiviliansAlive == civiliansAlive && IsEvacuated == isEvacuated) return;
             CiviliansAlive = Mathf.Clamp(civiliansAlive, 0, MaxCivilians);
             IsEvacuated = isEvacuated;

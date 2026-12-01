@@ -76,7 +76,7 @@ namespace OutbreakCommander.UI
             dock.anchorMax = new Vector2(0.5f, 0f);
             dock.pivot = new Vector2(0.5f, 0f);
             dock.anchoredPosition = new Vector2(0f, 20f);
-            dock.sizeDelta = new Vector2(1520f, 472f);
+            dock.sizeDelta = new Vector2(1520f, 526f);
 
             CreateLabel(dock, "ChooseFactionTitle", new Vector2(24f, -12f), new Vector2(900f, 30f),
                 "WÄHLE DEINE MENSCHEN-FRAKTION (STARTET MIT T1 ACU COMMANDER):", 19, Palette.EnergyAccent, TextAlignmentOptions.Left);
@@ -128,6 +128,7 @@ namespace OutbreakCommander.UI
             }
 
             BuildStartSpotRow(dock);
+            BuildDifficultyRow(dock);
 
             // Default Solo + Online Host/Join Strip
             var idleGo = new GameObject("TitleIdleRow");
@@ -301,6 +302,71 @@ namespace OutbreakCommander.UI
             }
         }
 
+        private UnityEngine.UI.Image[] _difficultyImgs;
+        private TextMeshProUGUI[] _difficultyLabels;
+
+        /// <summary>Zeile mit den Schwierigkeitsstufen (Solo: eigene Wahl, Koop: nur der Host wählt).</summary>
+        private void BuildDifficultyRow(RectTransform dock)
+        {
+            var title = CreateLabel(dock, "DifficultyTitle", new Vector2(24f, -352f), new Vector2(150f, 46f),
+                "ZOMBIES:", 17, Palette.EnergyAccent, TextAlignmentOptions.Left);
+            title.fontStyle = FontStyles.Bold;
+
+            int n = DifficultySettings.All.Length;
+            _difficultyImgs = new UnityEngine.UI.Image[n];
+            _difficultyLabels = new TextMeshProUGUI[n];
+            for (int i = 0; i < n; i++)
+            {
+                var level = DifficultySettings.All[i].Level;
+                var btn = CreateButton(dock, $"DifficultyBtn_{i}", DifficultySettings.All[i].Name, Palette.UiPanelAlt, Palette.UiTextLight, () => SelectDifficulty(level));
+                var r = btn.GetComponent<RectTransform>();
+                r.anchorMin = new Vector2(0f, 1f);
+                r.anchorMax = new Vector2(0f, 1f);
+                r.pivot = new Vector2(0f, 1f);
+                r.anchoredPosition = new Vector2(180f + i * 264f, -352f);
+                r.sizeDelta = new Vector2(254f, 46f);
+                _difficultyImgs[i] = btn.GetComponent<UnityEngine.UI.Image>();
+                _difficultyLabels[i] = btn.GetComponentInChildren<TextMeshProUGUI>();
+                _difficultyLabels[i].fontSize = 14;
+            }
+        }
+
+        private void SelectDifficulty(Difficulty level)
+        {
+            var bridge = CoopNetworkBridge.Instance;
+            bool inLobby = bridge != null && bridge.IsSpawned;
+            if (inLobby && !bridge.IsServer)
+            {
+                ShowNotice("Die Schwierigkeit legt der Host fest.", Palette.UiWarning);
+                return;
+            }
+            DifficultySettings.Selected = level;
+            if (inLobby) bridge.SetLobbyDifficulty(level);
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        private void UpdateDifficultyRow()
+        {
+            if (_difficultyImgs == null) return;
+            var bridge = CoopNetworkBridge.Instance;
+            bool clientInLobby = bridge != null && bridge.IsSpawned && !bridge.IsServer;
+            int current = clientInLobby ? bridge.NetDifficulty.Value : (int)DifficultySettings.Selected;
+            for (int i = 0; i < _difficultyImgs.Length; i++)
+            {
+                var p = DifficultySettings.All[i];
+                bool on = i == current;
+                _difficultyImgs[i].color = on ? Palette.PlayerDark : Palette.UiPanelAlt;
+                var ol = _difficultyImgs[i].GetComponent<UnityEngine.UI.Outline>();
+                if (ol != null)
+                {
+                    ol.effectColor = on ? (i >= 3 ? Palette.UiDanger : Palette.EnergyAccent) : Palette.UiBorder;
+                    ol.effectDistance = on ? new Vector2(3f, -3f) : new Vector2(1f, -1f);
+                }
+                _difficultyLabels[i].text = $"{p.Name}\n<size=11>{p.Summary}</size>";
+                _difficultyLabels[i].color = on ? (i >= 3 ? Palette.UiDanger : Palette.EnergyAccent) : Palette.UiTextLight;
+            }
+        }
+
         private void SelectStartSpot(int spot)
         {
             StartLocations.SelectedIndex = StartLocations.Clamp(spot);
@@ -376,6 +442,7 @@ namespace OutbreakCommander.UI
             var bridge = CoopNetworkBridge.Instance;
             bool inLobby = sess != null && sess.IsConnectedOrInLobby;
             UpdateStartSpotRow();
+            UpdateDifficultyRow();
 
             if (_titleIdleRow != null) _titleIdleRow.SetActive(!inLobby);
             if (_titleLobbyRow != null) _titleLobbyRow.SetActive(inLobby);

@@ -72,12 +72,50 @@ namespace OutbreakCommander.Gameplay
             }
             if (district.IsFallen)
             {
-                MilestoneAnnouncement?.Invoke($"{district.DistrictName} ÜBERRANNT! Breed-Biomasse steigt!", Palette.UiDanger);
+                int boost = Mathf.RoundToInt(DifficultySettings.Current.FallenCityBoost * 100f);
+                AnnounceToAll($"{district.DistrictName} ÜBERRANNT — Breed +{boost}% stärker! Zurückerobern: Gebiet säubern und halten.", Palette.UiDanger);
                 RebuildZombieFlowFields();
             }
         }
 
         private void OnDistrictEvacuated(CityDistrict district) => RebuildZombieFlowFields();
+
+        /// <summary>
+        /// Host, jeden Schritt: Rückeroberung gefallener Städte und Stärke der Breed
+        /// (je überrannter Stadt + Bonus laut Schwierigkeit, Rückeroberung senkt ihn wieder).
+        /// </summary>
+        private void TickCityControl(float dt)
+        {
+            int fallen = 0;
+            for (int i = 0; i < Districts.Count; i++)
+            {
+                var d = Districts[i];
+                if (d == null || !d.IsFallen) continue;
+
+                Vector3 c = d.transform.position;
+                bool zombies = HordeManager != null && HordeManager.FindNearestZombie(c, CityDistrict.RecaptureRadius) != null;
+                bool players = false;
+                float r2 = CityDistrict.RecaptureRadius * CityDistrict.RecaptureRadius;
+                for (int u = 0; u < Units.Count && !players; u++)
+                {
+                    var unit = Units[u];
+                    if (unit == null || !unit.IsAlive || !unit.IsConstructed || unit.Stats.IsAir) continue;
+                    Vector3 p = unit.transform.position;
+                    players = (p.x - c.x) * (p.x - c.x) + (p.z - c.z) * (p.z - c.z) <= r2;
+                }
+
+                if (!d.TickRecapture(dt, players, zombies)) fallen++;
+            }
+
+            if (HordeManager != null)
+                HordeManager.CityCaptureMultiplier = 1f + DifficultySettings.Current.FallenCityBoost * fallen;
+        }
+
+        private void OnDistrictRecaptured(CityDistrict district)
+        {
+            AnnounceToAll($"{district.DistrictName} ZURÜCKEROBERT — die Breed wird schwächer!", Palette.CivilianAccent);
+            RebuildZombieFlowFields();
+        }
         private void OnEvolutionTriggered(EvolutionInfo info)
         {
             Color col = info.Severity switch
@@ -100,34 +138,34 @@ namespace OutbreakCommander.Gameplay
             {
                 for (int pid = 0; pid < ActivePlayerCount; pid++)
                     Economies[pid].AddReclaim(1500f, 450f);
-                MilestoneAnnouncement?.Invoke("Sporen-Nebennest zerstört! (+1500E / +450 Masse pro Commander)", Palette.CivilianAccent);
+                AnnounceToAll("Sporen-Nebennest zerstört! (+1500E / +450 Masse pro Commander)", Palette.CivilianAccent);
             }
         }
 
+        private readonly bool[] _commanderWasAlive = new bool[MaxCoopPlayers];
+
+        /// <summary>
+        /// Verloren erst, wenn die ACUs ALLER Spieler zerstört sind. Gefallene Städte machen die Breed stärker,
+        /// beenden das Spiel aber nicht. Fällt im Koop ein einzelner Commander, bekommen alle einen Hinweis.
+        /// </summary>
         private void CheckEndConditions()
         {
             bool anyCommanderAlive = false;
             for (int pid = 0; pid < ActivePlayerCount; pid++)
             {
-                if (Commanders[pid] != null && Commanders[pid].IsAlive)
-                {
-                    anyCommanderAlive = true;
-                    break;
-                }
+                bool alive = Commanders[pid] != null && Commanders[pid].IsAlive;
+                if (_commanderWasAlive[pid] && !alive && ActivePlayerCount > 1)
+                    AnnounceToAll($"COMMANDER {pid + 1} IST GEFALLEN — seine Truppen kämpfen weiter!", Palette.UiDanger);
+                _commanderWasAlive[pid] = alive;
+                anyCommanderAlive |= alive;
             }
+
             if (!anyCommanderAlive)
             {
                 GameLoop.Instance?.TriggerDefeat(ActivePlayerCount > 1
                     ? "Alle Koop-ACU Commander wurden zerstört."
                     : "Dein ACU Commander wurde zerstört.");
-                return;
             }
-
-            bool anyDistrictStanding = false;
-            for (int i = 0; i < Districts.Count; i++)
-                if (!Districts[i].IsFallen) { anyDistrictStanding = true; break; }
-            if (!anyDistrictStanding)
-                GameLoop.Instance?.TriggerDefeat("Alle Insel-Städte fielen an die Breed.");
         }
     }
 }

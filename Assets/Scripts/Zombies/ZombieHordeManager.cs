@@ -44,12 +44,20 @@ namespace OutbreakCommander.Zombies
     /// </summary>
     public class ZombieHordeManager : MonoBehaviour
     {
-        public const int MaxActiveZombies = 150;
-        public const float BuildupGraceSeconds = 90f;
+        // Abhängig von der Schwierigkeitsstufe (Core/DifficultySettings)
+        public static int MaxActiveZombies => DifficultySettings.Current.MaxActiveZombies;
+        public static float BuildupGraceSeconds => DifficultySettings.Current.BuildupGrace;
+
+        /// <summary>
+        /// Stärke durch überrannte Städte: 1 + Bonus × Anzahl gefallener Städte. Wirkt auf HP, Schaden und
+        /// Nachschub neuer Zombies. Wird von der Simulation gesetzt; Rückeroberung senkt den Wert wieder.
+        /// </summary>
+        public float CityCaptureMultiplier { get; set; } = 1f;
 
         private readonly List<ZombieEntity> _zombies = new List<ZombieEntity>();
         private int _nextZombieId = 1;
         private float _spawnTimer = 11.5f;
+        private float _cityNestTimer = 30f;
         private float _meteorTimer = 65f;
 
         public IReadOnlyList<ZombieEntity> ActiveZombies => _zombies;
@@ -72,9 +80,10 @@ namespace OutbreakCommander.Zombies
             // Smooth early-game ramp: 0.58x strength/speed at start -> 1.0x by minute 6
             float earlyRamp = Mathf.Lerp(0.58f, 1.0f, Mathf.Clamp01((elapsed - BuildupGraceSeconds) / 270f));
 
-            float hpMult = (evo != null ? evo.HpMultiplier : 1f) * earlyRamp;
+            var diff = DifficultySettings.Current;
+            float hpMult = (evo != null ? evo.HpMultiplier : 1f) * earlyRamp * diff.ZombieHp * CityCaptureMultiplier;
             float spdMult = (evo != null ? evo.SpeedMultiplier : 1f) * Mathf.Lerp(0.68f, 1.0f, Mathf.Clamp01((elapsed - BuildupGraceSeconds) / 240f));
-            float dmgMult = earlyRamp;
+            float dmgMult = earlyRamp * diff.ZombieDamage * CityCaptureMultiplier;
 
             float baseHp = kind switch
             {
@@ -217,7 +226,7 @@ namespace OutbreakCommander.Zombies
             // Periodic spawns only begin AFTER the 90-second SupCom buildup grace period!
             if (!inGrace)
             {
-                _spawnTimer -= dt * (evo != null ? evo.SpawnRateMultiplier : 1f);
+                _spawnTimer -= dt * (evo != null ? evo.SpawnRateMultiplier : 1f) * DifficultySettings.Current.SpawnRate * CityCaptureMultiplier;
                 if (_spawnTimer <= 0f)
                 {
                     float activeTime = elapsed - BuildupGraceSeconds;
@@ -234,6 +243,26 @@ namespace OutbreakCommander.Zombies
                             Vector3 jitter = new Vector3(Random.Range(-8f, 8f), 0f, Random.Range(-8f, 8f));
                             ZombieKind kind = PickSpawnKind(evo, activeTime);
                             SpawnZombie(kind, hive.transform.position + jitter, evo);
+                        }
+                    }
+                }
+            }
+
+            // Überrannte Städte werden zu kleinen Nestern, solange sie nicht zurückerobert sind
+            if (!inGrace && districts != null)
+            {
+                _cityNestTimer -= dt * DifficultySettings.Current.SpawnRate;
+                if (_cityNestTimer <= 0f)
+                {
+                    _cityNestTimer = 30f;
+                    for (int d = 0; d < districts.Count; d++)
+                    {
+                        var city = districts[d];
+                        if (city == null || !city.IsFallen) continue;
+                        for (int k = 0; k < 2; k++)
+                        {
+                            Vector3 p = city.transform.position + new Vector3(Random.Range(-10f, 10f), 0f, Random.Range(-10f, 10f));
+                            SpawnZombie(k == 0 ? ZombieKind.Runner : ZombieKind.Walker, p, evo);
                         }
                     }
                 }
@@ -487,7 +516,7 @@ namespace OutbreakCommander.Zombies
             for (int i = 0; i < units.Count; i++)
             {
                 var u = units[i];
-                if (u == null || !u.IsAlive) continue;
+                if (u == null || !u.IsAlive || u.IsPlanned) continue; // reine Baupläne sind keine Ziele
                 float sqr = (u.transform.position - origin).sqrMagnitude;
                 if (sqr < bestSqr)
                 {

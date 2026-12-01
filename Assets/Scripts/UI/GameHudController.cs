@@ -66,6 +66,7 @@ namespace OutbreakCommander.UI
             if (MatchSimulation.Instance != null)
             {
                 MatchSimulation.Instance.MilestoneAnnouncement += ShowMilestoneBanner;
+                MatchSimulation.Instance.Notice += ShowNotice;
                 MatchSimulation.Instance.CommanderRadioQuote += ShowCommanderQuote;
             }
             HighlightSelectedFactionCard();
@@ -77,6 +78,7 @@ namespace OutbreakCommander.UI
             if (MatchSimulation.Instance != null)
             {
                 MatchSimulation.Instance.MilestoneAnnouncement -= ShowMilestoneBanner;
+                MatchSimulation.Instance.Notice -= ShowNotice;
                 MatchSimulation.Instance.CommanderRadioQuote -= ShowCommanderQuote;
             }
         }
@@ -137,6 +139,7 @@ namespace OutbreakCommander.UI
             BuildTopBar(hudRect);
             BuildRadioFeed(hudRect);
             BuildMilestoneBanner(hudRect);
+            BuildNoticeLine(hudRect);
             BuildWorldProgressBarPool(hudRect);
             BuildTacticalMinimap(hudRect);
             BuildCommandDeck(hudRect);

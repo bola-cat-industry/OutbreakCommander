@@ -85,7 +85,7 @@ namespace OutbreakCommander.Gameplay
             });
 
             SynthAudioManager.Instance?.PlayExplosion(0.8f);
-            MatchSimulation.Instance?.TriggerExternalMilestone("STRATEGISCHE NUKE GESTARTET — EINSCHLAG IN 14s!", Palette.EnergyAccent);
+            MatchSimulation.Instance?.AnnounceToAll("STRATEGISCHE NUKE GESTARTET — EINSCHLAG IN 14s!", Palette.EnergyAccent);
         }
 
         public void LaunchBreedSporeNuke(Vector3 targetPos)
@@ -107,7 +107,7 @@ namespace OutbreakCommander.Gameplay
             });
 
             SynthAudioManager.Instance?.PlayExplosion(0.6f);
-            MatchSimulation.Instance?.TriggerExternalMilestone("ACHTUNG: BREED SPOREN-NUKE IM ANFLUG (16s) — ANTI-NUKE BENÖTIGT!", Palette.UiDanger);
+            MatchSimulation.Instance?.AnnounceToAll("ACHTUNG: BREED SPOREN-NUKE IM ANFLUG (16s) — ANTI-NUKE BENÖTIGT!", Palette.UiDanger);
         }
 
         public void TickStrategicMissiles(float dt, MatchSimulation sim)
@@ -216,7 +216,7 @@ namespace OutbreakCommander.Gameplay
                     CombatVfxManager.Instance?.SpawnBurst(blast, Palette.PlayerPrimary, 28, 16f, 1.4f);
                     CombatVfxManager.Instance?.SpawnMilestoneBurst(blast, Palette.CivilianAccent);
                     SynthAudioManager.Instance?.PlayExplosion(0.85f);
-                    sim.TriggerExternalMilestone("ANTI-NUKE ERFOLGREICH — BREED SPOREN-NUKE ABGEFANGEN!", Palette.PlayerPrimary);
+                    sim.AnnounceToAll("ANTI-NUKE ERFOLGREICH — BREED SPOREN-NUKE ABGEFANGEN!", Palette.PlayerPrimary);
                 }
                 return;
             }
@@ -237,7 +237,7 @@ namespace OutbreakCommander.Gameplay
                     if (h != null && h.IsAlive && (h.transform.position - hit).sqrMagnitude <= rSqr)
                         h.TakeDamage(14000f);
                 }
-                sim.TriggerExternalMilestone("NUKE DETONIERT — ENORMER SCHADEN IM ZIELGEBIET!", Palette.EnergyAccent);
+                sim.AnnounceToAll("NUKE DETONIERT — ENORMER SCHADEN IM ZIELGEBIET!", Palette.EnergyAccent);
                 return;
             }
 
@@ -267,7 +267,7 @@ namespace OutbreakCommander.Gameplay
                     Vector3 zp = hit + new Vector3(Random.Range(-10f, 10f), 0f, Random.Range(-10f, 10f));
                     sim.HordeManager?.SpawnZombie(k < 2 ? ZombieKind.Brute : ZombieKind.Runner, zp, sim.EvolutionManager);
                 }
-                sim.TriggerExternalMilestone("SPOREN-NUKE EINGESCHLAGEN! BAUE ANTI-NUKE!", Palette.UiDanger);
+                sim.AnnounceToAll("SPOREN-NUKE EINGESCHLAGEN! BAUE ANTI-NUKE!", Palette.UiDanger);
             }
         }
 

@@ -52,6 +52,14 @@ namespace OutbreakCommander.Networking
                 queued += u.ProductionQueue.Count;
             }
             sb.Append($" | Strahlen={beams} Linien={lines} Fortschritt={progress} FabrikAufträge={queued}");
+            int plannedHidden = 0, plannedOwn = 0;
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u == null || !u.IsPlanned) continue;
+                if (u.IsVisibleToLocalPlayer) plannedOwn++; else plannedHidden++;
+            }
+            sb.Append($" | Baupläne eigen={plannedOwn} fremd(versteckt)={plannedHidden} Geschosse={OutbreakCommander.VFX.ProjectileVfx.SpawnedTotal} Teamfarben={UnitActor.ShowTeamColors} Stufe={DifficultySettings.Current.Name}");
             Debug.Log(sb.ToString());
 
             RunClientSelfTest(sim);

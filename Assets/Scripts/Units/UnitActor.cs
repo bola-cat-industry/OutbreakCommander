@@ -114,6 +114,7 @@ namespace OutbreakCommander.Units
 
         private readonly Queue<Vector3> _waypoints = new Queue<Vector3>();
         private Vector3? _currentMoveTarget;
+        private bool _walkingToBuildSite;
         private float _attackTimer;
         private float _bobPhase;
 
@@ -152,12 +153,12 @@ namespace OutbreakCommander.Units
             {
                 if (Archetype == UnitArchetype.Commander)
                 {
-                    float bp = AcuEngineeringTier == 3 ? 42f : (AcuEngineeringTier == 2 ? 22f : 10f);
+                    float bp = AcuEngineeringTier == 3 ? 60f : (AcuEngineeringTier == 2 ? 30f : 10f); // SupCom: 10 / 30 / 60
                     return bp * Faction.BuildSpeedMultiplier;
                 }
                 if (IsFactory)
                 {
-                    float mult = UpgradeTier == 3 ? 2.6f : (UpgradeTier == 2 ? 1.7f : 1.0f);
+                    float mult = UpgradeTier == 3 ? 3.0f : (UpgradeTier == 2 ? 2.0f : 1.0f); // 20 / 40 / 60
                     return Stats.BuildPower * mult * Faction.BuildSpeedMultiplier;
                 }
                 return Stats.BuildPower * Faction.BuildSpeedMultiplier;
@@ -269,6 +270,7 @@ namespace OutbreakCommander.Units
             _orderLine.endWidth = 0.45f;
             _orderLine.sharedMaterial = MaterialLibrary.GetParticleMaterial("OrderLineMat", Palette.SelectionRing);
             _orderLine.enabled = false;
+            CreateTeamRing();
 
             var col = gameObject.AddComponent<CapsuleCollider>();
             col.radius = Mathf.Max(1.4f, Stats.Radius);
@@ -553,6 +555,7 @@ namespace OutbreakCommander.Units
                     {
                         _nanoBeam.enabled = false;
                         _currentMoveTarget = effectiveBuild.transform.position;
+                        _walkingToBuildSite = true;
                     }
                 }
                 else if (effectiveRepair != null)
@@ -599,6 +602,12 @@ namespace OutbreakCommander.Units
                 else
                 {
                     _nanoBeam.enabled = false;
+                    // Bauziel weg (fertig, verworfen, zerstört): nicht weiter zum alten Bauplatz laufen
+                    if (_walkingToBuildSite)
+                    {
+                        _walkingToBuildSite = false;
+                        _currentMoveTarget = null;
+                    }
                     if (GuardAssistBuilder != null)
                     {
                         float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(GuardAssistBuilder.transform.position.x, GuardAssistBuilder.transform.position.z));
@@ -714,6 +723,12 @@ namespace OutbreakCommander.Units
         private void UpdateOrderLine()
         {
             if (_orderLine == null) return;
+            // Befehlslinien von Mitspielern nicht zeigen – nur die eigenen
+            if (PlayerId != LocalViewerId)
+            {
+                _orderLine.enabled = false;
+                return;
+            }
             bool showAllOrders = OutbreakCommander.Gameplay.RtsPlayerController.IsShiftHeld;
             bool hasPersistentBuild = IsBuilderUnit && ((BuildAssistTarget != null && BuildAssistTarget.IsAlive) || BuildQueue.Count > 0 || (GuardAssistBuilder != null && GuardAssistBuilder.IsAlive));
             if (!IsAlive || (!IsSelected && !showAllOrders && !hasPersistentBuild))

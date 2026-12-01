@@ -45,6 +45,19 @@ Wo was liegt in `Assets/Scripts`. Mehrspieler-Details stehen in [NETWORKING.md](
 | | `.Snapshots.cs` | Zustands-Snapshots Host → Clients |
 | | `.Debug.cs` | `-netdebug` |
 
+## Spielregeln an einer Stelle
+
+| Thema | Datei | Kurz |
+|---|---|---|
+| Schwierigkeit | `Core/DifficultySettings.cs` | 5 Stufen: Zombie-HP/-Schaden, Nachschub, max. Zombies, Aufbauzeit, Evolutions-Takt, Bonus je gefallener Stadt |
+| Bauzeiten | `Units/UnitDefinitions.cs` → `ApplySupComBuildBalance` | Bauzeit aus Massekosten (Einheiten 4×, Experimentals 2×, Gebäude 1,3–1,6×), Bauleistung wie SupCom |
+| Waffen | `Units/WeaponProfiles.cs` | Waffenart je Einheit, Flugzeit, Treffsicherheit, Streuung; Ausgleich für Fehlschüsse |
+| Geschosse | `Gameplay/MatchSimulation.Projectiles.cs`, `VFX/ProjectileVfx.cs` | Schaden beim Einschlag (Host), Aussehen auf allen Rechnern |
+| Baupläne | `Units/UnitActor.Ownership.cs` | Plan nur für den Besitzer sichtbar, blockiert niemanden; wird erst Gebäude, wenn ein Techniker anfängt |
+| Städte | `World/CityDistrict.cs`, `MatchSimulation.WorldEvents.cs` | Gefallene Städte stärken die Breed und werden zu kleinen Nestern; 20 s halten ohne Zombies = zurückerobert |
+| Niederlage | `MatchSimulation.WorldEvents.cs` → `CheckEndConditions` | erst wenn alle ACUs zerstört sind |
+| Meldungen | `MatchSimulation.cs` | Banner nur für Breed-Evolution; `Notice` (lokal), `AnnounceToAll`, `NotifyPlayer` (nur der betroffene Spieler) |
+
 ## Leistung
 
 Gemessen mit 4 Spielern und 400 Einheiten im Editor (01.12.2026):

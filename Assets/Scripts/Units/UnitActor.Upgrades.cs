@@ -27,19 +27,19 @@ namespace OutbreakCommander.Units
             {
                 energyCost = UpgradeTier == 1 ? 3600f : 18000f;
                 massCost = UpgradeTier == 1 ? 450f : 2200f;
-                workTotal = UpgradeTier == 1 ? 140f : 380f;
+                workTotal = 1.2f * massCost; // mit eigener Bauleistung 10 (T1) bzw. 20 (T2): ca. 54 s / 132 s
             }
             else if (IsFactory)
             {
                 energyCost = UpgradeTier == 1 ? 4800f : 19000f;
                 massCost = UpgradeTier == 1 ? 650f : 2400f;
-                workTotal = UpgradeTier == 1 ? 180f : 420f;
+                workTotal = 1.3f * massCost; // Fabrik 20 → T2 ca. 42 s, Fabrik 40 → T3 ca. 78 s
             }
             else
             {
                 energyCost = UpgradeTier == 1 ? 2600f : 8500f;
                 massCost = UpgradeTier == 1 ? 360f : 1100f;
-                workTotal = UpgradeTier == 1 ? 110f : 240f;
+                workTotal = 1.2f * massCost;
             }
         }
 
@@ -66,15 +66,15 @@ namespace OutbreakCommander.Units
                     if (AcuEngineeringTier >= 3) return false;
                     eCost = AcuEngineeringTier == 1 ? 5500f : 18000f;
                     mCost = AcuEngineeringTier == 1 ? 650f : 2200f;
-                    work = AcuEngineeringTier == 1 ? 150f : 340f;
+                    work = 1.3f * mCost;
                     return true;
                 case AcuUpgradeType.HeavyWeapon:
                     if (AcuHasHeavyWeapon) return false;
-                    eCost = 6200f; mCost = 750f; work = 160f;
+                    eCost = 6200f; mCost = 750f; work = 1.3f * mCost;
                     return true;
                 case AcuUpgradeType.PersonalShield:
                     if (AcuHasPersonalShield) return false;
-                    eCost = 7500f; mCost = 850f; work = 180f;
+                    eCost = 7500f; mCost = 850f; work = 1.3f * mCost;
                     return true;
             }
             return false;

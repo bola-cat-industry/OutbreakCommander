@@ -27,13 +27,13 @@ namespace OutbreakCommander.Units
             {
                 energyCost = 60000f;
                 massCost = 4500f;
-                workTotal = 420f;
+                workTotal = 1.2f * massCost; // Nuke-Silo (Bauleistung 18): ca. 5 Minuten pro Rakete ohne Hilfe
             }
             else
             {
                 energyCost = 24000f;
                 massCost = 1800f;
-                workTotal = 220f;
+                workTotal = 1.0f * massCost; // Abfangrakete: ca. 2 Minuten
             }
         }
 

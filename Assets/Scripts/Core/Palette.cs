@@ -82,5 +82,9 @@ namespace OutbreakCommander.Core
         }
 
         public static Color WithAlpha(Color c, float a) => new Color(c.r, c.g, c.b, a);
+
+        /// <summary>Teamfarben im Koop: Spieler 1 Blau, 2 Orange, 3 Grün, 4 Violett.</summary>
+        public static readonly Color[] TeamColors = { Hex("#3FA9F5"), Hex("#FF8A3D"), Hex("#5BD46B"), Hex("#B57CFF") };
+        public static Color TeamColor(int playerId) => TeamColors[Mathf.Clamp(playerId, 0, TeamColors.Length - 1)];
     }
 }

@@ -157,6 +157,11 @@ namespace OutbreakCommander.Networking
             }
         }
 
+        public void SetLobbyDifficulty(Difficulty level)
+        {
+            if (IsServer && IsSpawned && NetMatchPhase.Value == 0) NetDifficulty.Value = (int)level;
+        }
+
         public void HostStartMatch()
         {
             if (!IsServer || !IsSpawned) return;
@@ -201,12 +206,13 @@ namespace OutbreakCommander.Networking
 
             // Zuordnung Spieler-ID → Client direkt mitschicken: die Lobby-Liste (NetworkList) kann beim
             // Client erst nach diesem RPC ankommen.
-            StartMatchClientRpc(regionIdx, count, factionBytes, spotBytes, clientIds);
+            StartMatchClientRpc(regionIdx, count, factionBytes, spotBytes, clientIds, (int)DifficultySettings.Selected);
         }
 
         [Rpc(SendTo.NotServer)]
-        private void StartMatchClientRpc(int regionIdx, int playerCount, byte[] factionBytes, byte[] spotBytes, ulong[] clientIds)
+        private void StartMatchClientRpc(int regionIdx, int playerCount, byte[] factionBytes, byte[] spotBytes, ulong[] clientIds, int difficulty)
         {
+            DifficultySettings.Selected = (Difficulty)difficulty;
             var factions = new FactionId[MatchSimulation.MaxCoopPlayers];
             var spots = new int[MatchSimulation.MaxCoopPlayers];
             for (int i = 0; i < factions.Length && i < factionBytes.Length; i++)

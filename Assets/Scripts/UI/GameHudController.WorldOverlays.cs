@@ -131,13 +131,14 @@ namespace OutbreakCommander.UI
                 for (int i = 0; i < sim.Units.Count; i++)
                 {
                     var u = sim.Units[i];
-                    if (u == null || !u.IsAlive) continue;
+                    if (u == null || !u.IsAlive || !u.IsVisibleToLocalPlayer) continue;
                     int tier = u.Archetype == UnitArchetype.Commander ? u.AcuEngineeringTier : u.UpgradeTier;
                     float baseSize = (u.Archetype == UnitArchetype.Commander || u.Stats.IsExperimental) ? 32f : (u.Stats.IsBuilding ? 24f : 23f);
                     Color tint = u.IsSelected ? Palette.SelectionRing
                         : (u.Archetype == UnitArchetype.AlloyExtractor || u.Archetype == UnitArchetype.MassStorage || u.IsMassFabricator ? Palette.CivilianAccent
                         : (u.IsPowerGenerator || u.Archetype == UnitArchetype.EnergyStorage ? Palette.EnergyAccent
-                        : (u.IsNukeSilo ? Palette.UiDanger : sim.GetPlayerFaction(u.PlayerId).PrimaryColor)));
+                        : (u.IsNukeSilo ? Palette.UiDanger
+                        : (UnitActor.ShowTeamColors ? Palette.TeamColor(u.PlayerId) : sim.GetPlayerFaction(u.PlayerId).PrimaryColor))));
                     PlaceIcon(u.transform.position + Vector3.up * (heightLift + (u.Stats.IsAir ? 6f : 0f)), StrategicIconAtlas.GetUnitIcon(u.Archetype, tier), tint, baseSize * iconMult);
                 }
 

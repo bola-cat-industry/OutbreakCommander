@@ -34,6 +34,7 @@ namespace OutbreakCommander.Gameplay
 
             BuildSeaBridges();
             BuildCityDistrictsAnd2120Props();
+            BuildStartSettlements();
             BuildMassDeposits();
             CurrentOutbreakRegionIndex = PickOutbreakRegionIndexFor(sim.PlayerStartSpots, 1);
             SpawnBreedOutbreakByRegionIndex(CurrentOutbreakRegionIndex, spawnGuardZombies: true);
@@ -58,6 +59,7 @@ namespace OutbreakCommander.Gameplay
 
             gameObject.AddComponent<SynthAudioManager>();
             gameObject.AddComponent<CombatVfxManager>();
+            gameObject.AddComponent<ProjectileVfx>();
             gameObject.AddComponent<StrategicMissileManager>();
             gameObject.AddComponent<RtsPlayerController>();
 
@@ -158,6 +160,57 @@ namespace OutbreakCommander.Gameplay
                 holo.transform.localScale = new Vector3(6.2f, 2.6f, 0.3f);
                 holo.GetComponent<Renderer>().sharedMaterial = holoMat;
             }
+        }
+
+        /// <summary>
+        /// Jeder Startplatz soll Zivilisten in der eigenen Basis haben. Liegt keine Stadt näher als 100 m,
+        /// entsteht eine kleine Siedlung auf festem Land, mit Abstand zu Startplatz und Start-Masse-Punkten.
+        /// Die Platzwahl ist deterministisch, damit Host und Clients dieselbe Stadt-Reihenfolge haben.
+        /// </summary>
+        private void BuildStartSettlements()
+        {
+            var sim = MatchSimulation.Instance;
+            int nextId = 100;
+            for (int s = 0; s < StartLocations.Count; s++)
+            {
+                var loc = StartLocations.All[s];
+                bool hasCity = false;
+                for (int d = 0; d < sim.Districts.Count; d++)
+                {
+                    Vector3 dp = sim.Districts[d].transform.position;
+                    if (Vector2.Distance(loc.Position, new Vector2(dp.x, dp.z)) < 100f) { hasCity = true; break; }
+                }
+                if (hasCity) continue;
+
+                Vector2? site = null;
+                for (int k = 0; k < 16 && !site.HasValue; k++)
+                {
+                    float ang = k * Mathf.PI / 8f + Mathf.PI / 4f;
+                    Vector2 c = loc.Position + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * 58f;
+                    if (IsGoodSettlementSite(sim, c, loc)) site = c;
+                }
+                if (!site.HasValue) continue;
+
+                Vector2 p2 = site.Value;
+                Vector3 pos = new Vector3(p2.x, sim.MapGrid.SampleHeight(p2.x, p2.y), p2.y);
+                var go = new GameObject($"StartSettlement_{s}");
+                go.transform.SetParent(transform, false);
+                var district = go.AddComponent<CityDistrict>();
+                district.Initialize(nextId++, $"Siedlung {loc.Name}", pos, 60, 4040 + s * 31);
+                sim.RegisterDistrict(district);
+            }
+        }
+
+        private static bool IsGoodSettlementSite(MatchSimulation sim, Vector2 c, StartLocations.StartLocation loc)
+        {
+            // fester, flacher Boden im ganzen Stadtbereich
+            for (int dx = -12; dx <= 12; dx += 6)
+                for (int dz = -12; dz <= 12; dz += 6)
+                    if (sim.MapGrid.SampleHeight(c.x + dx, c.y + dz) < TerrainBuilder2120.WaterLevel + 1.2f) return false;
+            // nicht auf Start-Masse-Punkten
+            for (int m = 0; m < StartLocations.StartMassOffsets.Length; m++)
+                if (Vector2.Distance(c, loc.Position + StartLocations.StartMassOffsets[m]) < 26f) return false;
+            return true;
         }
 
         private void BuildMassDeposits()

@@ -62,7 +62,14 @@ namespace OutbreakCommander.Gameplay
         private float _titleDemoTimer;
         private bool _clientPendingInitialSelect;
 
+        /// <summary>Großes Banner oben – nur für neue Breed-Evolutionen.</summary>
         public event Action<string, Color> MilestoneAnnouncement;
+        /// <summary>Kleine Hinweiszeile für den lokalen Spieler.</summary>
+        public event Action<string, Color> Notice;
+        /// <summary>Hinweis für alle Spieler (der Host leitet ihn an die Clients weiter).</summary>
+        public event Action<string, Color> GlobalNotice;
+        /// <summary>Hinweis für einen bestimmten Spieler, der nicht lokal ist (Host → dieser Client).</summary>
+        public event Action<int, string, Color> RemotePlayerNotice;
         public event Action<string> CommanderRadioQuote;
         public event Action<GameCommand> NetworkCommandSubmitted;
 
@@ -136,6 +143,7 @@ namespace OutbreakCommander.Gameplay
             Districts.Add(district);
             district.CiviliansInfected += OnCiviliansInfected;
             district.DistrictEvacuated += OnDistrictEvacuated;
+            district.DistrictRecaptured += OnDistrictRecaptured;
             CivilianCrowd?.SpawnCitizensForDistrict(district, MapGrid, 14);
         }
 
@@ -165,7 +173,22 @@ namespace OutbreakCommander.Gameplay
             }
         }
 
-        public void TriggerExternalMilestone(string msg, Color col) => MilestoneAnnouncement?.Invoke(msg, col);
+        /// <summary>Vom Host empfangener Hinweis (Client).</summary>
+        public void ShowReceivedNotice(string msg, Color col) => Notice?.Invoke(msg, col);
+
+        /// <summary>Hinweis an alle Spieler.</summary>
+        public void AnnounceToAll(string msg, Color col)
+        {
+            Notice?.Invoke(msg, col);
+            GlobalNotice?.Invoke(msg, col);
+        }
+
+        /// <summary>Rückmeldung an den Spieler, der einen Befehl gegeben hat (z. B. „Hier nicht baubar“).</summary>
+        public void NotifyPlayer(int playerId, string msg, Color col)
+        {
+            if (playerId == LocalPlayerId) Notice?.Invoke(msg, col);
+            else RemotePlayerNotice?.Invoke(playerId, msg, col);
+        }
 
         private void Update()
         {
@@ -201,8 +224,10 @@ namespace OutbreakCommander.Gameplay
 
             CommandBus.ProcessPending();
             TickEconomyAndUnits(dt);
+            TickProjectiles(dt);
 
             EvolutionManager?.TickEvolution(dt);
+            TickCityControl(dt);
             HordeManager?.TickHorde(dt, MapGrid, EvolutionManager, Hives, Units, Districts);
             CivilianCrowd?.TickCitizens(dt, MapGrid, HordeManager?.ActiveZombies, Units, HordeManager, EvolutionManager);
             StrategicMissileManager.Instance?.TickStrategicMissiles(dt, this);

@@ -61,7 +61,7 @@ namespace OutbreakCommander.Gameplay
 
                         if (u.IsUpgrading && !u.IsPaused)
                         {
-                            float bp = (u.IsFactory || u.Archetype == UnitArchetype.Commander ? u.EffectiveBuildPower : 10f) + GetAssistingBuildPower(u);
+                            float bp = (u.IsFactory || u.Archetype == UnitArchetype.Commander ? u.EffectiveBuildPower : 10f * u.UpgradeTier) + GetAssistingBuildPower(u);
                             float fracPerSec = bp / Mathf.Max(1f, u.UpgradeWorkTotal);
                             eco.RegisterDemand(
                                 u.UpgradeEnergyCost * fracPerSec * u.EnergyDrainDiscount,
@@ -126,15 +126,18 @@ namespace OutbreakCommander.Gameplay
 
                 if (!u.IsConstructed)
                 {
+                    // Bauplan wird erst zum Gebäude, wenn ein Techniker wirklich anfängt
+                    if (assistBP > 0.01f && u.IsPlanned && !TryActivatePlannedBlueprint(u))
+                        continue;
                     if (assistBP > 0.01f)
                     {
                         u.AdvanceConstruction(dt, assistBP, eco.Efficiency);
                         if (u.IsConstructed && u.Stats.IsExperimental)
                         {
                             CombatVfxManager.Instance?.SpawnMilestoneBurst(u.transform.position, fac.AccentColor);
+                            AnnounceToAll($"EXPERIMENTAL FERTIGGESTELLT: {u.Stats.DisplayName} (Commander {pid + 1})!", fac.AccentColor);
                             if (pid == LocalPlayerId)
                             {
-                                MilestoneAnnouncement?.Invoke($"EXPERIMENTAL FERTIGGESTELLT: {u.Stats.DisplayName}!", fac.AccentColor);
                                 CommanderRadioQuote?.Invoke(fac.ExperimentalQuote);
                             }
                         }
@@ -142,15 +145,14 @@ namespace OutbreakCommander.Gameplay
                 }
                 else if (u.IsUpgrading && !u.IsPaused)
                 {
-                    float selfBP = (u.IsFactory || u.Archetype == UnitArchetype.Commander ? u.EffectiveBuildPower : 10f);
+                    float selfBP = (u.IsFactory || u.Archetype == UnitArchetype.Commander ? u.EffectiveBuildPower : 10f * u.UpgradeTier);
                     if (u.AdvanceSelfUpgrade(dt, selfBP + assistBP, eco.Efficiency))
                     {
-                        if (pid == LocalPlayerId)
                         {
                             string msg = u.Archetype == UnitArchetype.Commander
                                 ? $"ACU UPGRADE ABGESCHLOSSEN (Tech-Suite T{u.AcuEngineeringTier} | BP {u.EffectiveBuildPower:0})!"
                                 : $"{u.Stats.DisplayName} auf Tech {u.UpgradeTier} aufgerüstet!";
-                            MilestoneAnnouncement?.Invoke(msg, Palette.EnergyAccent);
+                            NotifyPlayer(pid, msg, Palette.EnergyAccent);
                         }
                     }
                 }
@@ -289,6 +291,44 @@ namespace OutbreakCommander.Gameplay
             return target != null && _assistPowerCache.TryGetValue(target, out float sum) ? sum : 0f;
         }
 
+        /// <summary>
+        /// Ein Techniker beginnt an einem Bauplan: Ist der Platz inzwischen belegt (anderer Spieler war schneller),
+        /// wird der Plan verworfen. Sonst wird er zum echten Gebäude: sichtbar für alle, blockiert den Platz,
+        /// belegt den Masse-Knoten. Überlappende Pläne anderer Spieler werden dann verworfen.
+        /// </summary>
+        private bool TryActivatePlannedBlueprint(UnitActor u)
+        {
+            bool blocked = IsBuildFootprintBlocked(u.transform.position, u.Stats.Radius, u.PlayerId, u)
+                || (u.ClaimedDeposit != null && u.ClaimedDeposit.IsClaimed);
+            if (blocked)
+            {
+                NotifyPlayer(u.PlayerId, $"{u.Stats.DisplayName}: Bauplatz wurde inzwischen belegt — Bauplan verworfen.", Palette.UiWarning);
+                u.ClaimedDeposit = null; // Knoten gehört dann jemand anderem – nicht freigeben
+                u.AbortUnstartedBlueprint();
+                return false;
+            }
+
+            u.SetPlanned(false);
+            if (u.ClaimedDeposit != null) u.ClaimedDeposit.IsClaimed = true;
+
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var other = Units[i];
+                if (other == null || other == u || !other.IsPlanned || other.PlayerId == u.PlayerId || !other.IsAlive) continue;
+                float limit = u.Stats.Radius + other.Stats.Radius - 0.25f;
+                bool overlap = Mathf.Abs(other.transform.position.x - u.transform.position.x) < limit
+                    && Mathf.Abs(other.transform.position.z - u.transform.position.z) < limit;
+                bool sameDeposit = other.ClaimedDeposit != null && other.ClaimedDeposit == u.ClaimedDeposit;
+                if (overlap || sameDeposit)
+                {
+                    NotifyPlayer(other.PlayerId, $"{other.Stats.DisplayName}: Commander {u.PlayerId + 1} baut dort schon — Bauplan verworfen.", Palette.UiWarning);
+                    other.ClaimedDeposit = null;
+                    other.AbortUnstartedBlueprint();
+                }
+            }
+            return true;
+        }
+
         private void TryUnitFire(UnitActor u)
         {
             float range = u.EffectiveAttackRange;
@@ -307,29 +347,8 @@ namespace OutbreakCommander.Gameplay
             Vector3 targetPos = zombieTarget != null ? zombieTarget.Position + Vector3.up * 1.1f : hiveTarget.transform.position + Vector3.up * 3.5f;
             u.AimAndRecordFire(targetPos);
 
-            float dmg = u.EffectiveAttackDamage;
-            float splash = u.EffectiveSplashRadius;
-            if (zombieTarget != null)
-            {
-                if (splash > 0.5f)
-                    HordeManager.ApplySplashDamage(zombieTarget.Position, splash, dmg, EvolutionManager, Units, u);
-                else
-                    HordeManager.DamageZombie(zombieTarget, dmg, EvolutionManager, Units, u);
-            }
-            else if (hiveTarget != null)
-            {
-                hiveTarget.TakeDamage(dmg);
-                if (splash > 0.5f)
-                    HordeManager?.ApplySplashDamage(hiveTarget.transform.position, splash, dmg * 0.6f, EvolutionManager, Units, u);
-            }
-
-            Color beamColor = u.Archetype == UnitArchetype.FlameTank || u.Archetype == UnitArchetype.ExpHellfire ? Palette.AlloyAccent
-                : (u.Stats.IsExperimental ? fac.AccentColor : Palette.EnergyAccent);
-            float beamWidth = u.Stats.IsExperimental ? 0.6f : (u.Stats.TechTier == 3 ? 0.35f : 0.2f);
-
-            CombatVfxManager.Instance?.SpawnTracer(u.GetMuzzlePosition(), targetPos, beamColor, beamWidth, 0.12f);
-            if (splash >= 3.5f) CombatVfxManager.Instance?.SpawnBurst(targetPos, beamColor, 10, 9f, 1.1f);
-            SynthAudioManager.Instance?.PlayShot(u.Stats.TechTier >= 3);
+            // Geschoss mit Flugzeit und Trefferchance (Schaden beim Einschlag, siehe MatchSimulation.Projectiles)
+            FireProjectile(u, zombieTarget, zombieTarget == null ? hiveTarget : null, targetPos, mask);
         }
     }
 }

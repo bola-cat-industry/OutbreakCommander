@@ -130,8 +130,14 @@ namespace OutbreakCommander.UI
                     ? $" · SPOREN-NUKE: {(smm.BreedNukeCharge01 * 100f):0}%"
                     : "";
 
+                int fallenCities = 0;
+                for (int i = 0; i < sim.Districts.Count; i++) if (sim.Districts[i] != null && sim.Districts[i].IsFallen) fallenCities++;
+                var diff = DifficultySettings.Current;
+                string strength = fallenCities > 0 ? $" · STÄRKE +{Mathf.RoundToInt(diff.FallenCityBoost * fallenCities * 100f)}% ({fallenCities} Städte)" : "";
+
                 var sb = new StringBuilder();
                 sb.AppendLine(nextLine + nukeNote);
+                sb.Append(diff.Name).Append(strength).Append(" · ");
                 if (evo.ActiveEvolutions.Count == 0) sb.Append("Aktiv: Basis-Schwarm");
                 else
                 {
@@ -315,6 +321,46 @@ namespace OutbreakCommander.UI
         }
 
         /// <summary>Banner für Meilensteine und Warnungen.</summary>
+        // Kleine Hinweiszeile über der Befehlsleiste (alles außer Breed-Evolutionen)
+        private RectTransform _noticePanel;
+        private TextMeshProUGUI _noticeText;
+        private CanvasGroup _noticeGroup;
+        private Coroutine _noticeRoutine;
+
+        private void BuildNoticeLine(RectTransform hudRect)
+        {
+            _noticePanel = CreatePanel("NoticeLine", hudRect, Palette.WithAlpha(Palette.UiPanel, 0.86f), Palette.UiBorder);
+            _noticePanel.anchorMin = new Vector2(0.5f, 0f);
+            _noticePanel.anchorMax = new Vector2(0.5f, 0f);
+            _noticePanel.pivot = new Vector2(0.5f, 0f);
+            _noticePanel.anchoredPosition = new Vector2(0f, 196f);
+            _noticePanel.sizeDelta = new Vector2(820f, 30f);
+            _noticeText = CreateLabel(_noticePanel, "NoticeText", Vector2.zero, Vector2.zero, "", 14, Palette.UiTextLight, TextAlignmentOptions.Center);
+            Stretch(_noticeText.rectTransform);
+            _noticeGroup = _noticePanel.gameObject.AddComponent<CanvasGroup>();
+            _noticeGroup.blocksRaycasts = false;
+            _noticePanel.gameObject.SetActive(false);
+        }
+
+        /// <summary>Kurzer Hinweis unten (verschwindet nach 3,5 s, neuer Hinweis ersetzt den alten).</summary>
+        public void ShowNotice(string message, Color accent)
+        {
+            if (_noticePanel == null) return;
+            if (_noticeRoutine != null) StopCoroutine(_noticeRoutine);
+            _noticeRoutine = StartCoroutine(PlayNotice(message, accent));
+        }
+
+        private IEnumerator PlayNotice(string message, Color accent)
+        {
+            _noticePanel.gameObject.SetActive(true);
+            _noticeText.text = message;
+            _noticeText.color = accent;
+            _noticeGroup.alpha = 1f;
+            yield return new WaitForSecondsRealtime(3.5f);
+            yield return Ease.Tween(0.4f, t => _noticeGroup.alpha = 1f - t, Ease.OutCubic, unscaled: true);
+            _noticePanel.gameObject.SetActive(false);
+        }
+
         private void BuildMilestoneBanner(RectTransform hudRect)
         {
             _milestonePanel = CreatePanel("MilestoneBanner", hudRect, Palette.UiPanelAlt, Palette.EnergyAccent);

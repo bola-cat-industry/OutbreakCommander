@@ -26,7 +26,7 @@ namespace OutbreakCommander.Gameplay
             Formation = type;
             SynthAudioManager.Instance?.PlayUiClick();
             // Nur lokal anzeigen (über die Simulation würde der Host es an alle Mitspieler senden)
-            GameHudController.Instance?.ShowMilestoneBanner($"Formation: {FormationPlanner.DisplayName(Formation)} [F]", Palette.SelectionRing);
+            GameHudController.Instance?.ShowNotice($"Formation: {FormationPlanner.DisplayName(Formation)} [F]", Palette.SelectionRing);
         }
 
         public void ToggleAutoInterceptors()

@@ -113,10 +113,10 @@ namespace OutbreakCommander.Gameplay
                 if (u.IsPaused) pausedCount++;
                 else resumedCount++;
             }
-            if ((pausedCount > 0 || resumedCount > 0) && pid == LocalPlayerId)
+            if (pausedCount > 0 || resumedCount > 0)
             {
-                SynthAudioManager.Instance?.PlayUiClick();
-                MilestoneAnnouncement?.Invoke(
+                if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayUiClick();
+                NotifyPlayer(pid, 
                     pausedCount >= resumedCount ? "Bau / Produktion pausiert [Z]" : "Bau / Produktion fortgesetzt [Z]",
                     pausedCount >= resumedCount ? Palette.UiWarning : Palette.CivilianAccent);
             }
@@ -136,8 +136,8 @@ namespace OutbreakCommander.Gameplay
                 u.Scuttle();
                 scuttled++;
             }
-            if (scuttled > 0 && pid == LocalPlayerId)
-                MilestoneAnnouncement?.Invoke($"Abgerissen — {totalReclaim:0} Masse (60%) als Trümmer bergbar (Reclaim)!", Palette.AlloyAccent);
+            if (scuttled > 0)
+                NotifyPlayer(pid, $"Abgerissen — {totalReclaim:0} Masse (60%) als Trümmer bergbar (Reclaim)!", Palette.AlloyAccent);
         }
 
         private void ExecuteBuildMissileCommand(GameCommand cmd)
@@ -176,7 +176,7 @@ namespace OutbreakCommander.Gameplay
             }
             if (silo == null || !silo.ConsumeMissile())
             {
-                if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke("Keine geladene Nuke-Rakete bereit!", Palette.UiWarning);
+                NotifyPlayer(pid, "Keine geladene Nuke-Rakete bereit!", Palette.UiWarning);
                 return;
             }
             StrategicMissileManager.Instance?.LaunchPlayerNuke(silo, cmd.WorldPosition);
@@ -212,7 +212,7 @@ namespace OutbreakCommander.Gameplay
             var excl = UnitDefinitions.GetExclusiveFaction(type);
             if (excl.HasValue && excl.Value != fac.Id)
             {
-                if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke($"{UnitDefinitions.Get(type).DisplayName} ist exklusiv für {FactionDefinitions.Get(excl.Value).Name}!", Palette.UiWarning);
+                NotifyPlayer(pid, $"{UnitDefinitions.Get(type).DisplayName} ist exklusiv für {FactionDefinitions.Get(excl.Value).Name}!", Palette.UiWarning);
                 return;
             }
             var stats = UnitDefinitions.Get(type);
@@ -231,11 +231,11 @@ namespace OutbreakCommander.Gameplay
             }
             if (builders.Count == 0)
             {
-                if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke($"Benötigt einen T{neededBuilderTier}-Techniker (oder aufgerüsteten ACU)!", Palette.UiWarning);
+                NotifyPlayer(pid, $"Benötigt einen T{neededBuilderTier}-Techniker (oder aufgerüsteten ACU)!", Palette.UiWarning);
                 return;
             }
 
-            Vector3 buildPos = ComputeSnappedBuildPosition(type, cmd.WorldPosition);
+            Vector3 buildPos = ComputeSnappedBuildPosition(type, cmd.WorldPosition, pid);
             AlloyDeposit deposit = null;
             var rule = UnitDefinitions.GetPlacementRule(type);
 
@@ -244,11 +244,11 @@ namespace OutbreakCommander.Gameplay
                 deposit = FindNearestUnclaimedDeposit(buildPos, 16f);
                 if (deposit == null)
                 {
-                    if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke("Masse-Extraktoren gehen nur auf leuchtenden Masse-Knoten!", Palette.UiWarning);
+                    NotifyPlayer(pid, "Masse-Extraktoren gehen nur auf leuchtenden Masse-Knoten!", Palette.UiWarning);
                     return;
                 }
                 buildPos = deposit.transform.position;
-                deposit.IsClaimed = true;
+                // Erst belegen, wenn ein Techniker wirklich anfängt (siehe TryActivatePlannedBlueprint)
             }
             else if (rule == BuildingPlacementRule.WaterOnly)
             {
@@ -257,7 +257,7 @@ namespace OutbreakCommander.Gameplay
                     : MapGrid.IsNavigableWater(buildPos);
                 if (!waterOk)
                 {
-                    if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke(type == UnitArchetype.TorpedoLauncher
+                    NotifyPlayer(pid, type == UnitArchetype.TorpedoLauncher
                         ? "Torpedo-Werfer kann nur im Wasser gebaut werden!"
                         : "Marine-Werft muss im Küstenwasser nahe am Ufer gebaut werden!", Palette.UiWarning);
                     return;
@@ -267,27 +267,28 @@ namespace OutbreakCommander.Gameplay
             {
                 if (!MapGrid.IsWalkableGround(buildPos, amphibious: true))
                 {
-                    if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke("Hier nicht baubar!", Palette.UiWarning);
+                    NotifyPlayer(pid, "Hier nicht baubar!", Palette.UiWarning);
                     return;
                 }
             }
             else if (!stats.IsAir && !stats.IsNaval && !MapGrid.IsWalkableGround(buildPos, amphibious: stats.IsAmphibious))
             {
-                if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke("Dieses Gebäude kann nur auf festem Land gebaut werden!", Palette.UiWarning);
+                NotifyPlayer(pid, "Dieses Gebäude kann nur auf festem Land gebaut werden!", Palette.UiWarning);
                 return;
             }
 
-            if (IsBuildFootprintBlocked(buildPos, stats.Radius))
+            if (IsBuildFootprintBlocked(buildPos, stats.Radius, pid))
             {
                 if (deposit != null) deposit.IsClaimed = false;
-                if (pid == LocalPlayerId && !cmd.QueueShift)
-                    MilestoneAnnouncement?.Invoke("Bauplatz blockiert — Gebäude dürfen nicht aufeinander gebaut werden!", Palette.UiWarning);
+                if (!cmd.QueueShift)
+                    NotifyPlayer(pid, "Bauplatz blockiert — Gebäude dürfen nicht aufeinander gebaut werden!", Palette.UiWarning);
                 return;
             }
 
             // Spawn as Blueprint (constructed: false) and queue onto selected builders!
             var blueprint = SpawnUnit(pid, type, buildPos, constructed: false, fac);
             blueprint.ClaimedDeposit = deposit;
+            blueprint.SetPlanned(true);
 
             for (int i = 0; i < builders.Count; i++)
                 builders[i].QueueBlueprint(blueprint, append: cmd.QueueShift);
@@ -304,7 +305,7 @@ namespace OutbreakCommander.Gameplay
             var excl = UnitDefinitions.GetExclusiveFaction(type);
             if (excl.HasValue && excl.Value != fac.Id)
             {
-                if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke($"{UnitDefinitions.Get(type).DisplayName} ist exklusiv für {FactionDefinitions.Get(excl.Value).Name}!", Palette.UiWarning);
+                NotifyPlayer(pid, $"{UnitDefinitions.Get(type).DisplayName} ist exklusiv für {FactionDefinitions.Get(excl.Value).Name}!", Palette.UiWarning);
                 return;
             }
             var stats = UnitDefinitions.Get(type);
@@ -333,7 +334,7 @@ namespace OutbreakCommander.Gameplay
             if (factory == null)
             {
                 string factoryName = UnitDefinitions.IsEngineer(type) ? "Fabrik" : UnitDefinitions.Get(neededFactory).DisplayName;
-                if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke($"Benötigt eine Tech-{stats.TechTier} {factoryName}!", Palette.UiWarning);
+                NotifyPlayer(pid, $"Benötigt eine Tech-{stats.TechTier} {factoryName}!", Palette.UiWarning);
                 return;
             }
 
@@ -348,10 +349,10 @@ namespace OutbreakCommander.Gameplay
             for (int i = 0; i < cmd.TargetIds.Length; i++)
             {
                 var u = FindUnitById(cmd.TargetIds[i]);
-                if (u != null && u.PlayerId == pid && u.StartStructureTierUpgrade() && pid == LocalPlayerId)
+                if (u != null && u.PlayerId == pid && u.StartStructureTierUpgrade())
                 {
-                    SynthAudioManager.Instance?.PlayConfirmBlip();
-                    MilestoneAnnouncement?.Invoke($"{u.Stats.DisplayName} startet Upgrade auf Tech {u.UpgradeTier + 1} (Techniker können assisten!)", Palette.EnergyAccent);
+                    if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayConfirmBlip();
+                    NotifyPlayer(pid, $"{u.Stats.DisplayName} startet Upgrade auf Tech {u.UpgradeTier + 1} (Techniker können assisten!)", Palette.EnergyAccent);
                 }
             }
         }
@@ -362,16 +363,16 @@ namespace OutbreakCommander.Gameplay
             var cmdr = Commanders[pid];
             if (cmdr == null || !cmdr.IsAlive) return;
             var upType = (AcuUpgradeType)cmd.ParamInt;
-            if (cmdr.StartAcuUpgrade(upType) && pid == LocalPlayerId)
+            if (cmdr.StartAcuUpgrade(upType))
             {
-                SynthAudioManager.Instance?.PlayConfirmBlip();
+                if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayConfirmBlip();
                 string name = upType switch
                 {
                     AcuUpgradeType.EngineeringSuite => $"ACU Tech-Suite T{cmdr.AcuEngineeringTier + 1}",
                     AcuUpgradeType.HeavyWeapon => "ACU Schweres Geschütz",
                     _ => "ACU Persönlicher Kuppelschild"
                 };
-                MilestoneAnnouncement?.Invoke($"{name} wird installiert (streamt Masse & Energie)...", GetPlayerFaction(pid).AccentColor);
+                NotifyPlayer(pid, $"{name} wird installiert (streamt Masse & Energie)...", GetPlayerFaction(pid).AccentColor);
             }
         }
 
@@ -380,6 +381,8 @@ namespace OutbreakCommander.Gameplay
             int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
             var target = FindUnitById(cmd.ParamInt);
             if (target == null || !target.IsAlive || cmd.TargetIds == null) return;
+            // Fremde Baupläne, an denen noch niemand baut, kann man nicht unterstützen (man sieht sie auch nicht)
+            if (target.IsPlanned && target.PlayerId != pid) return;
             for (int i = 0; i < cmd.TargetIds.Length; i++)
             {
                 var b = FindUnitById(cmd.TargetIds[i]);
@@ -418,23 +421,23 @@ namespace OutbreakCommander.Gameplay
             {
                 if (!eco.TrySpendInstant(600f, 120f))
                 {
-                    if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke("Brücken-Sprengung benötigt 600 Energie & 120 Masse!", Palette.UiWarning);
+                    NotifyPlayer(pid, "Brücken-Sprengung benötigt 600 Energie & 120 Masse!", Palette.UiWarning);
                     return;
                 }
                 bridge.Detonate();
                 HordeManager?.ApplySplashDamage(bridge.transform.position, 18f, 650f, EvolutionManager, Units);
-                MilestoneAnnouncement?.Invoke($"{bridge.DisplayName} GESPRENGT — Boden-Horde gestoppt!", Palette.AlloyAccent);
+                AnnounceToAll($"{bridge.DisplayName} GESPRENGT — Boden-Horde gestoppt!", Palette.AlloyAccent);
                 CommanderRadioQuote?.Invoke(fac.BridgeBlownQuote);
             }
             else if (!detonate && !bridge.IsIntact)
             {
                 if (!eco.TrySpendInstant(1200f, 350f))
                 {
-                    if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke("Pontonbrücke benötigt 1200 Energie & 350 Masse!", Palette.UiWarning);
+                    NotifyPlayer(pid, "Pontonbrücke benötigt 1200 Energie & 350 Masse!", Palette.UiWarning);
                     return;
                 }
                 bridge.Rebuild();
-                MilestoneAnnouncement?.Invoke($"{bridge.DisplayName} WIEDERAUFGEBAUT!", Palette.PlayerPrimary);
+                AnnounceToAll($"{bridge.DisplayName} WIEDERAUFGEBAUT!", Palette.PlayerPrimary);
             }
         }
 
@@ -449,13 +452,13 @@ namespace OutbreakCommander.Gameplay
             float eCost = cmdr.AcuHasHeavyWeapon ? 1200f : 2000f;
             if (!eco.TrySpendInstant(eCost, 0f))
             {
-                if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke($"Overcharge benötigt {eCost:0} Energie im Speicher!", Palette.UiWarning);
+                NotifyPlayer(pid, $"Overcharge benötigt {eCost:0} Energie im Speicher!", Palette.UiWarning);
                 return;
             }
 
             if (pid == LocalPlayerId) OverchargeCooldown = 6f;
-            CombatVfxManager.Instance?.SpawnTracer(cmdr.GetMuzzlePosition(), targetPos + Vector3.up * 2f, fac.AccentColor, 0.9f, 0.25f);
-            CombatVfxManager.Instance?.SpawnBridgeExplosion(targetPos);
+            ProjectileVfx.Instance?.Spawn(WeaponKind.Overcharge, cmdr.GetMuzzlePosition(), targetPos + Vector3.up * 2f, 0f, true, fac.AccentColor);
+            RecordShot(cmdr.UnitId, targetPos + Vector3.up * 2f, WeaponKind.Overcharge, 0f, true);
             SynthAudioManager.Instance?.PlayExplosion(0.95f);
             if (pid == LocalPlayerId) StrategicCameraController.Instance?.TriggerShake(1.6f);
 
@@ -475,13 +478,13 @@ namespace OutbreakCommander.Gameplay
                 {
                     if (!eco.TrySpendInstant(1200f, 220f))
                     {
-                        if (pid == LocalPlayerId) MilestoneAnnouncement?.Invoke("Evakuierung benötigt 1200 Energie & 220 Masse!", Palette.UiWarning);
+                        NotifyPlayer(pid, "Evakuierung benötigt 1200 Energie & 220 Masse!", Palette.UiWarning);
                         return;
                     }
                     if (Districts[i].TryEvacuate())
                     {
                         SynthAudioManager.Instance?.PlayBuildComplete();
-                        MilestoneAnnouncement?.Invoke($"{Districts[i].DistrictName} EVAKUIERT — Einwohner gesichert!", Palette.CivilianAccent);
+                        AnnounceToAll($"{Districts[i].DistrictName} EVAKUIERT — Einwohner gesichert!", Palette.CivilianAccent);
                     }
                     break;
                 }

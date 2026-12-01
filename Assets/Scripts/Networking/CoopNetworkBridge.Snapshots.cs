@@ -107,6 +107,7 @@ namespace OutbreakCommander.Networking
                 int pid = Mathf.Clamp(u.PlayerId, 0, MatchSimulation.MaxCoopPlayers - 1);
                 if (sim.Economies[pid].ShieldsPowered) flags |= 1 << 4;
                 if (u.AutoBuildInterceptors) flags |= 1 << 5;
+                if (u.IsPlanned) flags |= 1 << 6;
                 bw.Write(flags);
 
                 bw.Write((byte)(u.Archetype == UnitArchetype.Commander ? u.AcuEngineeringTier : u.UpgradeTier));
@@ -115,6 +116,7 @@ namespace OutbreakCommander.Networking
             }
 
             SyncUnitsClientRpc(ms.ToArray());
+            BroadcastShots(sim);
         }
 
         [Rpc(SendTo.NotServer)]
@@ -159,6 +161,7 @@ namespace OutbreakCommander.Networking
                 existing.ApplyNetworkState(pos, yaw, hp, maxHp, shield, maxShield, buildProg, constructed, upgrading, paused, repeat, tier, missiles, shieldsPowered);
                 existing.ReadNetworkOrders(br);
                 existing.AutoBuildInterceptors = (flags & (1 << 5)) != 0;
+                existing.SetPlanned((flags & (1 << 6)) != 0);
             }
 
             for (int i = sim.Units.Count - 1; i >= 0; i--)
@@ -173,6 +176,56 @@ namespace OutbreakCommander.Networking
                 sim.Units[i]?.ResolveNetworkOrderRefs(_findUnit ??= sim.FindUnitById, _findReclaim ??= p => sim.FindNearestReclaimable(p, 3f));
 
             sim.SelectClientCommanderIfPending();
+        }
+
+        /// <summary>Gesammelte Schüsse an die Clients (nur fürs Aussehen, Schaden rechnet der Host).</summary>
+        private void BroadcastShots(MatchSimulation sim)
+        {
+            var shots = sim.PendingShotEvents;
+            if (shots.Count == 0) return;
+            using var ms = new MemoryStream(shots.Count * 20 + 2);
+            using var bw = new BinaryWriter(ms);
+            bw.Write((ushort)shots.Count);
+            for (int i = 0; i < shots.Count; i++)
+            {
+                var s = shots[i];
+                bw.Write(s.ShooterId);
+                bw.Write(s.Impact.x);
+                bw.Write(s.Impact.y);
+                bw.Write(s.Impact.z);
+                bw.Write((byte)s.Kind);
+                bw.Write((ushort)Mathf.Clamp(Mathf.RoundToInt(s.Flight * 1000f), 0, 65535));
+                bw.Write(s.Hit);
+            }
+            shots.Clear();
+            SyncShotsClientRpc(ms.ToArray());
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void SyncShotsClientRpc(byte[] payload)
+        {
+            var sim = MatchSimulation.Instance;
+            var vfx = ProjectileVfx.Instance;
+            if (sim == null || vfx == null || payload == null || payload.Length < 2) return;
+            using var ms = new MemoryStream(payload);
+            using var br = new BinaryReader(ms);
+            int n = br.ReadUInt16();
+            int sounds = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int shooterId = br.ReadInt32();
+                var impact = new Vector3(br.ReadSingle(), br.ReadSingle(), br.ReadSingle());
+                var kind = (WeaponKind)br.ReadByte();
+                float flight = br.ReadUInt16() / 1000f;
+                bool hit = br.ReadBoolean();
+
+                var shooter = sim.FindUnitById(shooterId);
+                if (shooter == null) continue;
+                shooter.AimAndRecordFire(impact);
+                Color? tint = kind == WeaponKind.Overcharge || shooter.Stats.IsExperimental ? shooter.Faction.AccentColor : (Color?)null;
+                vfx.Spawn(kind, shooter.GetMuzzlePosition(), impact, flight, hit, tint);
+                if (sounds++ < 6) SynthAudioManager.Instance?.PlayShot(shooter.Stats.TechTier >= 3 || kind == WeaponKind.Artillery);
+            }
         }
 
         private void BroadcastEconomiesSnapshot()

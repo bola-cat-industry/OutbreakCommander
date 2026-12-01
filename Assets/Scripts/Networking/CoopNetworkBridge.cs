@@ -54,6 +54,7 @@ namespace OutbreakCommander.Networking
         public static CoopNetworkBridge Instance { get; private set; }
 
         public readonly NetworkVariable<int> NetMatchPhase = new NetworkVariable<int>(0);
+        public readonly NetworkVariable<int> NetDifficulty = new NetworkVariable<int>((int)Difficulty.Normal);
         public readonly NetworkVariable<int> NetOutbreakRegionIndex = new NetworkVariable<int>(4);
         public readonly NetworkVariable<float> NetMatchElapsed = new NetworkVariable<float>(0f);
         public readonly NetworkVariable<int> NetZombiesKilled = new NetworkVariable<int>(0);
@@ -79,7 +80,8 @@ namespace OutbreakCommander.Networking
             if (MatchSimulation.Instance != null)
             {
                 MatchSimulation.Instance.NetworkCommandSubmitted += HandleLocalNetworkCommand;
-                MatchSimulation.Instance.MilestoneAnnouncement += HandleServerMilestone;
+                MatchSimulation.Instance.GlobalNotice += HandleServerGlobalNotice;
+                MatchSimulation.Instance.RemotePlayerNotice += HandleServerPlayerNotice;
             }
 
             if (GameLoop.Instance != null)
@@ -89,6 +91,7 @@ namespace OutbreakCommander.Networking
             {
                 MatchSimulation.Instance.IsNetworkClientOnly = false;
                 NetMatchPhase.Value = 0;
+                NetDifficulty.Value = (int)DifficultySettings.Selected;
                 LobbySlots.Clear();
                 AddSlotForClient(NetworkManager.Singleton.LocalClientId, (byte)FactionDefinitions.SelectedFaction, isHost: true);
 
@@ -108,7 +111,8 @@ namespace OutbreakCommander.Networking
             if (MatchSimulation.Instance != null)
             {
                 MatchSimulation.Instance.NetworkCommandSubmitted -= HandleLocalNetworkCommand;
-                MatchSimulation.Instance.MilestoneAnnouncement -= HandleServerMilestone;
+                MatchSimulation.Instance.GlobalNotice -= HandleServerGlobalNotice;
+                MatchSimulation.Instance.RemotePlayerNotice -= HandleServerPlayerNotice;
                 MatchSimulation.Instance.IsNetworkClientOnly = false;
             }
             if (GameLoop.Instance != null)

@@ -21,6 +21,8 @@ namespace OutbreakCommander.Gameplay
             LocalPlayerId = 0;
             ActivePlayerCount = 1;
             for (int i = 0; i < MaxCoopPlayers; i++) PlayerFactions[i] = factionId;
+            UnitActor.ShowTeamColors = false;
+            UnitActor.LocalViewerId = 0;
             FactionDefinitions.SelectedFaction = factionId;
             PlayerStartSpots[0] = StartLocations.Clamp(StartLocations.SelectedIndex);
 
@@ -43,7 +45,7 @@ namespace OutbreakCommander.Gameplay
             RtsPlayerController.Instance?.SelectCommander();
 
             CommanderRadioQuote?.Invoke(LocalFaction.DeployQuote);
-            MilestoneAnnouncement?.Invoke($"BREED-AUSBRUCH AUF {OutbreakIslandName.ToUpper()} — Baue T1 Masse, Energie & Fabrik mit deinem ACU!", Palette.HiveCore);
+            Notice?.Invoke($"BREED-AUSBRUCH AUF {OutbreakIslandName.ToUpper()} — Baue T1 Masse, Energie & Fabrik mit deinem ACU!", Palette.HiveCore);
         }
 
         public void ConfigureCoopMatch(int localPlayerId, int playerCount, FactionId[] factions, int[] startSpots, int outbreakRegionIndex, bool isClientOnly)
@@ -51,6 +53,8 @@ namespace OutbreakCommander.Gameplay
             IsNetworkClientOnly = isClientOnly;
             LocalPlayerId = Mathf.Clamp(localPlayerId, 0, MaxCoopPlayers - 1);
             ActivePlayerCount = Mathf.Clamp(playerCount, 1, MaxCoopPlayers);
+            UnitActor.ShowTeamColors = ActivePlayerCount > 1;
+            UnitActor.LocalViewerId = LocalPlayerId;
             for (int i = 0; i < MaxCoopPlayers; i++)
             {
                 PlayerFactions[i] = (factions != null && i < factions.Length) ? factions[i] : FactionId.Directorate;
@@ -84,7 +88,7 @@ namespace OutbreakCommander.Gameplay
             StrategicCameraController.Instance?.FocusOn(PlayerSpawnPoint, 68f);
 
             CommanderRadioQuote?.Invoke(LocalFaction.DeployQuote);
-            MilestoneAnnouncement?.Invoke($"KOOP-EINSATZ ({ActivePlayerCount} COMMANDER) AUF {OutbreakIslandName.ToUpper()}!", LocalFaction.AccentColor);
+            Notice?.Invoke($"KOOP-EINSATZ ({ActivePlayerCount} COMMANDER) AUF {OutbreakIslandName.ToUpper()}!", LocalFaction.AccentColor);
         }
 
         private void ClearAllPlayerUnits()

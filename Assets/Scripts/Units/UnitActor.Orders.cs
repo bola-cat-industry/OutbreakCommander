@@ -14,6 +14,7 @@ namespace OutbreakCommander.Units
     {
         public void IssueMove(Vector3 target, bool queueShift, bool attackMove = false)
         {
+            _walkingToBuildSite = false;
             if (Stats.IsBuilding)
             {
                 if (IsFactory) RallyPoint = target;

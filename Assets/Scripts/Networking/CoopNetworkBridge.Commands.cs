@@ -54,16 +54,39 @@ namespace OutbreakCommander.Networking
             });
         }
 
-        private void HandleServerMilestone(string msg, Color col)
+        // Breed-Evolutionen kommen über den Welt-Snapshot und lösen das Banner auf jedem Client selbst aus.
+        // Hier nur die kleinen Hinweise: an alle bzw. gezielt an den Spieler, der einen Befehl gegeben hat.
+        private void HandleServerGlobalNotice(string msg, Color col)
         {
             if (!IsServer || !IsSpawned) return;
-            BroadcastMilestoneClientRpc(msg, col.r, col.g, col.b, col.a);
+            NoticeClientRpc(msg, col.r, col.g, col.b);
+        }
+
+        private void HandleServerPlayerNotice(int playerId, string msg, Color col)
+        {
+            if (!IsServer || !IsSpawned) return;
+            for (int i = 0; i < LobbySlots.Count; i++)
+            {
+                if (LobbySlots[i].PlayerId != playerId) continue;
+                ulong clientId = LobbySlots[i].ClientId;
+                if (clientId == NetworkManager.Singleton.LocalClientId) return;
+                PlayerNoticeClientRpc(msg, col.r, col.g, col.b, RpcTarget.Single(clientId, RpcTargetUse.Temp));
+                return;
+            }
         }
 
         [Rpc(SendTo.NotServer)]
-        private void BroadcastMilestoneClientRpc(string msg, float r, float g, float b, float a)
+        private void NoticeClientRpc(string msg, float r, float g, float b)
         {
-            MatchSimulation.Instance?.TriggerExternalMilestone(msg, new Color(r, g, b, a));
+            Debug.Log($"[Multiplayer] Hinweis (alle): {msg}");
+            MatchSimulation.Instance?.ShowReceivedNotice(msg, new Color(r, g, b));
+        }
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void PlayerNoticeClientRpc(string msg, float r, float g, float b, RpcParams rpcParams)
+        {
+            Debug.Log($"[Multiplayer] Hinweis (persönlich): {msg}");
+            MatchSimulation.Instance?.ShowReceivedNotice(msg, new Color(r, g, b));
         }
 
         private void HandleServerGameStateChanged(GameState state)
