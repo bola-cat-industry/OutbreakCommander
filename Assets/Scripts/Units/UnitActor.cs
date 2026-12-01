@@ -848,7 +848,7 @@ namespace OutbreakCommander.Units
         private void UpdateBuildScale()
         {
             if (_modelRoot == null) return;
-            float yScale = Mathf.Lerp(0.18f, 1f, BuildProgress);
+            float yScale = IsPlanned ? 1f : Mathf.Lerp(0.18f, 1f, BuildProgress);
             _modelRoot.localScale = new Vector3(1f, yScale, 1f);
         }
 

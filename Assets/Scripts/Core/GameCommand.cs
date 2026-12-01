@@ -35,7 +35,8 @@ namespace OutbreakCommander.Core
         ReclaimArea,
         LaunchTactical,
         ShareResources,
-        GiveUnits
+        GiveUnits,
+        CancelAllBuildOrders
     }
 
     public enum AcuUpgradeType

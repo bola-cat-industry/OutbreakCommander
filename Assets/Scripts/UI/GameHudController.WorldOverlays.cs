@@ -49,7 +49,7 @@ namespace OutbreakCommander.UI
             for (int i = 0; i < sim.Units.Count && used < _worldBars.Count; i++)
             {
                 var u = sim.Units[i];
-                if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId) continue;
+                if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId || u.IsPlanned) continue;
                 if (!u.TryGetActiveProgress(eff, out float ratio, out string lbl, out float secs)) continue;
 
                 Vector3 worldPos = u.transform.position + Vector3.up * (u.Stats.IsBuilding ? 6.5f : 5.2f);

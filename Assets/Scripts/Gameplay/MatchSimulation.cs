@@ -277,6 +277,7 @@ namespace OutbreakCommander.Gameplay
             TickBreed(dt);
             TickSurprises(dt);
             TickTactical(dt);
+            TickOrphanPlans(dt);
             HordeManager?.TickHorde(dt, MapGrid, EvolutionManager, Hives, Units, Districts);
             CivilianCrowd?.TickCitizens(dt, MapGrid, HordeManager?.ActiveZombies, Units, HordeManager, EvolutionManager);
             StrategicMissileManager.Instance?.TickStrategicMissiles(dt, this);

@@ -42,6 +42,7 @@ namespace OutbreakCommander.Gameplay
                 case CommandType.ToggleRepeatProduction: ForEachOwnedUnit(cmd, u => { if (u.IsFactory) u.RepeatProduction = !u.RepeatProduction; }); break;
                 case CommandType.ToggleAutoInterceptors: ForEachOwnedUnit(cmd, u => { if (u.IsAntiNuke || u.IsTacticalLauncher) u.AutoBuildInterceptors = !u.AutoBuildInterceptors; }); break;
                 case CommandType.CancelBuildOrder: ForEachOwnedUnit(cmd, u => u.CancelBuildOrderAtIndex(cmd.ParamInt)); break;
+                case CommandType.CancelAllBuildOrders: ExecuteCancelAllBuildOrders(cmd); break;
                 case CommandType.CancelProduction: ForEachOwnedUnit(cmd, u => u.CancelProductionAtIndex(cmd.ParamInt)); break;
                 case CommandType.LaunchTactical: ExecuteLaunchTacticalCommand(cmd); break;
                 case CommandType.ShareResources: ExecuteShareResources(cmd); break;

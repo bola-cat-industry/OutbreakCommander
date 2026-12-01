@@ -84,6 +84,13 @@ namespace OutbreakCommander.Gameplay
             SubmitForUnit(CommandType.CancelBuildOrder, builder, index);
         }
 
+        /// <summary>Alle geplanten/nicht begonnenen Bauaufträge der ausgewählten Techniker auf einmal verwerfen.</summary>
+        public void CancelAllBuildOrdersOfSelection()
+        {
+            SubmitForSelection(CommandType.CancelAllBuildOrders);
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
         public void CancelProduction(UnitActor factory, int index)
         {
             SubmitForUnit(CommandType.CancelProduction, factory, index);

@@ -477,6 +477,24 @@ namespace OutbreakCommander.UI
 
                     _queueChips.Add(chip.gameObject);
                 }
+
+                if (shownCount > 0)
+                {
+                    // Alles auf einmal verwerfen (geplante Gebäude verschwinden, angefangene bleiben als Gerüst)
+                    var all = CreateButton(_queueStripRoot, "BQCancelAll", "ALLE ABBRECHEN", Palette.UiDanger, Palette.UiTextLight,
+                        () => { RtsPlayerController.Instance?.CancelAllBuildOrdersOfSelection(); _lastQueueSig = string.Empty; });
+                    var ar = all.GetComponent<RectTransform>();
+                    ar.anchorMin = new Vector2(1f, 0.5f);
+                    ar.anchorMax = new Vector2(1f, 0.5f);
+                    ar.pivot = new Vector2(1f, 0.5f);
+                    ar.anchoredPosition = new Vector2(-shownCount * 32f - 4f, 0f);
+                    ar.sizeDelta = new Vector2(118f, 26f);
+                    var lbl = all.GetComponentInChildren<UnityEngine.UI.Text>();
+                    if (lbl != null) lbl.fontSize = Mathf.Min(lbl.fontSize, 11);
+                    var tlbl = all.GetComponentInChildren<TMPro.TMP_Text>();
+                    if (tlbl != null) tlbl.fontSize = Mathf.Min(tlbl.fontSize, 11f);
+                    _queueChips.Add(all.gameObject);
+                }
                 return;
             }
 

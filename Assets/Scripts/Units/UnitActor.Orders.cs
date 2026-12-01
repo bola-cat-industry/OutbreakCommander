@@ -80,6 +80,32 @@ namespace OutbreakCommander.Units
             _currentMoveTarget = null;
         }
 
+        /// <summary>
+        /// Alle Bauaufträge dieses Technikers verwerfen: geplante und noch nicht begonnene Baupläne verschwinden,
+        /// angefangene Gebäude bleiben als Gerüst stehen (können weitergebaut oder recycelt werden).
+        /// </summary>
+        public int CancelAllBuildOrders()
+        {
+            int removed = 0;
+            if (BuildAssistTarget != null && BuildAssistTarget.IsAlive && !BuildAssistTarget.IsConstructed)
+            {
+                bool wasAlive = BuildAssistTarget.IsAlive;
+                BuildAssistTarget.AbortUnstartedBlueprint();
+                if (wasAlive && !BuildAssistTarget.IsAlive) removed++;
+            }
+            foreach (var q in BuildQueue)
+            {
+                if (q == null || !q.IsAlive || q.IsConstructed) continue;
+                q.AbortUnstartedBlueprint();
+                if (!q.IsAlive) removed++;
+            }
+            BuildQueue.Clear();
+            BuildAssistTarget = null;
+            _assistWasBlueprint = false;
+            if (_nanoBeam != null) _nanoBeam.enabled = false;
+            return removed;
+        }
+
         public void AbortUnstartedBlueprint()
         {
             if (IsConstructed || BuildProgress > 0.12f) return;
