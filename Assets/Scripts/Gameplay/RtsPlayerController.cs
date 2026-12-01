@@ -187,6 +187,19 @@ namespace OutbreakCommander.Gameplay
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
+        public void ScuttleSelectedUnits()
+        {
+            if (SelectedUnits.Count == 0) return;
+            bool anyScuttleable = SelectedUnits.Exists(u => u != null && u.IsAlive && u.Archetype != UnitArchetype.Commander);
+            if (!anyScuttleable) return;
+            MatchSimulation.Instance?.CommandBus.Submit(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.ScuttleUnit,
+                TargetIds = GetSelectedIds()
+            });
+        }
+
         public void CancelModes()
         {
             PendingBuildArchetype = null;
@@ -489,6 +502,9 @@ namespace OutbreakCommander.Gameplay
             }
             if (kb.uKey.wasPressedThisFrame) UpgradeSelectedStructures();
             if (kb.bKey.wasPressedThisFrame && SelectedBridge != null) ToggleSelectedBridge();
+            if ((kb.deleteKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame)
+                && SelectedUnits.Exists(u => u != null && u.IsAlive && u.Archetype != UnitArchetype.Commander))
+                ScuttleSelectedUnits();
 
             // Control Groups: Ctrl/Cmd + 1..9 saves group; pressing 1..9 recalls group if assigned (else builder build hotkey!)
             Key[] digitKeys = { kb.digit1Key.keyCode, kb.digit2Key.keyCode, kb.digit3Key.keyCode, kb.digit4Key.keyCode, kb.digit5Key.keyCode, kb.digit6Key.keyCode, kb.digit7Key.keyCode, kb.digit8Key.keyCode, kb.digit9Key.keyCode };
@@ -873,6 +889,9 @@ namespace OutbreakCommander.Gameplay
                 if (!stats.IsAir && !stats.IsNaval && !sim.MapGrid.IsWalkableGround(snapPos, amphibious: stats.IsAmphibious))
                     valid = false;
             }
+
+            if (valid && sim != null && sim.IsBuildFootprintBlocked(snapPos, stats.Radius))
+                valid = false;
 
             _placementGhost.SetActive(true);
             _placementGhost.transform.position = snapPos + Vector3.up * 1.4f;

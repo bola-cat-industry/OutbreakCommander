@@ -526,7 +526,25 @@ namespace OutbreakCommander.Gameplay
                 case CommandType.EvacuateDistrict: ExecuteEvacuateDistrict(cmd.ParamInt); break;
                 case CommandType.BuildMissile: ExecuteBuildMissileCommand(cmd); break;
                 case CommandType.LaunchNuke: ExecuteLaunchNukeCommand(cmd); break;
+                case CommandType.ScuttleUnit: ExecuteScuttleCommand(cmd); break;
             }
+        }
+
+        private void ExecuteScuttleCommand(GameCommand cmd)
+        {
+            if (cmd.TargetIds == null || cmd.TargetIds.Length == 0) return;
+            int scuttled = 0;
+            float totalReclaim = 0f;
+            for (int i = 0; i < cmd.TargetIds.Length; i++)
+            {
+                var u = FindUnitById(cmd.TargetIds[i]);
+                if (u == null || !u.IsAlive || u.Archetype == UnitArchetype.Commander) continue;
+                totalReclaim += Mathf.Round(u.InvestedMassEstimate * 0.60f);
+                u.Scuttle();
+                scuttled++;
+            }
+            if (scuttled > 0)
+                MilestoneAnnouncement?.Invoke($"Abgerissen — {totalReclaim:0} Masse (60%) als Trümmer bergbar (Reclaim)!", Palette.AlloyAccent);
         }
 
         private void ExecuteBuildMissileCommand(GameCommand cmd)
@@ -648,6 +666,14 @@ namespace OutbreakCommander.Gameplay
             else if (!stats.IsAir && !stats.IsNaval && !MapGrid.IsWalkableGround(buildPos, amphibious: stats.IsAmphibious))
             {
                 MilestoneAnnouncement?.Invoke("Dieses Gebäude kann nur auf festem Land gebaut werden!", Palette.UiWarning);
+                return;
+            }
+
+            if (IsBuildFootprintBlocked(buildPos, stats.Radius))
+            {
+                if (deposit != null) deposit.IsClaimed = false;
+                if (!cmd.QueueShift)
+                    MilestoneAnnouncement?.Invoke("Bauplatz blockiert — Gebäude dürfen nicht aufeinander gebaut werden!", Palette.UiWarning);
                 return;
             }
 
@@ -902,6 +928,37 @@ namespace OutbreakCommander.Gameplay
             for (int i = 0; i < Units.Count; i++)
                 if (Units[i] != null && Units[i].UnitId == id) return Units[i];
             return null;
+        }
+
+        public bool IsBuildFootprintBlocked(Vector3 buildPos, float radius)
+        {
+            for (int i = 0; i < Units.Count; i++)
+            {
+                var u = Units[i];
+                if (u == null || !u.IsAlive || !u.Stats.IsBuilding) continue;
+                float limit = radius + u.Stats.Radius - 0.15f;
+                if (Mathf.Abs(buildPos.x - u.transform.position.x) < limit && Mathf.Abs(buildPos.z - u.transform.position.z) < limit)
+                    return true;
+            }
+
+            Vector2 posXZ = new Vector2(buildPos.x, buildPos.z);
+            for (int i = 0; i < Districts.Count; i++)
+            {
+                var d = Districts[i];
+                if (d == null) continue;
+                if (Vector2.Distance(posXZ, new Vector2(d.transform.position.x, d.transform.position.z)) < radius + 8.5f)
+                    return true;
+            }
+
+            for (int i = 0; i < Hives.Count; i++)
+            {
+                var h = Hives[i];
+                if (h == null || !h.IsAlive) continue;
+                if (Vector2.Distance(posXZ, new Vector2(h.transform.position.x, h.transform.position.z)) < radius + 7.5f)
+                    return true;
+            }
+
+            return false;
         }
 
         public AlloyDeposit FindNearestUnclaimedDeposit(Vector3 pos, float maxDist)

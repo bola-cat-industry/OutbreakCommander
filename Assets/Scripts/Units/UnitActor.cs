@@ -682,6 +682,36 @@ namespace OutbreakCommander.Units
 
         public float EffectiveMoveSpeed => Stats.MoveSpeed * Faction.MoveSpeedMultiplier;
 
+        private bool _destructionHandled;
+
+        public float InvestedMassEstimate
+        {
+            get
+            {
+                float m = Stats.AlloyCost * Mathf.Clamp01(BuildProgress);
+                if (UpgradeTier >= 2)
+                {
+                    if (Archetype == UnitArchetype.AlloyExtractor)
+                        m += UpgradeTier >= 3 ? (450f + 2200f) : 450f;
+                    else if (IsFactory)
+                        m += UpgradeTier >= 3 ? (650f + 2400f) : 650f;
+                    else
+                        m += UpgradeTier >= 3 ? (360f + 1100f) : 360f;
+                }
+                if (IsUpgrading)
+                    m += UpgradeMassCost * Mathf.Clamp01(UpgradeProgress);
+                return m;
+            }
+        }
+
+        public void Scuttle()
+        {
+            if (!IsAlive || Archetype == UnitArchetype.Commander) return;
+            CurrentHp = 0f;
+            UpdateHealthBar();
+            HandleDestruction();
+        }
+
         public void TakeDamage(float dmg)
         {
             if (!IsAlive || dmg <= 0f) return;
@@ -717,13 +747,62 @@ namespace OutbreakCommander.Units
             UpdateHealthBar();
 
             if (CurrentHp <= 0f)
+                HandleDestruction();
+        }
+
+        private void HandleDestruction()
+        {
+            if (_destructionHandled) return;
+            _destructionHandled = true;
+
+            if (ClaimedDeposit != null) ClaimedDeposit.IsClaimed = false;
+
+            float invested = InvestedMassEstimate;
+            if (Archetype != UnitArchetype.Commander && invested >= 10f && OutbreakCommander.Gameplay.MatchSimulation.Instance != null)
             {
-                if (ClaimedDeposit != null) ClaimedDeposit.IsClaimed = false;
-                CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 1.5f, Palette.AlloyAccent, 18, 11f, 1.1f);
-                SynthAudioManager.Instance?.PlayExplosion(Archetype == UnitArchetype.Commander || Stats.IsExperimental ? 1f : 0.45f);
-                if (Archetype == UnitArchetype.Commander || Stats.IsExperimental)
-                    StrategicCameraController.Instance?.TriggerShake(1.8f);
+                float reclaimMass = Mathf.Round(invested * 0.60f);
+                SpawnUnitWreckage(transform.position, Stats.Radius, reclaimMass);
             }
+
+            CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 1.5f, Palette.AlloyAccent, 18, 11f, 1.1f);
+            SynthAudioManager.Instance?.PlayExplosion(Archetype == UnitArchetype.Commander || Stats.IsExperimental ? 1f : 0.45f);
+            if (Archetype == UnitArchetype.Commander || Stats.IsExperimental)
+                StrategicCameraController.Instance?.TriggerShake(1.8f);
+        }
+
+        private static void SpawnUnitWreckage(Vector3 pos, float unitRadius, float reclaimMass)
+        {
+            var sim = OutbreakCommander.Gameplay.MatchSimulation.Instance;
+            if (sim == null || reclaimMass < 1f) return;
+
+            var root = new GameObject($"Wreckage_{reclaimMass:0}M");
+            float s = Mathf.Clamp(unitRadius * 0.85f, 1.1f, 3.6f);
+            float groundY = sim.MapGrid.SampleSurfaceY(pos, sim.MapGrid.IsNavigableWater(pos));
+            root.transform.position = new Vector3(pos.x, groundY + 0.45f, pos.z);
+            root.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+
+            var wreckMat = MaterialLibrary.GetLit("BuildingWreckMat", Palette.Hex("#4B5361"), 0.35f, 0.5f, Palette.AlloyAccent, 0.35f);
+
+            var baseSlab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(baseSlab.GetComponent<Collider>());
+            baseSlab.transform.SetParent(root.transform, false);
+            baseSlab.transform.localScale = new Vector3(s * 1.35f, s * 0.42f, s * 1.15f);
+            baseSlab.GetComponent<Renderer>().sharedMaterial = wreckMat;
+
+            var shard = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(shard.GetComponent<Collider>());
+            shard.transform.SetParent(root.transform, false);
+            shard.transform.localPosition = new Vector3(s * 0.18f, s * 0.28f, -s * 0.1f);
+            shard.transform.localRotation = Quaternion.Euler(18f, 28f, -14f);
+            shard.transform.localScale = new Vector3(s * 0.72f, s * 0.52f, s * 0.88f);
+            shard.GetComponent<Renderer>().sharedMaterial = wreckMat;
+
+            var col = root.AddComponent<BoxCollider>();
+            col.size = new Vector3(s * 1.4f, s * 0.8f, s * 1.2f);
+
+            var prop = root.AddComponent<ReclaimableProp>();
+            prop.Initialize(ReclaimKind.Wreckage, reclaimMass, 0f);
+            sim.Reclaimables.Add(prop);
         }
 
         public void ApplyEmpDisruption(float seconds)

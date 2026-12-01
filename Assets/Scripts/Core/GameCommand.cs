@@ -19,7 +19,8 @@ namespace OutbreakCommander.Core
         CommanderOvercharge,
         EvacuateDistrict,
         BuildMissile,
-        LaunchNuke
+        LaunchNuke,
+        ScuttleUnit
     }
 
     public enum AcuUpgradeType
