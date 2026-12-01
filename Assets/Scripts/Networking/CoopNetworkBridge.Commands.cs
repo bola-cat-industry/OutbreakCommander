@@ -75,6 +75,43 @@ namespace OutbreakCommander.Networking
             }
         }
 
+        private void HandleServerBanner(string msg, Color col)
+        {
+            if (!IsServer || !IsSpawned) return;
+            BannerClientRpc(msg, col.r, col.g, col.b);
+        }
+
+        private void HandleServerVoice(string voiceId)
+        {
+            if (!IsServer || !IsSpawned) return;
+            VoiceClientRpc(voiceId);
+        }
+
+        private void HandleServerMissile(StrategicMissile m)
+        {
+            if (!IsServer || !IsSpawned) return;
+            byte kind = m.IsBreedNuke ? (byte)1 : (m.IsBreedInterceptor ? (byte)3 : (m.IsInterceptor ? (byte)2 : (byte)0));
+            MissileClientRpc(m.Id, kind, m.StartPos, m.TargetPos, m.FlightDuration, m.ApexHeight, m.InterceptTargetId);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void BannerClientRpc(string msg, float r, float g, float b)
+        {
+            MatchSimulation.Instance?.ShowReceivedBanner(msg, new Color(r, g, b));
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void VoiceClientRpc(string voiceId)
+        {
+            SynthAudioManager.Instance?.PlayVoice(voiceId);
+        }
+
+        [Rpc(SendTo.NotServer)]
+        private void MissileClientRpc(int id, byte kind, Vector3 start, Vector3 target, float flight, float apex, int interceptTargetId)
+        {
+            StrategicMissileManager.Instance?.SpawnRemoteMissile(id, kind, start, target, flight, apex, interceptTargetId);
+        }
+
         [Rpc(SendTo.NotServer)]
         private void NoticeClientRpc(string msg, float r, float g, float b)
         {

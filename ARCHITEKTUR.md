@@ -55,6 +55,11 @@ Wo was liegt in `Assets/Scripts`. Mehrspieler-Details stehen in [NETWORKING.md](
 | Geschosse | `Gameplay/MatchSimulation.Projectiles.cs`, `VFX/ProjectileVfx.cs` | Schaden beim Einschlag (Host), Aussehen auf allen Rechnern |
 | Baupläne | `Units/UnitActor.Ownership.cs` | Plan nur für den Besitzer sichtbar, blockiert niemanden; wird erst Gebäude, wenn ein Techniker anfängt |
 | Städte | `World/CityDistrict.cs`, `MatchSimulation.WorldEvents.cs` | Gefallene Städte stärken die Breed und werden zu kleinen Nestern; 20 s halten ohne Zombies = zurückerobert |
+| Breed-Gebäude | `World/BreedStructure.cs`, `MatchSimulation.Breed.cs` | Brutstätte, Sporen-Flak, Säureturm, Anti-Nuke-Knoten; Bauabstand und Höchstzahl je Schwierigkeit |
+| Bergen | `MatchSimulation.Reclaim.cs`, `UnitActor.Orders.cs` | IDs für Gelände-Objekte/Wracks, Wracks verschwinden nach 4 min, Bereichs-Bergen, Patrouille sammelt mit |
+| Explosionen | `UnitActor.Combat.cs` → `TryGetDeathExplosion` | Kraftwerke, Energiespeicher, Masse-Fabrikatoren explodieren beim Zerstören |
+| Bomber | `UnitActor.AirRuns.cs` | Anflüge mit Wendekreis statt Schweben, Abwurf beim Überflug |
+| Musik & Stimme | `Audio/MusicLibrary.cs`, `SynthAudioManager.Music.cs`, `Resources/Audio/Voice/` | 4 Stücke mit Überblendung; Sprachansagen (macOS-Stimme „Anna“) |
 | Niederlage | `MatchSimulation.WorldEvents.cs` → `CheckEndConditions` | erst wenn alle ACUs zerstört sind |
 | Meldungen | `MatchSimulation.cs` | Banner nur für Breed-Evolution; `Notice` (lokal), `AnnounceToAll`, `NotifyPlayer` (nur der betroffene Spieler) |
 

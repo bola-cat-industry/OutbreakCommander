@@ -75,6 +75,14 @@ namespace OutbreakCommander.VFX
         public void Spawn(WeaponKind kind, Vector3 from, Vector3 to, float duration, bool hit, Color? overrideColor = null)
         {
             SpawnedTotal++;
+            if (kind == WeaponKind.Explosion)
+            {
+                // Gebäude-Explosion (vom Host gemeldet): duration trägt Radius / 10
+                float radius = duration * 10f;
+                CombatVfxManager.Instance?.SpawnBridgeExplosion(to);
+                CombatVfxManager.Instance?.SpawnBurst(to + Vector3.up * 2f, WeaponProfiles.Get(kind).Color, Mathf.RoundToInt(10 + radius), radius * 1.4f, 1.2f + radius * 0.04f);
+                return;
+            }
             var p = WeaponProfiles.Get(kind);
             Color c = overrideColor ?? p.Color;
 

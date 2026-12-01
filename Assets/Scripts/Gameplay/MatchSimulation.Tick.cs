@@ -192,6 +192,7 @@ namespace OutbreakCommander.Gameplay
                 float energyDiscount = 0f;
                 float massDiscount = 0f;
                 int turretPowerNeighbors = 0;
+                float artilleryPower = 0f;
 
                 for (int j = 0; j < Units.Count; j++)
                 {
@@ -231,13 +232,22 @@ namespace OutbreakCommander.Gameplay
                     }
 
                     // 5. Power Generators around Defense Turrets -> +10% fire rate each (max +40%)
-                    if (u.IsDefenseTurret && o.IsPowerGenerator)
+                    if (u.IsDefenseTurret && !u.IsArtilleryStructure && o.IsPowerGenerator)
                         turretPowerNeighbors++;
+
+                    // 5b. Artillerie: Feuerrate je nach Kraftwerk daneben (T1 +15 %, T2 +30 %, T3 +60 %, Speicher +8 %), max. +120 %
+                    if (u.IsArtilleryStructure && o.PlayerId == u.PlayerId)
+                    {
+                        if (o.Archetype == UnitArchetype.PowerGenerator) artilleryPower += 0.15f;
+                        else if (o.Archetype == UnitArchetype.PowerGeneratorT2) artilleryPower += 0.30f;
+                        else if (o.Archetype == UnitArchetype.PowerGeneratorT3 || o.Archetype == UnitArchetype.SolarParagonCore) artilleryPower += 0.60f;
+                        else if (o.Archetype == UnitArchetype.EnergyStorage) artilleryPower += 0.08f;
+                    }
                 }
 
                 // 6. Omni-Sensor-Array within 90m gives +10% fire rate coordination bonus to turrets/artillery
                 float omniBonus = 0f;
-                if (u.IsDefenseTurret)
+                if (u.IsDefenseTurret || u.IsArtilleryStructure)
                 {
                     for (int k = 0; k < Units.Count; k++)
                     {
@@ -258,7 +268,9 @@ namespace OutbreakCommander.Gameplay
                 u.AdjacentEnergyStorages = adjEnergyStorages;
                 u.EnergyDrainDiscount = Mathf.Clamp(1f - energyDiscount, 0.50f, 1f);
                 u.MassDrainDiscount = Mathf.Clamp(1f - massDiscount, 0.625f, 1f);
-                u.FireRateAdjacencyBonus = Mathf.Clamp(1f + turretPowerNeighbors * 0.10f + omniBonus, 1f, 1.50f);
+                u.FireRateAdjacencyBonus = u.IsArtilleryStructure
+                    ? Mathf.Clamp(1f + artilleryPower + omniBonus, 1f, 2.2f)
+                    : Mathf.Clamp(1f + turretPowerNeighbors * 0.10f + omniBonus, 1f, 1.50f);
             }
         }
 
@@ -332,23 +344,30 @@ namespace OutbreakCommander.Gameplay
         private void TryUnitFire(UnitActor u)
         {
             float range = u.EffectiveAttackRange;
+            // Bomber werfen nur ab, wenn das Ziel fast direkt unter ihnen ist (Überflug)
+            if (u.IsBomberAircraft) range = UnitActor.BombDropRadius;
             var mask = UnitDefinitions.GetTargetMask(u.Archetype);
             var zombieTarget = HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid);
             OriginHive hiveTarget = (zombieTarget == null && (mask & WeaponTargetMask.Ground) != 0)
                 ? FindNearestHive(u.transform.position, range + 6f) : null;
 
-            if (zombieTarget == null && hiveTarget == null) return;
+            BreedStructure structureTarget = (zombieTarget == null && hiveTarget == null && (mask & WeaponTargetMask.Ground) != 0)
+                ? FindNearestBreedStructure(u.transform.position, range + 4f) : null;
+            if (zombieTarget == null && hiveTarget == null && structureTarget == null) return;
             int pid = Mathf.Clamp(u.PlayerId, 0, MaxCoopPlayers - 1);
             var eco = Economies[pid];
             var fac = GetPlayerFaction(pid);
             if (u.Stats.ShotEnergyCost > 0f && !eco.TrySpendInstant(u.Stats.ShotEnergyCost, 0f))
                 return;
 
-            Vector3 targetPos = zombieTarget != null ? zombieTarget.Position + Vector3.up * 1.1f : hiveTarget.transform.position + Vector3.up * 3.5f;
+            Vector3 targetPos = zombieTarget != null ? zombieTarget.Position + Vector3.up * 1.1f
+                : hiveTarget != null ? hiveTarget.transform.position + Vector3.up * 3.5f
+                : structureTarget.transform.position + Vector3.up * 3f;
             u.AimAndRecordFire(targetPos);
 
             // Geschoss mit Flugzeit und Trefferchance (Schaden beim Einschlag, siehe MatchSimulation.Projectiles)
-            FireProjectile(u, zombieTarget, zombieTarget == null ? hiveTarget : null, targetPos, mask);
+            FireProjectile(u, zombieTarget, zombieTarget == null ? hiveTarget : null, targetPos, mask,
+                zombieTarget == null && hiveTarget == null ? structureTarget : null);
         }
     }
 }

@@ -80,6 +80,15 @@ namespace OutbreakCommander.Gameplay
 
         private void OnDistrictEvacuated(CityDistrict district) => RebuildZombieFlowFields();
 
+        /// <summary>60 s vor einer neuen Breed-Mutation: Banner und Ansage für alle.</summary>
+        private void OnEvolutionWarning(EvolutionInfo next)
+        {
+            bool scanner = HasActiveBioScanner();
+            string what = scanner ? $"{next.Title} — {next.Description}" : "Art unbekannt (Bio-Radar zeigt sie)";
+            BannerToAll($"WARNUNG: NEUE BREED-MUTATION IN 60 s — {what}", Palette.UiWarning);
+            PlayVoiceToAll("breed_warning");
+        }
+
         /// <summary>
         /// Host, jeden Schritt: Rückeroberung gefallener Städte und Stärke der Breed
         /// (je überrannter Stadt + Bonus laut Schwierigkeit, Rückeroberung senkt ihn wieder).
@@ -93,7 +102,8 @@ namespace OutbreakCommander.Gameplay
                 if (d == null || !d.IsFallen) continue;
 
                 Vector3 c = d.transform.position;
-                bool zombies = HordeManager != null && HordeManager.FindNearestZombie(c, CityDistrict.RecaptureRadius) != null;
+                // bis zu 2 versprengte Zombies blockieren die Rückeroberung nicht
+                bool zombies = HordeManager != null && HordeManager.CountZombiesNear(c, CityDistrict.RecaptureRadius) > 2;
                 bool players = false;
                 float r2 = CityDistrict.RecaptureRadius * CityDistrict.RecaptureRadius;
                 for (int u = 0; u < Units.Count && !players; u++)
@@ -125,6 +135,7 @@ namespace OutbreakCommander.Gameplay
                 _ => Palette.EnergyAccent
             };
             MilestoneAnnouncement?.Invoke($"BREED-EVOLUTION: {info.Title} — {info.Description}", col);
+            SynthAudioManager.Instance?.PlayVoice("breed_mutation");
             CommanderRadioQuote?.Invoke(LocalFaction.EvolutionQuote);
         }
 

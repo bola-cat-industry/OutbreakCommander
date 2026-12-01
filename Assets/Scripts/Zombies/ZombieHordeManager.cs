@@ -259,6 +259,7 @@ namespace OutbreakCommander.Zombies
                     {
                         var city = districts[d];
                         if (city == null || !city.IsFallen) continue;
+                        if (city.RecaptureProgress > 0.01f) continue; // Spieler halten die Stadt gerade: kein Nachschub dort
                         for (int k = 0; k < 2; k++)
                         {
                             Vector3 p = city.transform.position + new Vector3(Random.Range(-10f, 10f), 0f, Random.Range(-10f, 10f));
@@ -458,6 +459,20 @@ namespace OutbreakCommander.Zombies
             }
         }
 
+        public int CountZombiesNear(Vector3 center, float radius)
+        {
+            int n = 0;
+            float r2 = radius * radius;
+            for (int i = 0; i < _zombies.Count; i++)
+            {
+                var z = _zombies[i];
+                if (z.Hp <= 0f) continue;
+                float dx = z.Position.x - center.x, dz = z.Position.z - center.z;
+                if (dx * dx + dz * dz <= r2) n++;
+            }
+            return n;
+        }
+
         public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange)
             => FindNearestZombie(origin, maxRange, WeaponTargetMask.All, null);
 
@@ -629,7 +644,8 @@ namespace OutbreakCommander.Zombies
             wreck.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetLit("WreckageMat", Palette.Hex("#5B4E5C"), 0.25f, 0.35f, Palette.ZombieMutant, 0.35f);
             var prop = wreck.AddComponent<ReclaimableProp>();
             prop.Initialize(ReclaimKind.Wreckage, massValue, massValue * 0.4f);
-            sim.Reclaimables.Add(prop);
+            prop.InitialRadius = s;
+            sim.RegisterWreck(prop);
         }
     }
 }

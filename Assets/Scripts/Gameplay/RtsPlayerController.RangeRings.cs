@@ -18,6 +18,7 @@ namespace OutbreakCommander.Gameplay
         private readonly List<LineRenderer> _ringPool = new List<LineRenderer>();
         private readonly HashSet<long> _ringDedup = new HashSet<long>();
         private int _ringsUsed;
+        private readonly HashSet<UnitArchetype> _ringArchetypes = new HashSet<UnitArchetype>();
 
         private static readonly Color RingAttack = new Color(1f, 0.32f, 0.28f, 0.85f);
         private static readonly Color RingBuild = new Color(1f, 0.82f, 0.25f, 0.8f);
@@ -30,12 +31,20 @@ namespace OutbreakCommander.Gameplay
             var sim = MatchSimulation.Instance;
             if (sim != null && sim.MapGrid != null)
             {
+                // Gruppen: nur ein Satz Kreise je Einheitentyp (sonst liegen 20 fast gleiche Kreise übereinander)
+                _ringArchetypes.Clear();
+                bool group = SelectedUnits.Count > 1;
                 for (int i = 0; i < SelectedUnits.Count && _ringsUsed < MaxRings; i++)
                 {
                     var u = SelectedUnits[i];
                     if (u == null || !u.IsAlive) continue;
+                    if (group && !u.Stats.IsBuilding && !_ringArchetypes.Add(u.Archetype)) continue;
                     DrawRangesFor(sim, u.transform.position, u.EffectiveAttackRange, u.CanNanoBeam ? (u.IsEngineeringStation ? 36f : UnitActor.NanoBuildRange) : 0f, u.AreaShieldRadius);
                 }
+
+                // Bergebereich beim Ziehen
+                if (IsReclaimAreaDragging)
+                    DrawRing(sim, ReclaimAreaCenter, ReclaimAreaPreviewRadius, new Color(0.95f, 0.75f, 0.35f, 0.9f));
 
                 // Bau-Geist: Reichweite des Gebäudes, das gerade platziert wird
                 if (PendingBuildArchetype.HasValue && _placementGhost != null && _placementGhost.activeSelf)

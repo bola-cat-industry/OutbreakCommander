@@ -15,6 +15,13 @@ namespace OutbreakCommander.Gameplay
         public bool IsPlayerNuke;
         public bool IsBreedNuke;
         public bool IsInterceptor;
+        /// <summary>Abfangrakete der Breed (gegen Spieler-Nukes).</summary>
+        public bool IsBreedInterceptor;
+        /// <summary>Eindeutige ID (Host vergibt sie, Clients spiegeln die Rakete nur optisch).</summary>
+        public int Id;
+        /// <summary>Client: nur Darstellung, kein Schaden, keine Abfangentscheidung.</summary>
+        public bool VisualOnly;
+        public int InterceptTargetId;
         public Vector3 StartPos;
         public Vector3 TargetPos;
         public float FlightDuration;
@@ -61,9 +68,103 @@ namespace OutbreakCommander.Gameplay
         public Vector3 IncomingImpactPos { get; private set; }
         public float IncomingSecondsRemaining { get; private set; }
 
+        /// <summary>Host: eine Rakete wurde gestartet (Bridge schickt sie an die Clients).</summary>
+        public event System.Action<StrategicMissile> MissileLaunched;
+        public int ActiveMissileCount => _missiles.Count;
+        private int _nextMissileId = 1;
+        private bool _breedNukeWarned;
+
         private void Awake()
         {
             Instance = this;
+        }
+
+        private void AddMissile(StrategicMissile m)
+        {
+            if (m.Id == 0) m.Id = _nextMissileId++;
+            _missiles.Add(m);
+            if (!m.VisualOnly) MissileLaunched?.Invoke(m);
+        }
+
+        /// <summary>Client: vom Host gemeldete Rakete nur optisch nachfliegen lassen.</summary>
+        public void SpawnRemoteMissile(int id, byte kind, Vector3 start, Vector3 target, float flight, float apex, int interceptTargetId)
+        {
+            bool breed = kind == 1, interceptor = kind == 2 || kind == 3, player = kind == 0;
+            Transform vis = breed ? BuildMissileVisual(Palette.HiveCore, Palette.ZombieMutant, scale: 1.7f)
+                : kind == 3 ? BuildMissileVisual(Palette.HiveCore, Palette.ZombieMutant, scale: 0.9f)
+                : interceptor ? BuildMissileVisual(Palette.PlayerPrimary, Palette.CivilianAccent, scale: 0.9f)
+                : BuildMissileVisual(Palette.EnergyAccent, Palette.PlayerPrimary, scale: 1.5f);
+            GameObject marker = interceptor ? null : CreateImpactRing(target, breed ? BreedNukeBlastRadius : PlayerNukeBlastRadius, breed ? Palette.UiDanger : Palette.EnergyAccent);
+            var m = new StrategicMissile
+            {
+                Id = id, VisualOnly = true,
+                IsPlayerNuke = player, IsBreedNuke = breed, IsInterceptor = interceptor,
+                StartPos = start, TargetPos = target, FlightDuration = flight, ApexHeight = apex,
+                InterceptTargetId = interceptTargetId, VisualRoot = vis, ImpactMarker = marker
+            };
+            if (interceptor)
+                m.InterceptTarget = _missiles.Find(x => x.Id == interceptTargetId);
+            _missiles.Add(m);
+            if (interceptor) CombatVfxManager.Instance?.SpawnBurst(start, Palette.PlayerPrimary, 10, 6f, 0.7f);
+        }
+
+        /// <summary>Client: Raketen nur bewegen und beim Ankommen die Explosion zeigen (Schaden rechnet der Host).</summary>
+        public void TickVisualOnly(float dt)
+        {
+            HasIncomingBreedNuke = false;
+            IncomingSecondsRemaining = 0f;
+            for (int i = _missiles.Count - 1; i >= 0; i--)
+            {
+                var m = _missiles[i];
+                if (m.Intercepted) { CleanupMissile(m); _missiles.RemoveAt(i); continue; }
+                m.Elapsed += dt;
+                Vector3 pos = m.CurrentPos;
+                if (m.IsInterceptor && m.InterceptTarget != null)
+                {
+                    m.TargetPos = m.InterceptTarget.CurrentPos;
+                    pos = Vector3.Lerp(m.StartPos, m.TargetPos, Mathf.Clamp01(m.Elapsed / Mathf.Max(0.1f, m.FlightDuration)));
+                    pos.y += Mathf.Sin(Mathf.Clamp01(m.Elapsed / m.FlightDuration) * Mathf.PI) * 18f;
+                }
+                if (m.VisualRoot != null)
+                {
+                    Vector3 dir = pos - m.VisualRoot.position;
+                    m.VisualRoot.position = pos;
+                    if (dir.sqrMagnitude > 0.001f) m.VisualRoot.rotation = Quaternion.LookRotation(dir.normalized, Vector3.up);
+                }
+                if (m.IsBreedNuke)
+                {
+                    HasIncomingBreedNuke = true;
+                    IncomingImpactPos = m.TargetPos;
+                    IncomingSecondsRemaining = Mathf.Max(0f, m.FlightDuration - m.Elapsed);
+                }
+                if (m.Elapsed >= m.FlightDuration)
+                {
+                    PlayArrivalVisuals(m);
+                    CleanupMissile(m);
+                    _missiles.RemoveAt(i);
+                }
+            }
+        }
+
+        private void PlayArrivalVisuals(StrategicMissile m)
+        {
+            if (m.IsInterceptor)
+            {
+                if (m.InterceptTarget != null && !m.InterceptTarget.Intercepted)
+                {
+                    Vector3 blast = m.InterceptTarget.CurrentPos;
+                    m.InterceptTarget.Intercepted = true;
+                    CombatVfxManager.Instance?.SpawnBurst(blast, Palette.PlayerPrimary, 28, 16f, 1.4f);
+                    CombatVfxManager.Instance?.SpawnMilestoneBurst(blast, Palette.CivilianAccent);
+                    SynthAudioManager.Instance?.PlayExplosion(0.85f);
+                }
+                return;
+            }
+            Vector3 hit = m.TargetPos;
+            CombatVfxManager.Instance?.SpawnBridgeExplosion(hit);
+            CombatVfxManager.Instance?.SpawnBurst(hit + Vector3.up * 4f, m.IsBreedNuke ? Palette.HiveCore : Palette.EnergyAccent, 30, 22f, 1.6f);
+            SynthAudioManager.Instance?.PlayExplosion(1f);
+            StrategicCameraController.Instance?.TriggerShake(2.8f);
         }
 
         public void LaunchPlayerNuke(UnitActor silo, Vector3 targetPos)
@@ -73,7 +174,7 @@ namespace OutbreakCommander.Gameplay
             var marker = CreateImpactRing(targetPos, PlayerNukeBlastRadius, Palette.EnergyAccent);
             var vis = BuildMissileVisual(Palette.EnergyAccent, Palette.PlayerPrimary, scale: 1.5f);
 
-            _missiles.Add(new StrategicMissile
+            AddMissile(new StrategicMissile
             {
                 IsPlayerNuke = true,
                 StartPos = start,
@@ -86,6 +187,7 @@ namespace OutbreakCommander.Gameplay
 
             SynthAudioManager.Instance?.PlayExplosion(0.8f);
             MatchSimulation.Instance?.AnnounceToAll("STRATEGISCHE NUKE GESTARTET — EINSCHLAG IN 14s!", Palette.EnergyAccent);
+            MatchSimulation.Instance?.PlayVoiceToAll("nuke_launched");
         }
 
         public void LaunchBreedSporeNuke(Vector3 targetPos)
@@ -95,7 +197,7 @@ namespace OutbreakCommander.Gameplay
             var marker = CreateImpactRing(targetPos, BreedNukeBlastRadius, Palette.UiDanger);
             var vis = BuildMissileVisual(Palette.HiveCore, Palette.ZombieMutant, scale: 1.7f);
 
-            _missiles.Add(new StrategicMissile
+            AddMissile(new StrategicMissile
             {
                 IsBreedNuke = true,
                 StartPos = start,
@@ -107,7 +209,8 @@ namespace OutbreakCommander.Gameplay
             });
 
             SynthAudioManager.Instance?.PlayExplosion(0.6f);
-            MatchSimulation.Instance?.AnnounceToAll("ACHTUNG: BREED SPOREN-NUKE IM ANFLUG (16s) — ANTI-NUKE BENÖTIGT!", Palette.UiDanger);
+            MatchSimulation.Instance?.BannerToAll("STRATEGISCHER START GEORTET — BREED SPOREN-NUKE IM ANFLUG (16s)!", Palette.UiDanger);
+            MatchSimulation.Instance?.PlayVoiceToAll("nuke_detected");
         }
 
         public void TickStrategicMissiles(float dt, MatchSimulation sim)
@@ -120,9 +223,20 @@ namespace OutbreakCommander.Gameplay
             {
                 float evoMult = 1f + (sim.EvolutionManager != null ? sim.EvolutionManager.ActiveEvolutions.Count * 0.08f : 0f);
                 BreedNukeCharge01 += (dt / 180f) * evoMult;
+
+                // Vorwarnung 60 s vor dem Start
+                float secondsToLaunch = (1f - BreedNukeCharge01) * 180f / evoMult;
+                if (!_breedNukeWarned && secondsToLaunch <= 60f)
+                {
+                    _breedNukeWarned = true;
+                    sim.BannerToAll("WARNUNG: DIE BREED BEREITET EINE SPOREN-NUKE VOR — START IN 60 s! ANTI-NUKE BAUEN!", Palette.UiDanger);
+                    sim.PlayVoiceToAll("breed_nuke_warning");
+                }
+
                 if (BreedNukeCharge01 >= 1f)
                 {
                     BreedNukeCharge01 = 0f;
+                    _breedNukeWarned = false;
                     Vector3 tgt = PickBreedNukeTarget(sim);
                     LaunchBreedSporeNuke(tgt);
                 }
@@ -162,6 +276,31 @@ namespace OutbreakCommander.Gameplay
                 }
 
                 // Track warning HUD readout & trigger Anti-Nuke interception for Breed Nukes
+                // Spieler-Nuke: ein Anti-Nuke-Knoten der Breed kann sie abfangen
+                if (m.IsPlayerNuke && !m.VisualOnly && !m.InterceptorDispatched && m.Elapsed >= 5.0f)
+                {
+                    var node = sim.FindReadyBreedAntiNuke(m.TargetPos);
+                    if (node != null)
+                    {
+                        node.NukeCharges--;
+                        m.InterceptorDispatched = true;
+                        var vis = BuildMissileVisual(Palette.HiveCore, Palette.ZombieMutant, scale: 0.9f);
+                        AddMissile(new StrategicMissile
+                        {
+                            IsInterceptor = true,
+                            IsBreedInterceptor = true,
+                            InterceptTargetId = m.Id,
+                            StartPos = node.MuzzlePosition,
+                            TargetPos = m.CurrentPos,
+                            FlightDuration = 2.6f,
+                            ApexHeight = 18f,
+                            InterceptTarget = m,
+                            VisualRoot = vis
+                        });
+                        sim.BannerToAll("BREED-ANTI-NUKE AKTIV — eure Nuke wird abgefangen! Knoten zuerst zerstören.", Palette.UiDanger);
+                    }
+                }
+
                 if (m.IsBreedNuke)
                 {
                     HasIncomingBreedNuke = true;
@@ -191,9 +330,10 @@ namespace OutbreakCommander.Gameplay
         private void SpawnInterceptor(Vector3 startPos, StrategicMissile targetBreedNuke)
         {
             var vis = BuildMissileVisual(Palette.PlayerPrimary, Palette.CivilianAccent, scale: 0.9f);
-            _missiles.Add(new StrategicMissile
+            AddMissile(new StrategicMissile
             {
                 IsInterceptor = true,
+                InterceptTargetId = targetBreedNuke.Id,
                 StartPos = startPos,
                 TargetPos = targetBreedNuke.CurrentPos,
                 FlightDuration = 2.6f,
@@ -216,7 +356,13 @@ namespace OutbreakCommander.Gameplay
                     CombatVfxManager.Instance?.SpawnBurst(blast, Palette.PlayerPrimary, 28, 16f, 1.4f);
                     CombatVfxManager.Instance?.SpawnMilestoneBurst(blast, Palette.CivilianAccent);
                     SynthAudioManager.Instance?.PlayExplosion(0.85f);
-                    sim.AnnounceToAll("ANTI-NUKE ERFOLGREICH — BREED SPOREN-NUKE ABGEFANGEN!", Palette.PlayerPrimary);
+                    if (m.IsBreedInterceptor)
+                        sim.AnnounceToAll("Eure Nuke wurde von der Breed abgefangen.", Palette.UiDanger);
+                    else
+                    {
+                        sim.AnnounceToAll("ANTI-NUKE ERFOLGREICH — BREED SPOREN-NUKE ABGEFANGEN!", Palette.PlayerPrimary);
+                        sim.PlayVoiceToAll("nuke_intercepted");
+                    }
                 }
                 return;
             }

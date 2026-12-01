@@ -21,6 +21,7 @@ namespace OutbreakCommander.Gameplay
             public UnitActor Attacker;
             public ZombieEntity Target;
             public OriginHive Hive;
+            public BreedStructure Structure;
             public Vector3 Impact;
             public float Remaining;
             public float Damage;
@@ -45,14 +46,14 @@ namespace OutbreakCommander.Gameplay
         /// <summary>Gesammelte Schüsse seit dem letzten Netzwerk-Snapshot; der Bridge leert die Liste.</summary>
         public List<ShotEvent> PendingShotEvents => _pendingShotEvents;
 
-        private void FireProjectile(UnitActor u, ZombieEntity zombie, OriginHive hive, Vector3 aimPos, WeaponTargetMask mask)
+        private void FireProjectile(UnitActor u, ZombieEntity zombie, OriginHive hive, Vector3 aimPos, WeaponTargetMask mask, BreedStructure structure = null)
         {
             var kind = WeaponProfiles.KindOf(u.Archetype, u.Stats);
             var profile = WeaponProfiles.Get(kind);
             Vector3 muzzle = u.GetMuzzlePosition();
             float dist = Vector3.Distance(muzzle, aimPos);
 
-            bool hit = hive != null || Random.value < WeaponProfiles.HitChance(kind, zombie.Kind);
+            bool hit = hive != null || structure != null || Random.value < WeaponProfiles.HitChance(kind, zombie.Kind);
             Vector3 impact = aimPos;
             if (!hit)
             {
@@ -69,6 +70,7 @@ namespace OutbreakCommander.Gameplay
                 Attacker = u,
                 Target = zombie,
                 Hive = hive,
+                Structure = structure,
                 Impact = impact,
                 Remaining = flight,
                 Damage = u.EffectiveAttackDamage * WeaponProfiles.DamageScale(kind, splash),
@@ -112,6 +114,14 @@ namespace OutbreakCommander.Gameplay
         {
             var horde = HordeManager;
             UnitActor attacker = p.Attacker != null && p.Attacker.IsAlive ? p.Attacker : null;
+
+            if (p.Structure != null)
+            {
+                if (!p.Structure.IsAlive) return;
+                p.Structure.TakeDamage(p.Damage);
+                if (!p.Structure.IsAlive) OnBreedStructureDestroyed(p.Structure);
+                return;
+            }
 
             if (p.Hive != null)
             {

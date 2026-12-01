@@ -29,6 +29,7 @@ namespace OutbreakCommander.Gameplay
 
             var sim = MatchSimulation.Instance;
             TerrainBuilder2120.BuildArchipelagoTerrain(transform, sim.MapGrid, sim.Reclaimables);
+            sim.AssignTerrainPropIds();
 
             sim.PlayerSpawnPoint = sim.GetPlayerSpawnPoint(MatchSimulation.LocalPlayerId);
 

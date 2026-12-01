@@ -35,10 +35,17 @@ namespace OutbreakCommander.Core
         public readonly float EvolutionMinInterval;
         /// <summary>Stärke-Bonus der Breed pro überrannter Stadt (0,2 = +20 % HP, Schaden und Nachschub).</summary>
         public readonly float FallenCityBoost;
+        /// <summary>Alle so viele Sekunden setzt die Breed ein neues Gebäude (Brutstätte, Flak, Turm, Anti-Nuke).</summary>
+        public readonly float BreedBuildInterval;
+        /// <summary>Höchstzahl gleichzeitiger Breed-Gebäude.</summary>
+        public readonly int BreedMaxStructures;
 
         public DifficultyProfile(Difficulty level, string name, string summary, float zombieHp, float zombieDamage, float spawnRate,
-            int maxActive, float grace, float firstEvo, float evoInterval, float evoMin, float fallenCityBoost)
+            int maxActive, float grace, float firstEvo, float evoInterval, float evoMin, float fallenCityBoost,
+            float breedBuildInterval, int breedMaxStructures)
         {
+            BreedBuildInterval = breedBuildInterval;
+            BreedMaxStructures = breedMaxStructures;
             Level = level;
             Name = name;
             Summary = summary;
@@ -58,11 +65,12 @@ namespace OutbreakCommander.Core
     {
         public static readonly DifficultyProfile[] All =
         {
-            new DifficultyProfile(Difficulty.Leicht, "LEICHT", "Zum Kennenlernen", 0.70f, 0.70f, 0.70f, 110, 210f, 420f, 330f, 210f, 0.10f),
-            new DifficultyProfile(Difficulty.Normal, "NORMAL", "Ausgewogen", 1.00f, 1.00f, 1.00f, 150, 150f, 330f, 260f, 170f, 0.18f),
-            new DifficultyProfile(Difficulty.Schwer, "SCHWER", "+50 % HP, mehr Wellen", 1.50f, 1.30f, 1.35f, 200, 120f, 270f, 220f, 140f, 0.25f),
-            new DifficultyProfile(Difficulty.Albtraum, "ALBTRAUM", "Doppelte HP, schnelle Evolution", 2.10f, 1.60f, 1.70f, 260, 100f, 220f, 180f, 110f, 0.32f),
-            new DifficultyProfile(Difficulty.Apokalypse, "APOKALYPSE", "Dreifache HP, Dauerdruck", 3.00f, 2.00f, 2.20f, 320, 75f, 180f, 150f, 90f, 0.40f)
+            // Werte deutlich angehoben (v8.6): Zombies sind auf jeder Stufe stärker, die Breed baut eigene Gebäude
+            new DifficultyProfile(Difficulty.Leicht, "LEICHT", "Zum Kennenlernen", 0.90f, 0.85f, 0.90f, 130, 210f, 420f, 330f, 210f, 0.12f, 160f, 6),
+            new DifficultyProfile(Difficulty.Normal, "NORMAL", "Fordernd", 1.40f, 1.30f, 1.30f, 180, 150f, 330f, 260f, 170f, 0.20f, 120f, 10),
+            new DifficultyProfile(Difficulty.Schwer, "SCHWER", "Doppelte HP, viele Wellen", 2.00f, 1.70f, 1.70f, 240, 120f, 270f, 220f, 140f, 0.28f, 90f, 14),
+            new DifficultyProfile(Difficulty.Albtraum, "ALBTRAUM", "Fast 3× HP, Breed baut schnell", 2.80f, 2.10f, 2.10f, 300, 100f, 220f, 180f, 110f, 0.35f, 70f, 18),
+            new DifficultyProfile(Difficulty.Apokalypse, "APOKALYPSE", "4× HP, Dauerdruck", 4.00f, 2.70f, 2.60f, 360, 75f, 180f, 150f, 90f, 0.45f, 55f, 24)
         };
 
         /// <summary>Aktuelle Stufe. Wird im Titel gewählt und beim Match-Start festgeschrieben.</summary>

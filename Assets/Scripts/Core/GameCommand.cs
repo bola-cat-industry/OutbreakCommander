@@ -31,7 +31,8 @@ namespace OutbreakCommander.Core
         ToggleRepeatProduction,
         ToggleAutoInterceptors,
         CancelBuildOrder,
-        CancelProduction
+        CancelProduction,
+        ReclaimArea
     }
 
     public enum AcuUpgradeType

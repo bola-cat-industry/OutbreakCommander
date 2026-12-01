@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using OutbreakCommander.Audio;
@@ -15,6 +16,7 @@ namespace OutbreakCommander.Units
         public void IssueMove(Vector3 target, bool queueShift, bool attackMove = false)
         {
             _walkingToBuildSite = false;
+            if (!queueShift) AreaReclaimCenter = null;
             if (Stats.IsBuilding)
             {
                 if (IsFactory) RallyPoint = target;
@@ -65,6 +67,7 @@ namespace OutbreakCommander.Units
 
         public void StopAllOrders()
         {
+            AreaReclaimCenter = null;
             IsPatrolling = false;
             IsAttackMoving = false;
             BuildQueue.Clear();
@@ -237,8 +240,59 @@ namespace OutbreakCommander.Units
             RepairTarget = target;
         }
 
+        /// <summary>Bereich, in dem der Techniker nacheinander alles einsammelt (null = kein Bereichsauftrag).</summary>
+        public Vector3? AreaReclaimCenter { get; private set; }
+        public float AreaReclaimRadius { get; private set; }
+
+        /// <summary>Alles in einem Kreis nacheinander einsammeln (Bäume, Steine, Wracks).</summary>
+        public void AssignAreaReclaim(Vector3 center, float radius)
+        {
+            if (!IsBuilderUnit) return;
+            BuildQueue.Clear();
+            BuildAssistTarget = null;
+            GuardAssistBuilder = null;
+            RepairTarget = null;
+            ReclaimTarget = null;
+            IsPatrolling = false;
+            _waypoints.Clear();
+            _currentMoveTarget = null;
+            AreaReclaimCenter = center;
+            AreaReclaimRadius = Mathf.Clamp(radius, 6f, 90f);
+        }
+
+        /// <summary>
+        /// Jeden Schritt: im Bereichsauftrag das nächste Objekt wählen; auf Patrouille Masse in der Nähe
+        /// automatisch mitnehmen und danach weiterlaufen. Wird von TickUnit aufgerufen (nur Host).
+        /// </summary>
+        private void TickAutoReclaim(Func<Vector3, Vector3, float, ReclaimableProp> findInArea)
+        {
+            if (!IsBuilderUnit || findInArea == null || BuildAssistTarget != null || RepairTarget != null) return;
+            bool needTarget = ReclaimTarget == null || ReclaimTarget.IsDepleted;
+            if (!needTarget) return;
+
+            if (AreaReclaimCenter.HasValue)
+            {
+                ReclaimTarget = findInArea(transform.position, AreaReclaimCenter.Value, AreaReclaimRadius);
+                if (ReclaimTarget == null) AreaReclaimCenter = null; // Bereich leer
+                return;
+            }
+
+            if (IsPatrolling)
+            {
+                ReclaimTarget = findInArea(transform.position, transform.position, 16f);
+                // nach dem Einsammeln die Patrouille fortsetzen
+                if (ReclaimTarget == null && !_currentMoveTarget.HasValue)
+                {
+                    float dA = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(PatrolPointA.x, PatrolPointA.z));
+                    float dB = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(PatrolPointB.x, PatrolPointB.z));
+                    _currentMoveTarget = dA < dB ? PatrolPointB : PatrolPointA;
+                }
+            }
+        }
+
         public void AssignReclaim(ReclaimableProp prop, bool queueAppend = false)
         {
+            AreaReclaimCenter = null;
             if (!Stats.CanBuild || Stats.IsBuilding || prop == null || prop.IsDepleted) return;
             if (queueAppend && BuildAssistTarget != null && BuildAssistTarget.IsAlive)
             {

@@ -85,13 +85,26 @@ namespace OutbreakCommander.UI
             _massFill.fillAmount = Mathf.Clamp01(_displayMassRatio);
             _energyFill.fillAmount = Mathf.Clamp01(_displayEnergyRatio);
 
-            string mNet = eco.MassNet >= 0f ? $"+{eco.MassNet:0.0}" : $"{eco.MassNet:0.0}";
-            string eNet = eco.EnergyNet >= 0f ? $"+{eco.EnergyNet:0}" : $"{eco.EnergyNet:0}";
-            string stallTag = eco.IsEnergyStalled ? " [STALL!]" : $" {(eco.Efficiency * 100f):0}%";
+            // Bilanz = Einnahmen minus VOLLER Bedarf (nicht gedrosselt). So sieht man bei leerem Speicher,
+            // wie viel pro Sekunde fehlt, um wieder auf volle Baugeschwindigkeit zu kommen.
+            float mBalance = eco.MassIncome - eco.MassDrain;
+            float eBalance = eco.EnergyIncome - eco.EnergyDrain;
+            bool mShort = mBalance < -0.05f && eco.MassStored < eco.MassCapacity * 0.05f;
+            bool eShort = eBalance < -0.5f && eco.EnergyStored < eco.EnergyCapacity * 0.05f;
 
-            _massText.text = $"MASSE {eco.MassStored:0}/{eco.MassCapacity:0} ({mNet}/s)";
-            _energyText.text = $"ENERGIE {eco.EnergyStored:0}/{eco.EnergyCapacity:0} ({eNet}/s){stallTag}";
-            _energyText.color = eco.IsEnergyStalled ? Palette.UiDanger : Palette.EnergyAccent;
+            string mNet = mBalance >= 0f ? $"+{mBalance:0.0}" : $"{mBalance:0.0}";
+            string eNet = eBalance >= 0f ? $"+{eBalance:0}" : $"{eBalance:0}";
+            string speed = eco.Efficiency < 0.99f ? $" · {(eco.Efficiency * 100f):0}% Tempo" : "";
+
+            _massText.text = mShort
+                ? $"MASSE {eco.MassStored:0}/{eco.MassCapacity:0} ({mNet}/s) FEHLEN {-mBalance:0.0}/s{speed}"
+                : $"MASSE {eco.MassStored:0}/{eco.MassCapacity:0} ({mNet}/s)";
+            _massText.color = mShort ? Palette.UiDanger : (mBalance < 0f ? Palette.UiWarning : Palette.CivilianAccent);
+
+            _energyText.text = eShort
+                ? $"ENERGIE {eco.EnergyStored:0}/{eco.EnergyCapacity:0} ({eNet}/s) FEHLEN {-eBalance:0}/s{speed}"
+                : $"ENERGIE {eco.EnergyStored:0}/{eco.EnergyCapacity:0} ({eNet}/s)";
+            _energyText.color = eShort ? Palette.UiDanger : (eBalance < 0f ? Palette.UiWarning : Palette.EnergyAccent);
 
             _civiliansText.text = $"STADT-EINWOHNER\n{sim.TotalCiviliansAlive} / {sim.TotalCiviliansMax} LEBEND";
 

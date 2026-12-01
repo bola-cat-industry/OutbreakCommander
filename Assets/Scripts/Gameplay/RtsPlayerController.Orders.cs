@@ -19,6 +19,50 @@ namespace OutbreakCommander.Gameplay
             SubmitForSelection(CommandType.CancelUpgrade);
         }
 
+        // Bergebereich per Ziehen (siehe Input + Kreis-Vorschau in RangeRings)
+        private bool _reclaimDragActive;
+        private Vector3 _reclaimDragStart;
+        private float _reclaimDragRadius;
+        private bool _reclaimDragQueue;
+        private ReclaimableProp _reclaimClickedProp;
+
+        public bool IsReclaimAreaDragging => _reclaimDragActive;
+        public Vector3 ReclaimAreaCenter => _reclaimDragStart;
+        public float ReclaimAreaPreviewRadius => _reclaimDragRadius > 4f ? _reclaimDragRadius : 22f;
+
+        private void SubmitReclaimRelease()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            if (_reclaimDragRadius <= 4f && _reclaimClickedProp != null)
+            {
+                // Klick direkt auf ein Objekt: nur dieses einsammeln
+                sim.SubmitLocalCommand(new GameCommand
+                {
+                    PlayerId = MatchSimulation.LocalPlayerId,
+                    Type = CommandType.ReclaimNearest,
+                    TargetIds = GetSelectedIds(),
+                    WorldPosition = _reclaimClickedProp.transform.position,
+                    QueueShift = _reclaimDragQueue
+                });
+            }
+            else
+            {
+                float radius = _reclaimDragRadius > 4f ? Mathf.Min(_reclaimDragRadius, 90f) : 22f;
+                sim.SubmitLocalCommand(new GameCommand
+                {
+                    PlayerId = MatchSimulation.LocalPlayerId,
+                    Type = CommandType.ReclaimArea,
+                    TargetIds = GetSelectedIds(),
+                    WorldPosition = _reclaimDragStart,
+                    ParamInt = Mathf.RoundToInt(radius * 10f)
+                });
+                GameHudController.Instance?.ShowNotice($"Techniker sammeln alles im Umkreis von {radius:0} m ein.", Palette.AlloyAccent);
+            }
+            _reclaimDragRadius = 0f;
+            if (!_reclaimDragQueue) IsReclaimTargeting = false;
+        }
+
         public void CycleFormation() => SetFormation((FormationType)(((int)Formation + 1) % 3));
 
         public void SetFormation(FormationType type)
@@ -180,7 +224,7 @@ namespace OutbreakCommander.Gameplay
             if (IsPatrolTargeting) return "PATROUILLE [P]: PATROUILLEN-PUNKT KLICKEN";
             if (IsAssistTargeting) return "ASSIST / GUARD [I]: ACU, TECHNIKER, FABRIK ODER BAUSTELLE ANKLICKEN!";
             if (IsRepairTargeting) return "REPARATUR [R]: BESCHÄDIGTES OBJEKT ANKLICKEN!";
-            if (IsReclaimTargeting) return "RECLAIM [E]: BAUM, FELS ODER TRÜMMER KLICKEN (NOCHMAL E = NÄCHSTES!)";
+            if (IsReclaimTargeting) return "EINSAMMELN [E]: OBJEKT KLICKEN · KREIS ZIEHEN = ALLES IM BEREICH · NOCHMAL E = NÄCHSTES";
             return string.Empty;
         }
 

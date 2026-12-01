@@ -32,6 +32,7 @@ namespace OutbreakCommander.CameraSystem
         private float _yawDegrees = 0f;
         private float _targetYawDegrees = 0f;
         private float _titleOrbitAngle = -20f;
+        private bool _wasInTitle;
 
         private bool _isMiddleDragging;
         private bool _isSpaceRotating;
@@ -134,6 +135,7 @@ namespace OutbreakCommander.CameraSystem
             var loop = GameLoop.Instance;
             if (loop != null && loop.State == GameState.Title)
             {
+                _wasInTitle = true;
                 _titleOrbitAngle += 5.5f * Time.unscaledDeltaTime;
                 var hive = OutbreakCommander.World.OriginHive.Primary;
                 if (_titlePreviewPoint.HasValue)
@@ -150,6 +152,15 @@ namespace OutbreakCommander.CameraSystem
                 _targetYawDegrees = _titleOrbitAngle;
                 ApplyRigPose(immediate: false);
                 return;
+            }
+
+            // Beim Verlassen des Titelbildschirms: nach Norden ausrichten, passend zur Minimap
+            // (sonst bleibt der zufällige Winkel der Titel-Kamerafahrt stehen und die Karte wirkt verdreht)
+            if (_wasInTitle)
+            {
+                _wasInTitle = false;
+                _targetYawDegrees = 0f;
+                _yawDegrees = 0f;
             }
 
             if (loop != null && loop.State == GameState.Paused)

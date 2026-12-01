@@ -60,6 +60,7 @@ namespace OutbreakCommander.Gameplay
         private int _nextUnitId = 1;
         private float _flowRefreshTimer;
         private float _titleDemoTimer;
+        private float _clientAdjacencyTimer;
         private bool _clientPendingInitialSelect;
 
         /// <summary>Großes Banner oben – nur für neue Breed-Evolutionen.</summary>
@@ -70,6 +71,10 @@ namespace OutbreakCommander.Gameplay
         public event Action<string, Color> GlobalNotice;
         /// <summary>Hinweis für einen bestimmten Spieler, der nicht lokal ist (Host → dieser Client).</summary>
         public event Action<int, string, Color> RemotePlayerNotice;
+        /// <summary>Großes Banner für alle (Breed-Warnungen); der Host leitet es an die Clients weiter.</summary>
+        public event Action<string, Color> GlobalBanner;
+        /// <summary>Sprachansage für alle (z. B. "nuke_detected").</summary>
+        public event Action<string> VoiceToAll;
         public event Action<string> CommanderRadioQuote;
         public event Action<GameCommand> NetworkCommandSubmitted;
 
@@ -89,6 +94,15 @@ namespace OutbreakCommander.Gameplay
             }
             PlayerStartSpots[0] = StartLocations.Clamp(StartLocations.SelectedIndex);
 
+            UnitActor.DeathExplosion -= HandleDeathExplosion;
+            UnitActor.DeathExplosion += HandleDeathExplosion;
+            UnitActor.AutoReclaimFinder = FindNearestReclaimableInArea;
+            UnitActor.BomberTargetFinder = (pos, range) =>
+            {
+                var z = HordeManager?.FindNearestZombie(pos, range, WeaponTargetMask.GroundAndWater, MapGrid);
+                return z != null ? z.Position : (Vector3?)null;
+            };
+
             CommandBus = new CommandBus();
             CommandBus.CommandExecuted += ExecuteCommand;
 
@@ -98,6 +112,12 @@ namespace OutbreakCommander.Gameplay
 
             // 1000m x 1000m 3D Continental World (250 x 250 cells at 4m)
             MapGrid = new MapGrid(250, 250, 4f, TerrainBuilder2120.WaterLevel);
+        }
+
+        private void OnDestroy()
+        {
+            UnitActor.DeathExplosion -= HandleDeathExplosion;
+            if (Instance == this) Instance = null;
         }
 
         public FactionConfig GetPlayerFaction(int playerId)
@@ -129,6 +149,7 @@ namespace OutbreakCommander.Gameplay
             CivilianCrowd = crowd;
             EvolutionManager.Initialize();
             EvolutionManager.EvolutionTriggered += OnEvolutionTriggered;
+            EvolutionManager.EvolutionWarning += OnEvolutionWarning;
         }
 
         public void RegisterBridge(BridgeStructure bridge)
@@ -171,6 +192,20 @@ namespace OutbreakCommander.Gameplay
                 for (int i = 0; i < Districts.Count; i++) sum += Districts[i].MaxCivilians;
                 return sum;
             }
+        }
+
+        public void BannerToAll(string msg, Color col)
+        {
+            MilestoneAnnouncement?.Invoke(msg, col);
+            GlobalBanner?.Invoke(msg, col);
+        }
+
+        public void ShowReceivedBanner(string msg, Color col) => MilestoneAnnouncement?.Invoke(msg, col);
+
+        public void PlayVoiceToAll(string voiceId)
+        {
+            SynthAudioManager.Instance?.PlayVoice(voiceId);
+            VoiceToAll?.Invoke(voiceId);
         }
 
         /// <summary>Vom Host empfangener Hinweis (Client).</summary>
@@ -216,7 +251,15 @@ namespace OutbreakCommander.Gameplay
             {
                 for (int i = 0; i < Units.Count; i++)
                     Units[i]?.TickClientVisuals();
+                // Nachbarschaftsboni nur für die Anzeige (z. B. „+60 % Rate“) auch auf dem Client berechnen
+                _clientAdjacencyTimer -= dt;
+                if (_clientAdjacencyTimer <= 0f)
+                {
+                    _clientAdjacencyTimer = 0.5f;
+                    ComputeAdjacencyBonuses();
+                }
                 HordeManager?.TickClientVisuals(dt);
+                StrategicMissileManager.Instance?.TickVisualOnly(dt);
                 CivilianCrowd?.TickCitizens(dt, MapGrid, HordeManager?.ActiveZombies, Units, HordeManager, EvolutionManager);
                 SelectClientCommanderIfPending();
                 return;
@@ -225,9 +268,11 @@ namespace OutbreakCommander.Gameplay
             CommandBus.ProcessPending();
             TickEconomyAndUnits(dt);
             TickProjectiles(dt);
+            PruneDepletedWrecks(dt);
 
             EvolutionManager?.TickEvolution(dt);
             TickCityControl(dt);
+            TickBreed(dt);
             HordeManager?.TickHorde(dt, MapGrid, EvolutionManager, Hives, Units, Districts);
             CivilianCrowd?.TickCitizens(dt, MapGrid, HordeManager?.ActiveZombies, Units, HordeManager, EvolutionManager);
             StrategicMissileManager.Instance?.TickStrategicMissiles(dt, this);

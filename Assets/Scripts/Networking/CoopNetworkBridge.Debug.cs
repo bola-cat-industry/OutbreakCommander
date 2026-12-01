@@ -59,6 +59,15 @@ namespace OutbreakCommander.Networking
                 if (u == null || !u.IsPlanned) continue;
                 if (u.IsVisibleToLocalPlayer) plannedOwn++; else plannedHidden++;
             }
+            int wrecks = 0, depleted = 0;
+            for (int i = 0; i < sim.Reclaimables.Count; i++)
+            {
+                var p = sim.Reclaimables[i];
+                if (p == null) continue;
+                if (p.Kind == OutbreakCommander.World.ReclaimKind.Wreckage) wrecks++;
+                else if (p.IsDepleted) depleted++;
+            }
+            sb.Append($" | Breed-Gebäude={sim.BreedStructures.Count} Wracks={wrecks} abgebaut={depleted} Raketen={StrategicMissileManager.Instance?.ActiveMissileCount ?? 0} Musik={OutbreakCommander.Audio.SynthAudioManager.Instance?.CurrentTrackName}");
             sb.Append($" | Baupläne eigen={plannedOwn} fremd(versteckt)={plannedHidden} Geschosse={OutbreakCommander.VFX.ProjectileVfx.SpawnedTotal} Teamfarben={UnitActor.ShowTeamColors} Stufe={DifficultySettings.Current.Name}");
             Debug.Log(sb.ToString());
 

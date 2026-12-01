@@ -43,6 +43,10 @@ namespace OutbreakCommander.Gameplay
                 case CommandType.ToggleAutoInterceptors: ForEachOwnedUnit(cmd, u => { if (u.IsAntiNuke) u.AutoBuildInterceptors = !u.AutoBuildInterceptors; }); break;
                 case CommandType.CancelBuildOrder: ForEachOwnedUnit(cmd, u => u.CancelBuildOrderAtIndex(cmd.ParamInt)); break;
                 case CommandType.CancelProduction: ForEachOwnedUnit(cmd, u => u.CancelProductionAtIndex(cmd.ParamInt)); break;
+                case CommandType.ReclaimArea:
+                    ForEachOwnedUnit(cmd, u => u.AssignAreaReclaim(cmd.WorldPosition, cmd.ParamInt / 10f));
+                    if (cmd.PlayerId == LocalPlayerId) SynthAudioManager.Instance?.PlayConfirmBlip();
+                    break;
             }
         }
 

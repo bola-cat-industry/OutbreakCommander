@@ -219,6 +219,18 @@ namespace OutbreakCommander.Networking
                 float flight = br.ReadUInt16() / 1000f;
                 bool hit = br.ReadBoolean();
 
+                if (kind == WeaponKind.Explosion)
+                {
+                    vfx.Spawn(kind, impact, impact, flight, true);
+                    continue;
+                }
+                if (shooterId < 0)
+                {
+                    // Schuss eines Breed-Gebäudes
+                    var bs = sim.FindBreedStructureById(-shooterId);
+                    if (bs != null) vfx.Spawn(kind, bs.MuzzlePosition, impact, flight, hit, Palette.ZombieMutant);
+                    continue;
+                }
                 var shooter = sim.FindUnitById(shooterId);
                 if (shooter == null) continue;
                 shooter.AimAndRecordFire(impact);
@@ -301,10 +313,12 @@ namespace OutbreakCommander.Networking
             int dCount = sim.Districts.Count;
             var dCivs = new int[dCount];
             var dEvac = new byte[dCount];
+            var dRecap = new byte[dCount];
             for (int i = 0; i < dCount; i++)
             {
                 dCivs[i] = sim.Districts[i].CiviliansAlive;
                 dEvac[i] = sim.Districts[i].IsEvacuated ? (byte)1 : (byte)0;
+                dRecap[i] = (byte)Mathf.RoundToInt(Mathf.Clamp01(sim.Districts[i].RecaptureProgress) * 255f);
             }
 
             int hCount = sim.Hives.Count;
@@ -316,11 +330,11 @@ namespace OutbreakCommander.Networking
             float evoTime = sim.EvolutionManager != null ? sim.EvolutionManager.TimeUntilNextEvolution : 0f;
             int evoUpcoming = sim.EvolutionManager != null ? sim.EvolutionManager.GetUpcomingCatalogIndex() : -1;
 
-            SyncWorldStateClientRpc(bridgeMask, dCivs, dEvac, hHps, evoMask, evoTime, evoUpcoming);
+            SyncWorldStateClientRpc(bridgeMask, dCivs, dEvac, dRecap, hHps, evoMask, evoTime, evoUpcoming, sim.WriteReclaimSnapshot(), sim.WriteBreedSnapshot());
         }
 
         [Rpc(SendTo.NotServer)]
-        private void SyncWorldStateClientRpc(int bridgeMask, int[] dCivs, byte[] dEvac, float[] hHps, int evoMask, float evoTime, int evoUpcoming)
+        private void SyncWorldStateClientRpc(int bridgeMask, int[] dCivs, byte[] dEvac, byte[] dRecap, float[] hHps, int evoMask, float evoTime, int evoUpcoming, byte[] reclaim, byte[] breed)
         {
             var sim = MatchSimulation.Instance;
             if (sim == null) return;
@@ -329,12 +343,14 @@ namespace OutbreakCommander.Networking
                 sim.Bridges[i]?.ApplyNetworkState((bridgeMask & (1 << i)) != 0);
 
             for (int i = 0; i < sim.Districts.Count && i < dCivs.Length && i < dEvac.Length; i++)
-                sim.Districts[i]?.ApplyNetworkState(dCivs[i], dEvac[i] != 0);
+                sim.Districts[i]?.ApplyNetworkState(dCivs[i], dEvac[i] != 0, i < dRecap.Length ? dRecap[i] / 255f : 0f);
 
             for (int i = 0; i < sim.Hives.Count && i < hHps.Length; i++)
                 sim.Hives[i]?.ApplyNetworkState(hHps[i]);
 
             sim.EvolutionManager?.ApplyNetworkSnapshot(evoMask, evoTime, evoUpcoming);
+            sim.ApplyReclaimSnapshot(reclaim);
+            sim.ApplyBreedSnapshot(breed);
         }
     }
 }

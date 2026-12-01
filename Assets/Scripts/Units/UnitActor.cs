@@ -115,6 +115,9 @@ namespace OutbreakCommander.Units
         private readonly Queue<Vector3> _waypoints = new Queue<Vector3>();
         private Vector3? _currentMoveTarget;
         private bool _walkingToBuildSite;
+
+        /// <summary>Suche „nächstes Bergeobjekt im Kreis“ (setzt die Simulation, damit Units nicht von Gameplay abhängt).</summary>
+        public static System.Func<Vector3, Vector3, float, ReclaimableProp> AutoReclaimFinder { get; set; }
         private float _attackTimer;
         private float _bobPhase;
 
@@ -286,6 +289,15 @@ namespace OutbreakCommander.Units
             IsSelected = selected;
             if (_selectionRing != null) _selectionRing.gameObject.SetActive(selected);
         }
+
+        /// <summary>Artillerie-Gebäude: Kraftwerke daneben erhöhen die Feuerrate stark (wie in Supreme Commander).</summary>
+        public bool IsArtilleryStructure =>
+            Archetype == UnitArchetype.ArtilleryT2 ||
+            Archetype == UnitArchetype.HeavyArtilleryT3 ||
+            Archetype == UnitArchetype.TacticalMissileLauncher ||
+            Archetype == UnitArchetype.ExpArtillery ||
+            Archetype == UnitArchetype.ExpScathisArty ||
+            Archetype == UnitArchetype.ExpNovaxCenter;
 
         public bool IsDefenseTurret =>
             Archetype == UnitArchetype.DefenseTurret ||
@@ -531,6 +543,8 @@ namespace OutbreakCommander.Units
                 }
             }
 
+            TickAutoReclaim(AutoReclaimFinder);
+
             // Engineer / ACU / Nano-Station Nano-Beam (Build / Assist / Repair / Reclaim / Guard)
             if (_nanoBeam != null && !IsUpgrading && !IsPaused)
             {
@@ -673,8 +687,11 @@ namespace OutbreakCommander.Units
                 }
             }
 
+            // Bomber fliegen Anflüge statt zu schweben (siehe UnitActor.AirRuns)
+            if (IsConstructed && IsBomberAircraft)
+                TickBomberFlight(dt, grid);
             // Movement with 3D Terrain height conformance
-            if (IsConstructed && !Stats.IsBuilding && !IsUpgrading && _currentMoveTarget.HasValue)
+            else if (IsConstructed && !Stats.IsBuilding && !IsUpgrading && _currentMoveTarget.HasValue)
             {
                 Vector3 target = _currentMoveTarget.Value;
                 Vector3 toTarget = new Vector3(target.x - transform.position.x, 0f, target.z - transform.position.z);

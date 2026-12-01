@@ -194,11 +194,71 @@ namespace OutbreakCommander.Gameplay
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
+        private List<UnitActor> _recentBuilders = new List<UnitActor>();
+        private float _recentBuildersTime = -99f;
+
+        /// <summary>
+        /// Baut 4 Massespeicher direkt an den Seiten eines Extraktors (+12,5 % Masse je Speicher durch Nachbarschaft).
+        /// Bauen tun die zuvor ausgewählten Techniker, sonst der nächste freie eigene Techniker bzw. der ACU.
+        /// </summary>
+        private void QueueMassStoragesAround(MatchSimulation sim, UnitActor mex)
+        {
+            var builders = Time.unscaledTime - _recentBuildersTime < 4f
+                ? _recentBuilders.FindAll(b => b != null && b.IsAlive)
+                : new List<UnitActor>();
+            if (builders.Count == 0)
+            {
+                UnitActor best = null;
+                float bestScore = float.MaxValue;
+                for (int i = 0; i < sim.Units.Count; i++)
+                {
+                    var b = sim.Units[i];
+                    if (b == null || !b.IsAlive || !b.IsBuilderUnit || b.PlayerId != MatchSimulation.LocalPlayerId) continue;
+                    float score = (b.transform.position - mex.transform.position).sqrMagnitude * (b.IsIdleEngineer ? 1f : 4f);
+                    if (score < bestScore) { bestScore = score; best = b; }
+                }
+                if (best != null) builders.Add(best);
+            }
+            if (builders.Count == 0)
+            {
+                GameHudController.Instance?.ShowNotice("Kein Techniker verfügbar für die Massespeicher.", Palette.UiWarning);
+                return;
+            }
+
+            var ids = builders.ConvertAll(b => b.UnitId).ToArray();
+            float offset = mex.Stats.Radius + UnitDefinitions.Get(UnitArchetype.MassStorage).Radius;
+            Vector3 c = mex.transform.position;
+            Vector3[] slots = { c + new Vector3(offset, 0f, 0f), c + new Vector3(-offset, 0f, 0f), c + new Vector3(0f, 0f, offset), c + new Vector3(0f, 0f, -offset) };
+            for (int k = 0; k < slots.Length; k++)
+            {
+                sim.SubmitLocalCommand(new GameCommand
+                {
+                    PlayerId = MatchSimulation.LocalPlayerId,
+                    Type = CommandType.BuildStructure,
+                    TargetIds = ids,
+                    ParamInt = (int)UnitArchetype.MassStorage,
+                    WorldPosition = slots[k],
+                    QueueShift = true // alle 4 nacheinander; belegte Seiten meldet der Host still
+                });
+            }
+            GameHudController.Instance?.ShowNotice("4 Massespeicher um den Extraktor geplant (+50 % Masse).", Palette.CivilianAccent);
+            SynthAudioManager.Instance?.PlayConfirmBlip();
+        }
+
         private void SelectSingleAt(Vector2 screenPos, bool additive)
         {
             var cam = Camera.main;
             var sim = MatchSimulation.Instance;
             if (cam == null) return;
+
+            // Vor dem Klick ausgewählte Techniker merken (für den Masse-Speicher-Doppelklick)
+            var buildersBefore = SelectedUnits.FindAll(u => u != null && u.IsAlive && u.IsBuilderUnit);
+            if (buildersBefore.Count > 0)
+            {
+                _recentBuilders = buildersBefore;
+                _recentBuildersTime = Time.unscaledTime;
+            }
+
             if (!additive) ClearSelection();
 
             var ray = cam.ScreenPointToRay(screenPos);
@@ -211,6 +271,14 @@ namespace OutbreakCommander.Gameplay
                     bool isDoubleClick = _lastClickedUnit == unit && (Time.unscaledTime - _lastClickTime) < 0.35f;
                     _lastClickedUnit = unit;
                     _lastClickTime = Time.unscaledTime;
+
+                    // Doppelklick auf eigenen T2/T3-Masse-Extraktor: 4 Massespeicher drumherum bauen
+                    if (isDoubleClick && sim != null && unit.Archetype == UnitArchetype.AlloyExtractor && unit.IsConstructed && unit.UpgradeTier >= 2)
+                    {
+                        AddSelected(unit);
+                        QueueMassStoragesAround(sim, unit);
+                        return;
+                    }
 
                     if (isDoubleClick && sim != null)
                     {

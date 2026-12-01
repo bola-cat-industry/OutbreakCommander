@@ -81,6 +81,9 @@ namespace OutbreakCommander.Networking
             {
                 MatchSimulation.Instance.NetworkCommandSubmitted += HandleLocalNetworkCommand;
                 MatchSimulation.Instance.GlobalNotice += HandleServerGlobalNotice;
+                MatchSimulation.Instance.GlobalBanner += HandleServerBanner;
+                MatchSimulation.Instance.VoiceToAll += HandleServerVoice;
+                if (StrategicMissileManager.Instance != null) StrategicMissileManager.Instance.MissileLaunched += HandleServerMissile;
                 MatchSimulation.Instance.RemotePlayerNotice += HandleServerPlayerNotice;
             }
 
@@ -112,6 +115,9 @@ namespace OutbreakCommander.Networking
             {
                 MatchSimulation.Instance.NetworkCommandSubmitted -= HandleLocalNetworkCommand;
                 MatchSimulation.Instance.GlobalNotice -= HandleServerGlobalNotice;
+                MatchSimulation.Instance.GlobalBanner -= HandleServerBanner;
+                MatchSimulation.Instance.VoiceToAll -= HandleServerVoice;
+                if (StrategicMissileManager.Instance != null) StrategicMissileManager.Instance.MissileLaunched -= HandleServerMissile;
                 MatchSimulation.Instance.RemotePlayerNotice -= HandleServerPlayerNotice;
                 MatchSimulation.Instance.IsNetworkClientOnly = false;
             }

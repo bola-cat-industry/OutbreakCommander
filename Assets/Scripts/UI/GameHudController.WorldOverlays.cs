@@ -150,6 +150,14 @@ namespace OutbreakCommander.UI
                         PlaceIcon(h.transform.position + Vector3.up * 4.5f, StrategicIconAtlas.GetHiveIcon(), Palette.HiveCore, (h.IsPrimary ? 34f : 26f) * iconMult);
                 }
 
+                // 2b. Breed-Gebäude
+                for (int i = 0; i < sim.BreedStructures.Count; i++)
+                {
+                    var bs = sim.BreedStructures[i];
+                    if (bs != null && bs.IsAlive)
+                        PlaceIcon(bs.transform.position + Vector3.up * 4f, StrategicIconAtlas.GetHiveIcon(), bs.IsActive ? Palette.ZombieMutant : Palette.UiWarning, 20f * iconMult);
+                }
+
                 // 3. Active Zombies
                 var zombies = sim.HordeManager?.ActiveZombies;
                 if (zombies != null)

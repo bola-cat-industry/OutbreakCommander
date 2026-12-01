@@ -178,6 +178,18 @@ namespace OutbreakCommander.Gameplay
                 }
             }
 
+            if (_reclaimDragActive)
+            {
+                if (StrategicCameraController.TryGetGroundPoint(screenPos, out var recNow))
+                    _reclaimDragRadius = Vector2.Distance(new Vector2(recNow.x, recNow.z), new Vector2(_reclaimDragStart.x, _reclaimDragStart.z));
+                if (mouse.leftButton.wasReleasedThisFrame)
+                {
+                    _reclaimDragActive = false;
+                    SubmitReclaimRelease();
+                    return;
+                }
+            }
+
             // Left-click: Overcharge / Attack-Move / Patrol / Build Blueprint (or Drag-to-Build Line!) / Selection
             if (mouse.leftButton.wasPressedThisFrame && !pointerOverUi)
             {
@@ -291,30 +303,16 @@ namespace OutbreakCommander.Gameplay
 
                 if (IsReclaimTargeting)
                 {
-                    var cam = Camera.main;
-                    Vector3 recPos = Vector3.zero;
-                    bool hasPos = false;
-                    if (cam != null && Physics.Raycast(cam.ScreenPointToRay(screenPos), out var recHit, 2400f))
+                    // Start eines Bergebereichs: Loslassen entscheidet (Klick = einzelnes Objekt bzw. 22 m, Ziehen = Kreis)
+                    if (StrategicCameraController.TryGetGroundPoint(screenPos, out var recStart))
                     {
-                        var prop = recHit.collider.GetComponentInParent<ReclaimableProp>();
-                        recPos = prop != null ? prop.transform.position : recHit.point;
-                        hasPos = true;
-                    }
-                    else if (StrategicCameraController.TryGetGroundPoint(screenPos, out recPos))
-                    {
-                        hasPos = true;
-                    }
-                    if (hasPos)
-                    {
-                        MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
-                        {
-                            PlayerId = MatchSimulation.LocalPlayerId,
-                            Type = CommandType.ReclaimNearest,
-                            TargetIds = GetSelectedIds(),
-                            WorldPosition = recPos,
-                            QueueShift = queueHeld
-                        });
-                        if (!queueHeld) IsReclaimTargeting = false;
+                        _reclaimDragActive = true;
+                        _reclaimDragStart = recStart;
+                        _reclaimDragQueue = queueHeld;
+                        _reclaimClickedProp = null;
+                        var cam = Camera.main;
+                        if (cam != null && Physics.Raycast(cam.ScreenPointToRay(screenPos), out var recHit, 2400f))
+                            _reclaimClickedProp = recHit.collider.GetComponentInParent<ReclaimableProp>();
                     }
                     return;
                 }

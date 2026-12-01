@@ -163,6 +163,10 @@ namespace OutbreakCommander.UI
             if (zs != null)
                 for (int i = 0; i < zs.Count; i++) Dot(zs[i].Position, cZombie, 1);
 
+            for (int i = 0; i < sim.BreedStructures.Count; i++)
+                if (sim.BreedStructures[i] != null && sim.BreedStructures[i].IsAlive)
+                    Dot(sim.BreedStructures[i].transform.position, Palette.ZombieMutant, 2);
+
             Color32 cHive = Palette.HiveCore;
             for (int i = 0; i < sim.Hives.Count; i++)
                 if (sim.Hives[i] != null && sim.Hives[i].IsAlive)

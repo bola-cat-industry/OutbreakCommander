@@ -30,6 +30,7 @@ namespace OutbreakCommander.Units
         public void Scuttle()
         {
             if (!IsAlive || Archetype == UnitArchetype.Commander) return;
+            _scuttled = true;
             CurrentHp = 0f;
             UpdateHealthBar();
             HandleDestruction();
@@ -73,6 +74,29 @@ namespace OutbreakCommander.Units
                 HandleDestruction();
         }
 
+        private bool _scuttled;
+
+        /// <summary>Host: Gebäude explodiert beim Zerstören (Radius, Schaden). Die Simulation verteilt den Schaden.</summary>
+        public static event System.Action<UnitActor, float, float> DeathExplosion;
+
+        /// <summary>Explosionswerte nach Supreme-Commander-Vorbild: je größer das Kraftwerk, desto heftiger.</summary>
+        public bool TryGetDeathExplosion(out float radius, out float damage)
+        {
+            switch (Archetype)
+            {
+                case UnitArchetype.PowerGenerator: radius = 7f; damage = 300f; return true;
+                case UnitArchetype.PowerGeneratorT2: radius = 11f; damage = 1500f; return true;
+                case UnitArchetype.PowerGeneratorT3: radius = 16f; damage = 6000f; return true;
+                case UnitArchetype.SolarParagonCore: radius = 30f; damage = 20000f; return true;
+                case UnitArchetype.EnergyStorage: radius = 8f; damage = 800f; return true;
+                case UnitArchetype.MassFabricatorT2: radius = 7f; damage = 450f; return true;
+                case UnitArchetype.MassFabricatorT3: radius = 12f; damage = 3000f; return true;
+            }
+            radius = 0f;
+            damage = 0f;
+            return false;
+        }
+
         private void HandleDestruction()
         {
             if (_destructionHandled) return;
@@ -89,6 +113,10 @@ namespace OutbreakCommander.Units
 
             CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 1.5f, Palette.AlloyAccent, 18, 11f, 1.1f);
             SynthAudioManager.Instance?.PlayExplosion(Archetype == UnitArchetype.Commander || Stats.IsExperimental ? 1f : 0.45f);
+
+            // Energie-Gebäude explodieren wie in Supreme Commander (nicht beim Abriss)
+            if (!_scuttled && IsConstructed && TryGetDeathExplosion(out float radius, out float damage))
+                DeathExplosion?.Invoke(this, radius, damage);
             if (Archetype == UnitArchetype.Commander || Stats.IsExperimental)
                 StrategicCameraController.Instance?.TriggerShake(1.8f);
         }
@@ -97,12 +125,18 @@ namespace OutbreakCommander.Units
         {
             var sim = OutbreakCommander.Gameplay.MatchSimulation.Instance;
             if (sim == null || reclaimMass < 1f) return;
+            var prop = CreateWreck(pos, unitRadius, reclaimMass, sim.MapGrid);
+            sim.RegisterWreck(prop);
+        }
 
+        /// <summary>Wrack-Objekt bauen (Host beim Zerstören, Client beim Spiegeln aus dem Snapshot).</summary>
+        public static ReclaimableProp CreateWreck(Vector3 pos, float unitRadius, float reclaimMass, MapGrid grid)
+        {
             var root = new GameObject($"Wreckage_{reclaimMass:0}M");
             float s = Mathf.Clamp(unitRadius * 0.85f, 1.1f, 3.6f);
-            float groundY = sim.MapGrid.SampleSurfaceY(pos, sim.MapGrid.IsNavigableWater(pos));
+            float groundY = grid.SampleSurfaceY(pos, grid.IsNavigableWater(pos));
             root.transform.position = new Vector3(pos.x, groundY + 0.45f, pos.z);
-            root.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            root.transform.rotation = Quaternion.Euler(0f, (pos.x * 13.7f + pos.z * 7.3f) % 360f, 0f);
 
             var wreckMat = MaterialLibrary.GetLit("BuildingWreckMat", Palette.Hex("#4B5361"), 0.35f, 0.5f, Palette.AlloyAccent, 0.35f);
 
@@ -125,7 +159,8 @@ namespace OutbreakCommander.Units
 
             var prop = root.AddComponent<ReclaimableProp>();
             prop.Initialize(ReclaimKind.Wreckage, reclaimMass, 0f);
-            sim.Reclaimables.Add(prop);
+            prop.InitialRadius = unitRadius;
+            return prop;
         }
 
         public void ApplyEmpDisruption(float seconds)

@@ -167,7 +167,16 @@ namespace OutbreakCommander.UI
                 _selectionTitleText.text = d.DistrictName.ToUpper();
                 _selectionTierBadgeText.text = d.IsEvacuated ? "EVAK." : "STADT";
                 _selectionTierBadgeText.color = d.IsEvacuated ? Palette.PlayerPrimary : Palette.CivilianAccent;
-                _selectionInfoText.text = $"Einwohner: {d.CiviliansAlive}/{d.MaxCivilians} · Bonus: +{d.EnergySupportPerSec:0} E/s · +{d.MassSupportPerSec:0.0} M/s";
+                if (d.IsFallen)
+                {
+                    _selectionTierBadgeText.text = "GEFALLEN";
+                    _selectionTierBadgeText.color = Palette.UiDanger;
+                    _selectionInfoText.text = d.RecaptureProgress > 0.01f
+                        ? $"RÜCKEROBERUNG {d.RecaptureProgress * 100f:0}% — Gebiet halten, keine Zombies in {CityDistrict.RecaptureRadius:0} m!"
+                        : $"Von der Breed besetzt (macht sie stärker). Zurückerobern: Einheiten in {CityDistrict.RecaptureRadius:0} m schicken, Zombies dort töten, 20 s halten.";
+                }
+                else
+                    _selectionInfoText.text = $"Einwohner: {d.CiviliansAlive}/{d.MaxCivilians} · Bonus: +{d.EnergySupportPerSec:0} E/s · +{d.MassSupportPerSec:0.0} M/s";
             }
             else if (ctrl.SelectedUnits.Count == 1)
             {
@@ -240,10 +249,10 @@ namespace OutbreakCommander.UI
             }
             else if (multiMode)
             {
-                _selectionTitleText.text = $"GRUPPENAUSWAHL ({ctrl.SelectedUnits.Count})";
+                _selectionTitleText.text = $"GRUPPE ({ctrl.SelectedUnits.Count}) <size=10><color=#8A97A8>Klick = nur diese · Shift = entfernen</color></size>";
                 _selectionTierBadgeText.text = "GRUPPE";
                 _selectionTierBadgeText.color = Palette.SelectionRing;
-                _selectionInfoText.text = "Klick Kachel = Filtern · Shift/Cmd = Entfernen";
+                _selectionInfoText.text = string.Empty; // Platz für die Kacheln
             }
             else
             {
@@ -307,9 +316,20 @@ namespace OutbreakCommander.UI
             for (int i = 0; i < _multiSelectTiles.Count; i++) Destroy(_multiSelectTiles[i]);
             _multiSelectTiles.Clear();
 
-            int col = 0, row = 0;
+            // Kacheln passend zur Feldbreite: 4 Spalten × 2 Reihen, Symbol + Anzahl + Name
+            float areaW = Mathf.Max(200f, _multiSelectGrid.rect.width);
+            float areaH = Mathf.Max(60f, _multiSelectGrid.rect.height);
+            const int cols = 4, rows = 2;
+            const float gap = 4f;
+            float tileW = (areaW - gap * (cols - 1)) / cols;
+            float tileH = Mathf.Min(44f, (areaH - gap * (rows - 1)) / rows);
+            int maxTiles = cols * rows;
+            int groupCount = grouped.Count;
+            int index = 0;
             foreach (var kv in grouped)
             {
+                if (index >= maxTiles) break;
+                bool overflowTile = index == maxTiles - 1 && groupCount > maxTiles;
                 var arch = kv.Key;
                 var list = kv.Value;
                 var stats = UnitDefinitions.Get(arch);
@@ -318,21 +338,56 @@ namespace OutbreakCommander.UI
                 avgHp /= Mathf.Max(1, list.Count);
 
                 var capturedArch = arch;
-                var btn = CreateButton(_multiSelectGrid, $"MsTile_{arch}", $"T{stats.TechTier} {stats.DisplayName}\n×{list.Count}",
-                    Palette.PlayerDark, Palette.UiTextLight, () =>
-                    {
-                        bool remove = RtsPlayerController.IsQueueModifierHeld(UnityEngine.InputSystem.Keyboard.current);
-                        RtsPlayerController.Instance?.FilterSelectionToArchetype(capturedArch, remove);
-                    });
-
+                var btn = CreateButton(_multiSelectGrid, $"MsTile_{arch}", "", Palette.PlayerDark, Palette.UiTextLight, () =>
+                {
+                    bool remove = RtsPlayerController.IsQueueModifierHeld(UnityEngine.InputSystem.Keyboard.current);
+                    RtsPlayerController.Instance?.FilterSelectionToArchetype(capturedArch, remove);
+                });
                 var r = btn.GetComponent<RectTransform>();
                 r.anchorMin = new Vector2(0f, 1f);
                 r.anchorMax = new Vector2(0f, 1f);
                 r.pivot = new Vector2(0f, 1f);
-                r.anchoredPosition = new Vector2(col * 98f, -row * 50f);
-                r.sizeDelta = new Vector2(93f, 45f);
+                int col = index % cols, row = index / cols;
+                r.anchoredPosition = new Vector2(col * (tileW + gap), -row * (tileH + gap));
+                r.sizeDelta = new Vector2(tileW, tileH);
 
-                // Mini HP strip at bottom of tile
+                if (overflowTile)
+                {
+                    var more = CreateLabel(r, "More", Vector2.zero, Vector2.zero, $"+{groupCount - maxTiles + 1}\n<size=9>weitere Typen</size>", 13, Palette.UiTextLight, TextAlignmentOptions.Center);
+                    Stretch(more.rectTransform);
+                    _multiSelectTiles.Add(btn.gameObject);
+                    break;
+                }
+
+                var icGo = new GameObject("Icon");
+                var icRect = icGo.AddComponent<RectTransform>();
+                icRect.SetParent(r, false);
+                icRect.anchorMin = new Vector2(0f, 0.5f);
+                icRect.anchorMax = new Vector2(0f, 0.5f);
+                icRect.pivot = new Vector2(0f, 0.5f);
+                icRect.anchoredPosition = new Vector2(3f, 2f);
+                float icon = Mathf.Min(tileH - 10f, 30f);
+                icRect.sizeDelta = new Vector2(icon, icon);
+                var icImg = icGo.AddComponent<UnityEngine.UI.Image>();
+                icImg.sprite = BuildCardIconAtlas.GetArchetypeIcon(arch);
+                icImg.preserveAspect = true;
+                icImg.raycastTarget = false;
+
+                var count = CreateLabel(r, "Count", Vector2.zero, Vector2.zero, $"×{list.Count}", 15, Palette.UiTextLight, TextAlignmentOptions.TopRight);
+                count.fontStyle = FontStyles.Bold;
+                count.rectTransform.anchorMin = new Vector2(0f, 0f);
+                count.rectTransform.anchorMax = new Vector2(1f, 1f);
+                count.rectTransform.offsetMin = new Vector2(icon + 4f, 0f);
+                count.rectTransform.offsetMax = new Vector2(-4f, -2f);
+
+                var name = CreateLabel(r, "Name", Vector2.zero, Vector2.zero, $"T{stats.TechTier} {stats.DisplayName}", 9, Palette.UiTextMuted, TextAlignmentOptions.BottomRight);
+                name.textWrappingMode = TextWrappingModes.NoWrap;
+                name.overflowMode = TextOverflowModes.Ellipsis;
+                name.rectTransform.anchorMin = new Vector2(0f, 0f);
+                name.rectTransform.anchorMax = new Vector2(1f, 1f);
+                name.rectTransform.offsetMin = new Vector2(icon + 4f, 6f);
+                name.rectTransform.offsetMax = new Vector2(-4f, 0f);
+
                 var hpGo = new GameObject("MiniHp");
                 var hpRect = hpGo.AddComponent<RectTransform>();
                 hpRect.SetParent(r, false);
@@ -340,7 +395,7 @@ namespace OutbreakCommander.UI
                 hpRect.anchorMax = new Vector2(1f, 0f);
                 hpRect.pivot = new Vector2(0f, 0f);
                 hpRect.anchoredPosition = new Vector2(2f, 2f);
-                hpRect.sizeDelta = new Vector2(-4f, 4f);
+                hpRect.sizeDelta = new Vector2(-4f, 3f);
                 var hpImg = hpGo.AddComponent<UnityEngine.UI.Image>();
                 hpImg.sprite = _whiteSprite;
                 hpImg.type = UnityEngine.UI.Image.Type.Filled;
@@ -350,8 +405,7 @@ namespace OutbreakCommander.UI
                 hpImg.raycastTarget = false;
 
                 _multiSelectTiles.Add(btn.gameObject);
-                col++;
-                if (col >= 4) { col = 0; row++; if (row >= 2) break; }
+                index++;
             }
         }
 
@@ -540,8 +594,10 @@ namespace OutbreakCommander.UI
             _selShieldText = CreateLabel(shBarRect, "ShTxt", Vector2.zero, Vector2.zero, "SCHILD", 10, Palette.UiTextLight, TextAlignmentOptions.Center);
             Stretch(_selShieldText.rectTransform);
 
-            _selectionInfoText = CreateLabel(infoPanel, "SelectionInfo", new Vector2(10f, -50f), new Vector2(344f, 40f),
-                "Wähle ACU [,] oder Techniker [.]", 11, Palette.UiTextMuted, TextAlignmentOptions.TopLeft);
+            _selectionInfoText = CreateLabel(infoPanel, "SelectionInfo", new Vector2(10f, -52f), new Vector2(344f, 58f),
+                "Wähle ACU [,] oder Techniker [.]", 12, Palette.UiTextMuted, TextAlignmentOptions.TopLeft);
+            _selectionInfoText.textWrappingMode = TextWrappingModes.Normal;
+            _selectionInfoText.overflowMode = TextOverflowModes.Ellipsis;
 
             // Single-Unit Build / Upgrade / Production Progress Bar inside SelectionPanel
             var spBar = CreatePanel("SingleProgressBar", infoPanel, Palette.ShadowDeep, Palette.CivilianAccent);
@@ -577,7 +633,7 @@ namespace OutbreakCommander.UI
             _multiSelectGrid.anchorMin = new Vector2(0f, 0f);
             _multiSelectGrid.anchorMax = new Vector2(1f, 1f);
             _multiSelectGrid.offsetMin = new Vector2(8f, 42f);
-            _multiSelectGrid.offsetMax = new Vector2(-8f, -50f);
+            _multiSelectGrid.offsetMax = new Vector2(-8f, -30f);
             msGo.SetActive(false);
 
             // Bottom 6 Proportional Tactical Order Buttons (authentic SupCom hotkeys inside 364px!)

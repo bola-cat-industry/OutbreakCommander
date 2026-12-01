@@ -77,12 +77,17 @@ namespace OutbreakCommander.Zombies
         public IReadOnlyList<EvolutionInfo> ActiveEvolutions => _active;
 
         public event Action<EvolutionInfo> EvolutionTriggered;
+        /// <summary>60 s vor der nächsten Mutation (nur Host).</summary>
+        public event Action<EvolutionInfo> EvolutionWarning;
+        public const float WarningSeconds = 60f;
+        private bool _warned;
 
         public void Initialize()
         {
             _active.Clear();
             _activeSet.Clear();
             BiomassCollected = 0f;
+            _warned = false;
             TimeUntilNextEvolution = OutbreakCommander.Core.DifficultySettings.Current.FirstEvolution;
             RollNextUpcoming();
         }
@@ -105,9 +110,16 @@ namespace OutbreakCommander.Zombies
         {
             if (!UpcomingEvolution.HasValue) return;
 
+            float before = TimeUntilNextEvolution;
             TimeUntilNextEvolution -= dt;
+            if (!_warned && before > 0f && TimeUntilNextEvolution <= WarningSeconds)
+            {
+                _warned = true;
+                EvolutionWarning?.Invoke(UpcomingEvolution.Value);
+            }
             if (TimeUntilNextEvolution <= 0f)
             {
+                _warned = false;
                 TriggerEvolution(UpcomingEvolution.Value);
                 var diff = OutbreakCommander.Core.DifficultySettings.Current;
                 TimeUntilNextEvolution = Mathf.Max(diff.EvolutionMinInterval, diff.EvolutionInterval - _active.Count * 10f);
