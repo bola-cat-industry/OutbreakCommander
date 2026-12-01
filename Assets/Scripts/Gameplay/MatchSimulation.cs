@@ -345,6 +345,7 @@ namespace OutbreakCommander.Gameplay
                 }
 
                 float assistBP = GetAssistingBuildPower(u);
+                u.LastEcoEfficiency = eco.Efficiency;
 
                 if (!u.IsConstructed)
                 {
@@ -416,22 +417,22 @@ namespace OutbreakCommander.Gameplay
                     float sqr = (u.transform.position - o.transform.position).sqrMagnitude;
                     if (sqr > adjRangeSqr) continue;
 
-                    // 1. Mass Storage around Mass Extractor -> +12.5% each (max +50%)
-                    if (u.Archetype == UnitArchetype.AlloyExtractor && o.Archetype == UnitArchetype.MassStorage)
+                    // 1. Mass Storage around Mass Extractor or Mass Fabricator -> +12.5% each (max +50%)
+                    if ((u.Archetype == UnitArchetype.AlloyExtractor || u.IsMassFabricator) && o.Archetype == UnitArchetype.MassStorage)
                         adjMassStorages++;
 
                     // 2. Energy Storage around Power Generator -> +12.5% each (max +50%)
                     if (u.IsPowerGenerator && o.Archetype == UnitArchetype.EnergyStorage)
                         adjEnergyStorages++;
 
-                    // 3. Power Generators / Energy Storages around Factories & Shields -> Energy cost discount (max -50%)
-                    if (u.IsFactory || u.Archetype == UnitArchetype.ShieldGenerator)
+                    // 3. Power Generators / Energy Storages around Factories, Mass Fabricators & Shields -> Energy cost discount (max -50%)
+                    if (u.IsFactory || u.IsAreaShieldGenerator || u.IsMassFabricator)
                     {
                         if (o.Archetype == UnitArchetype.PowerGenerator || o.Archetype == UnitArchetype.EnergyStorage)
                             energyDiscount += 0.0625f;
                         else if (o.Archetype == UnitArchetype.PowerGeneratorT2)
                             energyDiscount += 0.125f;
-                        else if (o.Archetype == UnitArchetype.PowerGeneratorT3)
+                        else if (o.Archetype == UnitArchetype.PowerGeneratorT3 || o.Archetype == UnitArchetype.SolarParagonCore)
                             energyDiscount += 0.25f;
                     }
 
@@ -644,6 +645,12 @@ namespace OutbreakCommander.Gameplay
         private void ExecuteBuildCommand(GameCommand cmd)
         {
             var type = (UnitArchetype)cmd.ParamInt;
+            var excl = UnitDefinitions.GetExclusiveFaction(type);
+            if (excl.HasValue && excl.Value != LocalFaction.Id)
+            {
+                MilestoneAnnouncement?.Invoke($"{UnitDefinitions.Get(type).DisplayName} ist exklusiv für {FactionDefinitions.Get(excl.Value).Name}!", Palette.UiWarning);
+                return;
+            }
             var stats = UnitDefinitions.Get(type);
             int neededBuilderTier = stats.IsExperimental ? 3 : stats.TechTier;
 
@@ -728,6 +735,12 @@ namespace OutbreakCommander.Gameplay
         private void ExecuteQueueUnitCommand(GameCommand cmd)
         {
             var type = (UnitArchetype)cmd.ParamInt;
+            var excl = UnitDefinitions.GetExclusiveFaction(type);
+            if (excl.HasValue && excl.Value != LocalFaction.Id)
+            {
+                MilestoneAnnouncement?.Invoke($"{UnitDefinitions.Get(type).DisplayName} ist exklusiv für {FactionDefinitions.Get(excl.Value).Name}!", Palette.UiWarning);
+                return;
+            }
             var stats = UnitDefinitions.Get(type);
             UnitArchetype neededFactory = UnitDefinitions.GetProducerFactory(type);
 
@@ -1001,14 +1014,18 @@ namespace OutbreakCommander.Gameplay
         public static bool HasAdjacencySynergy(UnitArchetype placing, UnitActor neighbor)
         {
             if (neighbor == null || !neighbor.Stats.IsBuilding) return false;
-            bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3;
-            bool placingFactory = placing == UnitArchetype.LandFactory || placing == UnitArchetype.AirFactory || placing == UnitArchetype.NavalShipyard;
+            bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3 || placing == UnitArchetype.SolarParagonCore;
+            bool placingFab = placing == UnitArchetype.MassFabricatorT2 || placing == UnitArchetype.MassFabricatorT3;
+            bool placingFactory = placing == UnitArchetype.LandFactory || placing == UnitArchetype.AirFactory || placing == UnitArchetype.NavalShipyard || placing == UnitArchetype.SupportCommandGate;
             bool placingShield = placing == UnitArchetype.ShieldGenerator || placing == UnitArchetype.ShieldGeneratorT3;
-            bool placingTurret = placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.AntiAirTurret || placing == UnitArchetype.TorpedoLauncher || placing == UnitArchetype.ExpArtillery;
+            bool placingTurret = placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.AntiAirTurret || placing == UnitArchetype.TorpedoLauncher
+                || placing == UnitArchetype.HeavyDefenseT2 || placing == UnitArchetype.ArtilleryT2 || placing == UnitArchetype.TacticalMissileLauncher
+                || placing == UnitArchetype.SamLauncherT3 || placing == UnitArchetype.RavagerBunker || placing == UnitArchetype.ExpArtillery;
 
-            if (placing == UnitArchetype.MassStorage && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.IsFactory)) return true;
-            if (placing == UnitArchetype.EnergyStorage && (neighbor.IsPowerGenerator || neighbor.IsFactory || neighbor.IsAreaShieldGenerator)) return true;
-            if (placingPower && (neighbor.IsFactory || neighbor.Archetype == UnitArchetype.EnergyStorage || neighbor.IsAreaShieldGenerator || neighbor.IsDefenseTurret)) return true;
+            if (placing == UnitArchetype.MassStorage && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.IsFactory || neighbor.IsMassFabricator)) return true;
+            if (placing == UnitArchetype.EnergyStorage && (neighbor.IsPowerGenerator || neighbor.IsFactory || neighbor.IsAreaShieldGenerator || neighbor.IsMassFabricator)) return true;
+            if (placingPower && (neighbor.IsFactory || neighbor.Archetype == UnitArchetype.EnergyStorage || neighbor.IsAreaShieldGenerator || neighbor.IsDefenseTurret || neighbor.IsMassFabricator)) return true;
+            if (placingFab && (neighbor.IsPowerGenerator || neighbor.Archetype == UnitArchetype.EnergyStorage || neighbor.Archetype == UnitArchetype.MassStorage)) return true;
             if (placingFactory && (neighbor.IsPowerGenerator || neighbor.Archetype == UnitArchetype.EnergyStorage || neighbor.Archetype == UnitArchetype.MassStorage || neighbor.Archetype == UnitArchetype.AlloyExtractor)) return true;
             if ((placingShield || placingTurret) && neighbor.IsPowerGenerator) return true;
             return false;

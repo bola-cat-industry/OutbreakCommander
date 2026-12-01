@@ -320,12 +320,13 @@ namespace OutbreakCommander.UI
                 pImg.preserveAspect = true;
                 pImg.raycastTarget = false;
 
-                var fName = CreateLabel(card, "FacName", new Vector2(140f, -14f), new Vector2(326f, 32f), fac.Name.ToUpper(), 20, fac.PrimaryColor, TextAlignmentOptions.Left);
+                var fName = CreateLabel(card, "FacName", new Vector2(140f, -12f), new Vector2(326f, 30f), fac.Name.ToUpper(), 19, fac.PrimaryColor, TextAlignmentOptions.Left);
                 fName.fontStyle = FontStyles.Bold;
-                CreateLabel(card, "CmdName", new Vector2(140f, -46f), new Vector2(326f, 24f), fac.CommanderName, 16, Palette.UiTextLight, TextAlignmentOptions.Left);
-                CreateLabel(card, "CmdTrait", new Vector2(140f, -72f), new Vector2(326f, 44f), fac.CommanderTrait, 13, Palette.UiTextMuted, TextAlignmentOptions.TopLeft);
-                CreateLabel(card, "FacBonus", new Vector2(14f, -138f), new Vector2(450f, 44f), fac.BonusSummary, 14, fac.AccentColor, TextAlignmentOptions.TopLeft);
-                CreateLabel(card, "FacExp", new Vector2(14f, -188f), new Vector2(450f, 28f), $"Signatur-Experimental (T4): {fac.ExperimentalName}", 14, Palette.UiTextLight, TextAlignmentOptions.Left);
+                CreateLabel(card, "CmdName", new Vector2(140f, -42f), new Vector2(326f, 22f), fac.CommanderName, 15, Palette.UiTextLight, TextAlignmentOptions.Left);
+                CreateLabel(card, "CmdTrait", new Vector2(140f, -66f), new Vector2(326f, 44f), fac.CommanderTrait, 13, Palette.UiTextMuted, TextAlignmentOptions.TopLeft);
+                CreateLabel(card, "FacBonus", new Vector2(14f, -132f), new Vector2(450f, 38f), fac.BonusSummary, 13, fac.AccentColor, TextAlignmentOptions.TopLeft);
+                CreateLabel(card, "FacExcl", new Vector2(14f, -170f), new Vector2(450f, 24f), fac.ExclusiveSummary, 12, Palette.EnergyAccent, TextAlignmentOptions.Left);
+                CreateLabel(card, "FacExp", new Vector2(14f, -196f), new Vector2(450f, 24f), $"Signatur-Experimental (T4): {fac.ExperimentalName}", 13, Palette.UiTextLight, TextAlignmentOptions.Left);
             }
 
             var deployBtn = CreateButton(dock, "DeployButton", "EINSATZ STARTEN", Palette.PlayerPrimary, Palette.ShadowDeep, () =>
@@ -953,6 +954,7 @@ namespace OutbreakCommander.UI
                     AddBuildCard("6 LUFT-FABRIK", "9×9m · 240M · 2.1kE", UnitArchetype.AirFactory, Palette.UiPanel, Palette.SelectionRing, 1);
                     AddBuildCard("7 MARINE-WERFT", "Küste · 280M", UnitArchetype.NavalShipyard, Palette.UiPanel, Palette.BuildingGlass, 1);
                     AddBuildCard("8 PUNKT-ABWEHR", "Boden 34m · 190M", UnitArchetype.DefenseTurret, Palette.UiPanel, Palette.PlayerSecondary, 1);
+                    AddBuildCard("MAUER T1", "1800 HP · 20M", UnitArchetype.WallSegment, Palette.UiPanel, Palette.AlloyAccent, 1);
                     AddBuildCard("FLAK (AA)", "Land/See · 165M", UnitArchetype.AntiAirTurret, Palette.UiPanel, Palette.EnergyAccent, 1);
                     AddBuildCard("TORPEDO", "Wasser · 210M", UnitArchetype.TorpedoLauncher, Palette.UiPanel, Palette.BuildingGlass, 1);
                     AddBuildCard("BIO-RADAR", "Intel · 110M", UnitArchetype.BioScanner, Palette.UiPanel, Palette.CivilianAccent, 1);
@@ -968,9 +970,15 @@ namespace OutbreakCommander.UI
                     else
                     {
                         AddBuildCard("T2 KRAFTWERK", "6×6m · +260E · 620M", UnitArchetype.PowerGeneratorT2, Palette.PlayerDark, Palette.EnergyAccent, 2);
+                        AddBuildCard("T2 MASSE-FAB", "+3.0M / -150E · 260M", UnitArchetype.MassFabricatorT2, Palette.PlayerDark, Palette.CivilianAccent, 2);
                         AddBuildCard("T2 SCHILD", "26m Kuppel · 480M", UnitArchetype.ShieldGenerator, Palette.PlayerDark, Palette.SelectionRing, 2);
-                        AddBuildCard("T2 EXTR.", "Extraktor aufrüsten", UnitArchetype.AlloyExtractor, Palette.UiPanel, Palette.CivilianAccent, 2);
-                        AddBuildCard("T2 ABWEHR", "Turm aufrüsten", UnitArchetype.DefenseTurret, Palette.UiPanel, Palette.PlayerSecondary, 2);
+                        AddBuildCard("T2 PLASMA-TURM", "48m Flächen · 460M", UnitArchetype.HeavyDefenseT2, Palette.PlayerDark, Palette.PlayerSecondary, 2);
+                        AddBuildCard("T2 HAUBITZE", "140m Arty · 1.25kM", UnitArchetype.ArtilleryT2, Palette.PlayerDark, Palette.AlloyAccent, 2);
+                        AddBuildCard("T2 TML-WERFER", "175m Rakete · 1.1kM", UnitArchetype.TacticalMissileLauncher, Palette.PlayerDark, Palette.UiWarning, 2);
+                        if (sim.LocalFaction.Id == FactionId.Directorate)
+                            AddBuildCard("★ THERMOBAR", "Bunker +800S · 720M", UnitArchetype.RavagerBunker, Palette.PlayerPrimary, Palette.ShadowDeep, 2);
+                        else if (sim.LocalFaction.Id == FactionId.Helix)
+                            AddBuildCard("★ NANO-STATION", "25 BP Auto 36m · 380M", UnitArchetype.NanoHiveStation, Palette.PlayerPrimary, Palette.ShadowDeep, 2);
                     }
                 }
                 else if (_activeTechTab == 3)
@@ -982,7 +990,10 @@ namespace OutbreakCommander.UI
                     else
                     {
                         AddBuildCard("T3 FUSION", "12×12m · +1.2kE", UnitArchetype.PowerGeneratorT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                        AddBuildCard("T3 MASSE-REPL.", "+18M / -950E · 1.6kM", UnitArchetype.MassFabricatorT3, Palette.PlayerDark, Palette.CivilianAccent, 3);
                         AddBuildCard("T3 SCHILD", "42m Kuppel · 1.65kM", UnitArchetype.ShieldGeneratorT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
+                        AddBuildCard("T3 SAM-FLAK", "95m Luft · 950M", UnitArchetype.SamLauncherT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                        AddBuildCard("QUANTEN-PORTAL", "Baut SACUs · 1.9kM", UnitArchetype.SupportCommandGate, Palette.PlayerDark, Palette.SelectionRing, 3);
                         AddBuildCard("T3 NUKE-SILO", "12kM · 180kE", UnitArchetype.NukeSilo, Palette.PlayerDark, Palette.UiDanger, 3);
                         AddBuildCard("T3 ANTI-NUKE", "90m Schutz · 2.4kM", UnitArchetype.AntiNukeDefense, Palette.PlayerDark, Palette.CivilianAccent, 3);
                     }
@@ -996,9 +1007,11 @@ namespace OutbreakCommander.UI
                     else
                     {
                         var sigExp = sim.LocalFaction.SignatureExperimental;
-                        AddBuildCard($"T4 {sim.LocalFaction.ExperimentalName}", "Direktbau", sigExp, Palette.PlayerDark, sim.LocalFaction.AccentColor, 4);
+                        AddBuildCard($"★ {sim.LocalFaction.ExperimentalName}", "Fraktions-T4", sigExp, Palette.PlayerDark, sim.LocalFaction.AccentColor, 4);
                         AddBuildCard("T4 HELLFIRE", "115m · 3.8kM", UnitArchetype.ExpHellfire, Palette.PlayerDark, Palette.AlloyAccent, 4);
                         AddBuildCard("T4 SONNENBR.", "550m · 14kM", UnitArchetype.ExpArtillery, Palette.PlayerDark, Palette.UiDanger, 4);
+                        if (sim.LocalFaction.Id == FactionId.Solaris)
+                            AddBuildCard("★ PARAGON-KERN", "+6kE / +150M · 11kM", UnitArchetype.SolarParagonCore, Palette.EnergyAccent, Palette.ShadowDeep, 4);
                     }
                 }
                 else if (_activeTechTab == 5 && hasAcu && sim.LocalCommander != null)
@@ -1057,48 +1070,71 @@ namespace OutbreakCommander.UI
                     {
                         if (_activeTechTab == 1)
                         {
-                            AddProdCard("T1 TECHNIKER", "Baut T1 · 52M / 260E", UnitArchetype.Pioneer, Palette.UiPanel, Palette.AlloyAccent, 1);
-                            AddProdCard("T1 PULS-BOTS", "48M / 240E", UnitArchetype.RifleSquad, Palette.UiPanel, Palette.PlayerSecondary, 1);
-                            AddProdCard("T1 KAMPFPANZER", "84M / 420E", UnitArchetype.LightTank, Palette.UiPanel, Palette.PlayerPrimary, 1);
+                            AddProdCard("T1 TECHNIKER", "Baut T1 · 52M", UnitArchetype.Pioneer, Palette.UiPanel, Palette.AlloyAccent, 1);
+                            AddProdCard("T1 PULS-BOTS", "48M · 240E", UnitArchetype.RifleSquad, Palette.UiPanel, Palette.PlayerSecondary, 1);
+                            AddProdCard("T1 KAMPFPANZER", "84M · 420E", UnitArchetype.LightTank, Palette.UiPanel, Palette.PlayerPrimary, 1);
+                            AddProdCard("T1 MÖRSER-BOT", "Arty 52m · 78M", UnitArchetype.MobileArtilleryT1, Palette.UiPanel, Palette.EnergyAccent, 1);
+                            AddProdCard("T1 MOBIL-FLAK", "Luft 38m · 68M", UnitArchetype.MobileAntiAirT1, Palette.UiPanel, Palette.CivilianAccent, 1);
                         }
                         else if (_activeTechTab == 2)
                         {
-                            AddProdCard("T2 TECHNIKER", "Baut T2 · 130M / 650E", UnitArchetype.EngineerT2, Palette.PlayerDark, Palette.AlloyAccent, 2);
-                            AddProdCard("T2 HORDEN-BRECHER", "260M / 1.4kE", UnitArchetype.FlameTank, Palette.PlayerDark, Palette.AlloyAccent, 2);
+                            AddProdCard("T2 TECHNIKER", "Baut T2 · 130M", UnitArchetype.EngineerT2, Palette.PlayerDark, Palette.AlloyAccent, 2);
+                            AddProdCard("T2 HORDEN-BRECH.", "260M · 1.4kE", UnitArchetype.FlameTank, Palette.PlayerDark, Palette.AlloyAccent, 2);
+                            AddProdCard("T2 MOBIL-SCHILD", "18m Kuppel · 240M", UnitArchetype.MobileShieldT2, Palette.PlayerDark, Palette.SelectionRing, 2);
+                            AddProdCard("T2 RAKETEN-WERF.", "82m Reichw. · 280M", UnitArchetype.MobileMissileT2, Palette.PlayerDark, Palette.EnergyAccent, 2);
+                            if (sim.LocalFaction.Id == FactionId.Helix)
+                                AddProdCard("★ CYBER-STALKER", "Amphib. · 290M", UnitArchetype.ViperSpiderBot, Palette.PlayerPrimary, Palette.ShadowDeep, 2);
+                            else if (sim.LocalFaction.Id == FactionId.Solaris)
+                                AddProdCard("★ SOLAR-PRISMA", "Hover 56m · 340M", UnitArchetype.PrismHoverTank, Palette.PlayerPrimary, Palette.ShadowDeep, 2);
                         }
                         else if (_activeTechTab == 3)
                         {
                             AddProdCard("T3 TECHNIKER", "Baut T3/T4 · 310M", UnitArchetype.EngineerT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
-                            AddProdCard("T3 STURM-MECH", "720M / 4.8kE", UnitArchetype.SiegeMech, Palette.PlayerDark, Palette.EnergyAccent, 3);
-                            AddProdCard("T3 ARTILLERIE", "820M / 5.4kE", UnitArchetype.MobileArtillery, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                            AddProdCard("T3 STURM-MECH", "720M · 4.8kE", UnitArchetype.SiegeMech, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                            AddProdCard("T3 ARTILLERIE", "820M · 5.4kE", UnitArchetype.MobileArtillery, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                            AddProdCard("T3 RAIL-SNIPER", "74m Präzis. · 780M", UnitArchetype.SniperBotT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
+                            if (sim.LocalFaction.Id == FactionId.Directorate)
+                                AddProdCard("★ BELAGER.-KOLOSS", "900S · 980M", UnitArchetype.PercivalTank, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
                         }
                     }
                     else if (f.Archetype == UnitArchetype.AirFactory)
                     {
                         if (_activeTechTab == 1)
                         {
-                            AddProdCard("T1 TECHNIKER", "52M / 260E", UnitArchetype.Pioneer, Palette.UiPanel, Palette.AlloyAccent, 1);
-                            AddProdCard("T1 ABFANG-DROHNE", "70M / 650E", UnitArchetype.ScoutDrone, Palette.UiPanel, Palette.SelectionRing, 1);
+                            AddProdCard("T1 TECHNIKER", "52M · 260E", UnitArchetype.Pioneer, Palette.UiPanel, Palette.AlloyAccent, 1);
+                            AddProdCard("T1 ABFANG-DR.", "70M · 650E", UnitArchetype.ScoutDrone, Palette.UiPanel, Palette.SelectionRing, 1);
+                            AddProdCard("T1 TAKT.-BOMBER", "Fläche · 95M", UnitArchetype.T1Bomber, Palette.UiPanel, Palette.AlloyAccent, 1);
                         }
                         else if (_activeTechTab == 2)
                         {
-                            AddProdCard("T2 TECHNIKER", "130M / 650E", UnitArchetype.EngineerT2, Palette.PlayerDark, Palette.AlloyAccent, 2);
-                            AddProdCard("T2 KAMPF-GUNSHIP", "300M / 2.6kE", UnitArchetype.Gunship, Palette.PlayerDark, Palette.SelectionRing, 2);
+                            AddProdCard("T2 TECHNIKER", "130M · 650E", UnitArchetype.EngineerT2, Palette.PlayerDark, Palette.AlloyAccent, 2);
+                            AddProdCard("T2 GUNSHIP", "300M · 2.6kE", UnitArchetype.Gunship, Palette.PlayerDark, Palette.SelectionRing, 2);
                         }
                         else if (_activeTechTab == 3)
                         {
-                            AddProdCard("T3 TECHNIKER", "310M / 1.55kE", UnitArchetype.EngineerT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
-                            AddProdCard("T3 PLASMA-BOMBER", "920M / 8.2kE", UnitArchetype.PlasmaBomber, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                            AddProdCard("T3 TECHNIKER", "310M · 1.55kE", UnitArchetype.EngineerT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                            AddProdCard("T3 JÄGER (ASF)", "Luft-Ass · 360M", UnitArchetype.AirSuperiorityT3, Palette.PlayerDark, Palette.SelectionRing, 3);
+                            AddProdCard("T3 BOMBER", "920M · 8.2kE", UnitArchetype.PlasmaBomber, Palette.PlayerDark, Palette.EnergyAccent, 3);
                         }
                     }
                     else if (f.Archetype == UnitArchetype.NavalShipyard)
                     {
                         if (_activeTechTab == 1)
-                            AddProdCard("T1 KANONENBOOT", "145M / 1.1kE", UnitArchetype.PatrolBoat, Palette.UiPanel, Palette.BuildingGlass, 1);
+                        {
+                            AddProdCard("T1 KANONENBOOT", "145M · 1.1kE", UnitArchetype.PatrolBoat, Palette.UiPanel, Palette.BuildingGlass, 1);
+                            AddProdCard("T1 U-BOOT", "Torpedo · 185M", UnitArchetype.AttackSubmarineT1, Palette.UiPanel, Palette.PlayerPrimary, 1);
+                        }
                         else if (_activeTechTab == 2)
-                            AddProdCard("T2 RAKETEN-FREGATTE", "480M / 3.6kE", UnitArchetype.MissileFrigate, Palette.PlayerDark, Palette.BuildingGlass, 2);
+                        {
+                            AddProdCard("T2 ZERSTÖRER", "68m Dual · 580M", UnitArchetype.DestroyerT2, Palette.PlayerDark, Palette.BuildingGlass, 2);
+                            AddProdCard("T2 FREGATTE", "480M · 3.6kE", UnitArchetype.MissileFrigate, Palette.PlayerDark, Palette.SelectionRing, 2);
+                        }
                         else if (_activeTechTab == 3)
-                            AddProdCard("T3 SCHLACHTKREUZER", "1450M / 11.5kE", UnitArchetype.BattleCruiser, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                            AddProdCard("T3 KREUZER", "1450M · 11.5kE", UnitArchetype.BattleCruiser, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                    }
+                    else if (f.Archetype == UnitArchetype.SupportCommandGate)
+                    {
+                        AddProdCard("T3 SUB-COMM. (SACU)", "30 BP · 3.2kM", UnitArchetype.SupportCommander, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
                     }
 
                     if (f.CanUpgradeTier())
@@ -1646,8 +1682,16 @@ namespace OutbreakCommander.UI
                 string extra = "Bereit für Befehle · [ENTF] = Abriss (60% Masse)";
                 if (u.Archetype == UnitArchetype.AlloyExtractor)
                     extra = $"ERTRAG: +{u.EffectiveMassIncome:0.0} M/s (+{Mathf.Min(4, u.AdjacentMassStorages) * 12.5f:0.0}% Adj · {u.AdjacentMassStorages}/4 Speicher)";
+                else if (u.IsMassFabricator)
+                    extra = $"UMWANDLUNG: +{u.EffectiveMassIncome:0.0} M/s (-{u.EffectiveEnergyUpkeep:0} E/s · {(u.LastEcoEfficiency >= 0.45f ? "AKTIV" : "ENERGIE-STALL!")})";
+                else if (u.IsEngineeringStation)
+                    extra = $"AUTO-ASSIST & REPARATUR: {u.EffectiveBuildPower:0} BP im 36m-Radius";
+                else if (u.IsAreaShieldGenerator && !u.Stats.IsBuilding)
+                    extra = $"MOBILER SCHILD-DOM: {u.AreaShieldRadius:0}m Flächenschutz (-{u.EffectiveEnergyUpkeep:0} E/s)";
                 else if (u.IsPowerGenerator)
-                    extra = $"ERTRAG: +{u.EffectiveEnergyIncome:0} E/s (+{Mathf.Min(4, u.AdjacentEnergyStorages) * 12.5f:0.0}% Adj · {u.AdjacentEnergyStorages}/4 Speicher)";
+                    extra = u.Archetype == UnitArchetype.SolarParagonCore
+                        ? $"PARAGON-KERN: +{u.EffectiveEnergyIncome:0} E/s · +{u.EffectiveMassIncome:0.0} M/s"
+                        : $"ERTRAG: +{u.EffectiveEnergyIncome:0} E/s (+{Mathf.Min(4, u.AdjacentEnergyStorages) * 12.5f:0.0}% Adj · {u.AdjacentEnergyStorages}/4 Speicher)";
                 else if (u.IsFactory)
                     extra = $"RABATT: -{(1f - u.EnergyDrainDiscount) * 100f:0.0}% E · -{(1f - u.MassDrainDiscount) * 100f:0.0}% M · BP {u.EffectiveBuildPower:0}";
                 else if (u.IsMissileBuilding)
@@ -2029,7 +2073,7 @@ namespace OutbreakCommander.UI
                     int tier = u.Archetype == UnitArchetype.Commander ? u.AcuEngineeringTier : u.UpgradeTier;
                     float baseSize = (u.Archetype == UnitArchetype.Commander || u.Stats.IsExperimental) ? 32f : (u.Stats.IsBuilding ? 24f : 23f);
                     Color tint = u.IsSelected ? Palette.SelectionRing
-                        : (u.Archetype == UnitArchetype.AlloyExtractor || u.Archetype == UnitArchetype.MassStorage ? Palette.CivilianAccent
+                        : (u.Archetype == UnitArchetype.AlloyExtractor || u.Archetype == UnitArchetype.MassStorage || u.IsMassFabricator ? Palette.CivilianAccent
                         : (u.IsPowerGenerator || u.Archetype == UnitArchetype.EnergyStorage ? Palette.EnergyAccent
                         : (u.IsNukeSilo ? Palette.UiDanger : sim.LocalFaction.PrimaryColor)));
                     PlaceIcon(u.transform.position + Vector3.up * (heightLift + (u.Stats.IsAir ? 6f : 0f)), StrategicIconAtlas.GetUnitIcon(u.Archetype, tier), tint, baseSize * iconMult);

@@ -386,6 +386,225 @@ namespace OutbreakCommander.Units
                     var b2 = Part(PrimitiveType.Cube, turretRoot, new Vector3(0.9f, 1.85f, 2.8f), new Vector3(0.85f, 0.85f, 6.4f), alloyGlow);
                     b2.localRotation = Quaternion.Euler(-26f, 0f, 0f);
                     break;
+
+                // --- v7.0 SUPCOM ROSTER & FACTION EXCLUSIVES ---
+                case UnitArchetype.WallSegment:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.85f, 0f), new Vector3(2.85f, 1.7f, 1.6f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.6f, 0f), new Vector3(2.9f, 0.35f, 0.9f), secondary);
+                    break;
+
+                case UnitArchetype.MassFabricatorT2:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.45f, 0f), new Vector3(2.7f, 0.9f, 2.7f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.5f, 0f), new Vector3(1.5f, 1.0f, 1.5f), alloyGlow);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.9f, 0f), new Vector3(2.2f, 0.35f, 2.2f), primary);
+                    break;
+
+                case UnitArchetype.MassFabricatorT3:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.65f, 0f), new Vector3(5.6f, 0.65f, 5.6f), dark);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 2.8f, 0f), Vector3.one * 2.8f, alloyGlow);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 2.4f, 0f), new Vector3(5.0f, 0.6f, 1.2f), primary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 2.4f, 0f), new Vector3(1.2f, 0.6f, 5.0f), primary);
+                    break;
+
+                case UnitArchetype.HeavyDefenseT2:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.7f, 0f), new Vector3(2.7f, 0.7f, 2.7f), dark);
+                    turretRoot = new GameObject("HeavyTurret").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.85f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(1.85f, 1.2f, 1.95f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(-0.42f, 0.12f, 1.45f), new Vector3(0.32f, 0.32f, 2.4f), energyGlow);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0.42f, 0.12f, 1.45f), new Vector3(0.32f, 0.32f, 2.4f), energyGlow);
+                    break;
+
+                case UnitArchetype.ArtilleryT2:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.6f, 0f), new Vector3(5.4f, 0.6f, 5.4f), dark);
+                    turretRoot = new GameObject("HowitzerTurret").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.8f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(2.8f, 1.5f, 3.0f), secondary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 1.4f, 2.2f), new Vector3(0.65f, 0.65f, 4.8f), primary).localRotation = Quaternion.Euler(-28f, 0f, 0f);
+                    break;
+
+                case UnitArchetype.TacticalMissileLauncher:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.55f, 0f), new Vector3(5.2f, 1.1f, 5.2f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.6f, 0f), new Vector3(3.4f, 1.2f, 3.4f), secondary);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(-0.7f, 2.5f, 0f), new Vector3(0.7f, 1.2f, 0.7f), accentGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0.7f, 2.5f, 0f), new Vector3(0.7f, 1.2f, 0.7f), accentGlow);
+                    break;
+
+                case UnitArchetype.SamLauncherT3:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.55f, 0f), new Vector3(5.0f, 0.55f, 5.0f), dark);
+                    turretRoot = new GameObject("SamPod").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.7f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(2.4f, 1.2f, 2.2f), primary);
+                    for (int s = -1; s <= 1; s++)
+                        Part(PrimitiveType.Cube, turretRoot, new Vector3(s * 0.75f, 1.0f, 0.8f), new Vector3(0.42f, 0.42f, 2.5f), energyGlow).localRotation = Quaternion.Euler(-42f, 0f, 0f);
+                    break;
+
+                case UnitArchetype.SupportCommandGate:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.45f, 0f), new Vector3(8.6f, 0.9f, 8.6f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-3.4f, 3.5f, 0f), new Vector3(1.5f, 5.8f, 2.0f), secondary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(3.4f, 3.5f, 0f), new Vector3(1.5f, 5.8f, 2.0f), secondary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 6.2f, 0f), new Vector3(8.2f, 1.1f, 2.0f), primary);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 3.3f, 0f), new Vector3(4.6f, 0.16f, 4.6f), accentGlow).localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    break;
+
+                case UnitArchetype.SupportCommander:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-0.6f, 0.8f, 0f), new Vector3(0.55f, 1.6f, 0.8f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0.6f, 0.8f, 0f), new Vector3(0.55f, 1.6f, 0.8f), dark);
+                    turretRoot = new GameObject("SacuTorso").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.9f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(1.9f, 1.4f, 1.4f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0.9f, 0.05f), new Vector3(0.95f, 0.65f, 0.95f), accentGlow);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(-1.2f, 0.1f, 0.55f), new Vector3(0.5f, 0.5f, 1.9f), secondary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(1.2f, 0.1f, 0.55f), new Vector3(0.5f, 0.5f, 1.9f), secondary);
+                    break;
+
+                case UnitArchetype.MobileAntiAirT1:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.45f, 0f), new Vector3(1.7f, 0.65f, 2.3f), dark);
+                    turretRoot = new GameObject("MobileAaTurret").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.0f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(1.2f, 0.6f, 1.2f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(-0.32f, 0.55f, 0.5f), new Vector3(0.2f, 0.2f, 1.5f), energyGlow).localRotation = Quaternion.Euler(-45f, 0f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0.32f, 0.55f, 0.5f), new Vector3(0.2f, 0.2f, 1.5f), energyGlow).localRotation = Quaternion.Euler(-45f, 0f, 0f);
+                    break;
+
+                case UnitArchetype.MobileArtilleryT1:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.45f, 0f), new Vector3(1.8f, 0.7f, 2.4f), dark);
+                    turretRoot = new GameObject("T1Arty").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.0f, -0.2f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(1.2f, 0.65f, 1.4f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0.65f, 0.85f), new Vector3(0.34f, 0.34f, 2.1f), alloyGlow).localRotation = Quaternion.Euler(-32f, 0f, 0f);
+                    break;
+
+                case UnitArchetype.MobileShieldT2:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.5f, 0f), new Vector3(2.2f, 0.75f, 2.8f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.2f, 0f), new Vector3(1.5f, 0.7f, 1.5f), primary);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 2.0f, 0f), Vector3.one * 1.15f, energyGlow);
+                    break;
+
+                case UnitArchetype.MobileMissileT2:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.55f, 0f), new Vector3(2.2f, 0.8f, 3.0f), dark);
+                    turretRoot = new GameObject("MmlPod").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.3f, -0.2f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(1.8f, 0.9f, 2.0f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0.65f, 0.4f), new Vector3(1.5f, 0.5f, 1.8f), accentGlow).localRotation = Quaternion.Euler(-30f, 0f, 0f);
+                    break;
+
+                case UnitArchetype.SniperBotT3:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-0.55f, 0.95f, 0f), new Vector3(0.45f, 1.8f, 0.7f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0.55f, 0.95f, 0f), new Vector3(0.45f, 1.8f, 0.7f), dark);
+                    turretRoot = new GameObject("SniperTorso").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 2.1f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(1.5f, 1.0f, 1.6f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0.45f, 0.1f, 1.8f), new Vector3(0.28f, 0.28f, 3.8f), energyGlow);
+                    break;
+
+                case UnitArchetype.T1Bomber:
+                    modelRoot.localPosition = new Vector3(0f, 6.8f, 0f);
+                    Part(PrimitiveType.Cube, modelRoot, Vector3.zero, new Vector3(1.4f, 0.6f, 3.2f), primary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.08f, -0.2f), new Vector3(4.6f, 0.2f, 1.3f), secondary);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, -0.35f, 0.2f), Vector3.one * 0.7f, alloyGlow);
+                    break;
+
+                case UnitArchetype.AirSuperiorityT3:
+                    modelRoot.localPosition = new Vector3(0f, 7.6f, 0f);
+                    Part(PrimitiveType.Cube, modelRoot, Vector3.zero, new Vector3(1.2f, 0.45f, 4.2f), primary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.05f, -0.4f), new Vector3(4.8f, 0.18f, 1.2f), accentGlow);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(-0.8f, 0.4f, -1.6f), new Vector3(0.18f, 0.8f, 0.9f), secondary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0.8f, 0.4f, -1.6f), new Vector3(0.18f, 0.8f, 0.9f), secondary);
+                    break;
+
+                case UnitArchetype.AttackSubmarineT1:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.0f, 0f), new Vector3(1.6f, 2.6f, 1.6f), dark).localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.75f, 0.2f), new Vector3(0.7f, 0.9f, 1.5f), primary);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.25f, 0.2f), new Vector3(0.55f, 0.22f, 0.6f), accentGlow);
+                    break;
+
+                case UnitArchetype.DestroyerT2:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.3f, 0f), new Vector3(2.8f, 1.2f, 7.6f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.2f, -0.6f), new Vector3(2.0f, 1.2f, 3.0f), primary);
+                    turretRoot = new GameObject("DestroyerBattery").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.3f, 2.0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(1.4f, 0.75f, 1.6f), secondary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(-0.32f, 0.05f, 1.4f), new Vector3(0.25f, 0.25f, 2.2f), accentGlow);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0.32f, 0.05f, 1.4f), new Vector3(0.25f, 0.25f, 2.2f), accentGlow);
+                    break;
+
+                case UnitArchetype.RavagerBunker:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.7f, 0f), new Vector3(5.6f, 0.7f, 5.6f), dark);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 1.7f, 0f), new Vector3(4.2f, 1.4f, 4.2f), secondary);
+                    turretRoot = new GameObject("RavagerGun").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 2.8f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(2.8f, 1.2f, 2.8f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(-0.8f, 0f, 1.8f), new Vector3(0.55f, 0.45f, 2.8f), alloyGlow);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0.8f, 0f, 1.8f), new Vector3(0.55f, 0.45f, 2.8f), alloyGlow);
+                    break;
+
+                case UnitArchetype.PercivalTank:
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.75f, 0f), new Vector3(3.4f, 1.2f, 4.4f), dark);
+                    turretRoot = new GameObject("PercivalTurret").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.65f, 0f);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(2.5f, 1.1f, 2.8f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(-0.6f, 0.05f, 2.0f), new Vector3(0.45f, 0.45f, 3.2f), accentGlow);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0.6f, 0.05f, 2.0f), new Vector3(0.45f, 0.45f, 3.2f), accentGlow);
+                    break;
+
+                case UnitArchetype.NanoHiveStation:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.45f, 0f), new Vector3(2.7f, 0.45f, 2.7f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.5f, 0f), new Vector3(1.1f, 1.1f, 1.1f), secondary);
+                    turretRoot = new GameObject("HiveSpire").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 2.7f, 0f);
+                    Part(PrimitiveType.Sphere, turretRoot, Vector3.zero, Vector3.one * 1.25f, accentGlow);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(2.4f, 0.35f, 0.35f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(0.35f, 0.35f, 2.4f), primary);
+                    break;
+
+                case UnitArchetype.ViperSpiderBot:
+                    for (int legIdx = 0; legIdx < 4; legIdx++)
+                    {
+                        float a = legIdx * 90f + 45f;
+                        var l = Part(PrimitiveType.Cube, modelRoot, new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * 1.35f, 0.8f, Mathf.Sin(a * Mathf.Deg2Rad) * 1.35f), new Vector3(0.4f, 1.8f, 0.4f), dark);
+                        l.localRotation = Quaternion.Euler(0f, -a, 24f);
+                    }
+                    turretRoot = new GameObject("ViperHead").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.55f, 0f);
+                    Part(PrimitiveType.Cylinder, turretRoot, Vector3.zero, new Vector3(2.0f, 0.55f, 2.0f), primary);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0.25f, 1.1f), new Vector3(0.45f, 0.4f, 1.9f), accentGlow);
+                    break;
+
+                case UnitArchetype.PrismHoverTank:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.22f, 0f), new Vector3(3.0f, 0.16f, 3.6f), accentGlow);
+                    Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.65f, 0f), new Vector3(2.2f, 0.65f, 3.0f), primary);
+                    turretRoot = new GameObject("SolarPrism").transform;
+                    turretRoot.SetParent(modelRoot, false);
+                    turretRoot.localPosition = new Vector3(0f, 1.3f, 0f);
+                    Part(PrimitiveType.Sphere, turretRoot, Vector3.zero, Vector3.one * 1.1f, energyGlow);
+                    Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0.1f, 1.3f), new Vector3(0.4f, 0.4f, 2.2f), secondary);
+                    break;
+
+                case UnitArchetype.SolarParagonCore:
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.7f, 0f), new Vector3(8.6f, 0.7f, 8.6f), dark);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.5f, 0f), new Vector3(6.2f, 0.45f, 6.2f), primary);
+                    Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 4.8f, 0f), Vector3.one * 4.4f, energyGlow);
+                    Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 4.8f, 0f), new Vector3(7.4f, 0.35f, 7.4f), accentGlow);
+                    for (int pIdx = 0; pIdx < 4; pIdx++)
+                    {
+                        float pa = pIdx * 90f;
+                        Part(PrimitiveType.Cube, modelRoot, new Vector3(Mathf.Cos(pa * Mathf.Deg2Rad) * 3.4f, 3.5f, Mathf.Sin(pa * Mathf.Deg2Rad) * 3.4f), new Vector3(0.95f, 5.2f, 0.95f), secondary);
+                    }
+                    break;
             }
 
             // Optional Shield Dome visual (also pre-built for ACU Commander self-upgrade!)
@@ -397,10 +616,12 @@ namespace OutbreakCommander.Units
                 dome.name = "ShieldDome";
                 dome.transform.SetParent(parent, false);
                 float domeRadius = archetype == UnitArchetype.ShieldGeneratorT3 ? 42f
-                    : (archetype == UnitArchetype.ShieldGenerator ? 26f : stats.Radius * 2.0f);
+                    : (archetype == UnitArchetype.ShieldGenerator ? 26f
+                    : (archetype == UnitArchetype.MobileShieldT2 ? 18f : stats.Radius * 2.0f));
                 dome.transform.localPosition = new Vector3(0f, stats.IsAir ? 9.0f : 1.4f, 0f);
                 dome.transform.localScale = Vector3.one * domeRadius * 2f;
-                dome.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit($"Shield_{fk}_{archetype}", Palette.WithAlpha(Palette.PlayerPrimary, archetype == UnitArchetype.ShieldGenerator || archetype == UnitArchetype.ShieldGeneratorT3 ? 0.14f : 0.11f), transparent: true);
+                bool areaDome = archetype == UnitArchetype.ShieldGenerator || archetype == UnitArchetype.ShieldGeneratorT3 || archetype == UnitArchetype.MobileShieldT2;
+                dome.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit($"Shield_{fk}_{archetype}", Palette.WithAlpha(Palette.PlayerPrimary, areaDome ? 0.14f : 0.11f), transparent: true);
                 dome.SetActive(stats.MaxShield > 0f);
                 shieldVis = dome.transform;
             }

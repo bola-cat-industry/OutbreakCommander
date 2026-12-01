@@ -1228,17 +1228,20 @@ namespace OutbreakCommander.Gameplay
 
             if (valid && sim != null)
             {
-                // Range / Shield Dome Preview Circle on the ground for Turrets, Anti-Nuke, Arty & Shield Generators!
+                // Range / Shield Dome / Engineering Aura Preview Circle on the ground!
                 float previewRadius = arch == UnitArchetype.ShieldGeneratorT3 ? 42f
                     : (arch == UnitArchetype.ShieldGenerator ? 26f
                     : (arch == UnitArchetype.AntiNukeDefense ? 90f
-                    : ((arch == UnitArchetype.DefenseTurret || arch == UnitArchetype.AntiAirTurret || arch == UnitArchetype.TorpedoLauncher || arch == UnitArchetype.ExpArtillery) ? stats.AttackRange : 0f)));
+                    : (arch == UnitArchetype.NanoHiveStation ? 36f
+                    : (stats.AttackRange > 1f ? stats.AttackRange : 0f))));
                 if (previewRadius > 1f && _rangePreviewCircle != null)
                 {
                     _rangePreviewCircle.enabled = true;
                     Color rCol = (arch == UnitArchetype.ShieldGenerator || arch == UnitArchetype.ShieldGeneratorT3 || arch == UnitArchetype.AntiNukeDefense)
                         ? Palette.PlayerPrimary
-                        : (arch == UnitArchetype.AntiAirTurret ? Palette.EnergyAccent : (arch == UnitArchetype.TorpedoLauncher ? Palette.BuildingGlass : Palette.UiDanger));
+                        : (arch == UnitArchetype.NanoHiveStation ? Palette.CivilianAccent
+                        : (arch == UnitArchetype.AntiAirTurret || arch == UnitArchetype.SamLauncherT3 ? Palette.EnergyAccent
+                        : (arch == UnitArchetype.TorpedoLauncher ? Palette.BuildingGlass : Palette.UiDanger)));
                     _rangePreviewCircle.startColor = rCol;
                     _rangePreviewCircle.endColor = rCol;
                     int segs = _rangePreviewCircle.positionCount;
@@ -1275,19 +1278,27 @@ namespace OutbreakCommander.Gameplay
 
         private static bool TryGetAdjacencyLinkColor(UnitArchetype placing, UnitActor neighbor, out Color col)
         {
-            bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3;
-            bool placingFactory = placing == UnitArchetype.LandFactory || placing == UnitArchetype.AirFactory || placing == UnitArchetype.NavalShipyard;
+            bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3 || placing == UnitArchetype.SolarParagonCore;
+            bool placingFab = placing == UnitArchetype.MassFabricatorT2 || placing == UnitArchetype.MassFabricatorT3;
+            bool placingFactory = placing == UnitArchetype.LandFactory || placing == UnitArchetype.AirFactory || placing == UnitArchetype.NavalShipyard || placing == UnitArchetype.SupportCommandGate;
+            bool placingTurret = placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.AntiAirTurret || placing == UnitArchetype.TorpedoLauncher
+                || placing == UnitArchetype.HeavyDefenseT2 || placing == UnitArchetype.ArtilleryT2 || placing == UnitArchetype.TacticalMissileLauncher
+                || placing == UnitArchetype.SamLauncherT3 || placing == UnitArchetype.RavagerBunker;
 
-            // Mass Storage <-> Mass Extractor or Factory
-            if (placing == UnitArchetype.MassStorage && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.IsFactory))
+            // Mass Storage <-> Mass Extractor, Fabricator or Factory
+            if (placing == UnitArchetype.MassStorage && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.IsFactory || neighbor.IsMassFabricator))
             { col = Palette.CivilianAccent; return true; }
             if (placing == UnitArchetype.AlloyExtractor && (neighbor.Archetype == UnitArchetype.MassStorage || neighbor.IsFactory))
             { col = Palette.CivilianAccent; return true; }
-
-            // Energy Storage <-> Power Generator or Factory/Shield
-            if (placing == UnitArchetype.EnergyStorage && (neighbor.IsPowerGenerator || neighbor.IsFactory || neighbor.Archetype == UnitArchetype.ShieldGenerator))
+            if (placingFab && neighbor.Archetype == UnitArchetype.MassStorage)
+            { col = Palette.CivilianAccent; return true; }
+            if (placingFab && (neighbor.IsPowerGenerator || neighbor.Archetype == UnitArchetype.EnergyStorage))
             { col = Palette.EnergyAccent; return true; }
-            if (placingPower && (neighbor.Archetype == UnitArchetype.EnergyStorage || neighbor.IsFactory || neighbor.Archetype == UnitArchetype.ShieldGenerator || neighbor.Archetype == UnitArchetype.DefenseTurret))
+
+            // Energy Storage <-> Power Generator, Fabricator, Factory or Shield
+            if (placing == UnitArchetype.EnergyStorage && (neighbor.IsPowerGenerator || neighbor.IsFactory || neighbor.IsAreaShieldGenerator || neighbor.IsMassFabricator))
+            { col = Palette.EnergyAccent; return true; }
+            if (placingPower && (neighbor.Archetype == UnitArchetype.EnergyStorage || neighbor.IsFactory || neighbor.IsAreaShieldGenerator || neighbor.IsDefenseTurret || neighbor.IsMassFabricator))
             { col = Palette.EnergyAccent; return true; }
 
             // Factory <-> Power/Mass buildings
@@ -1297,7 +1308,7 @@ namespace OutbreakCommander.Gameplay
             { col = Palette.CivilianAccent; return true; }
 
             // Turret / Shield <-> Power Generator
-            if ((placing == UnitArchetype.DefenseTurret || placing == UnitArchetype.AntiAirTurret || placing == UnitArchetype.TorpedoLauncher || placing == UnitArchetype.ShieldGenerator || placing == UnitArchetype.ShieldGeneratorT3) && neighbor.IsPowerGenerator)
+            if ((placingTurret || placing == UnitArchetype.ShieldGenerator || placing == UnitArchetype.ShieldGeneratorT3) && neighbor.IsPowerGenerator)
             { col = Palette.PlayerPrimary; return true; }
 
             col = Palette.CivilianAccent;

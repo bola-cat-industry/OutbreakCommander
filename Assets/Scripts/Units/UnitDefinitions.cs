@@ -35,55 +35,81 @@ namespace OutbreakCommander.Units
         Commander,
 
         // T1 Economy & Storage Buildings
-        PowerGenerator,    // T1 Energie-Generator (+20 E/s)
-        AlloyExtractor,    // T1 Masse-Extraktor (+2 -> T2 +6 -> T3 +18 M/s)
+        PowerGenerator,    // T1 Energie-Generator (+22 E/s)
+        AlloyExtractor,    // T1 Masse-Extraktor (+2.5 -> T2 +6.5 -> T3 +19 M/s)
         MassStorage,       // T1 Massespeicher (+500 Cap, +12.5% Adjacency!)
         EnergyStorage,     // T1 Energiespeicher (+5000 Cap)
+        WallSegment,       // T1 Schutzmauer (1800 HP, günstig!)
 
-        // T2 & T3 Economy Buildings
-        PowerGeneratorT2,  // T2 Kraftwerk (+250 E/s)
+        // T2 & T3 Economy, Fabricators & Quantum Gate
+        PowerGeneratorT2,  // T2 Kraftwerk (+260 E/s)
         PowerGeneratorT3,  // T3 Fusionsreaktor (+1200 E/s)
+        MassFabricatorT2,  // T2 Masse-Fabrikator (-150 E/s -> +3.0 M/s)
+        MassFabricatorT3,  // T3 Massen-Replikator (-950 E/s -> +18.0 M/s)
 
-        // 3 Domain Factories (each individually upgradeable T1 -> T2 -> T3!)
+        // 3 Domain Factories + T3 Quantum Gate (SACU)
         LandFactory,
         AirFactory,
         NavalShipyard,
+        SupportCommandGate, // T3 Quanten-Portal für SACUs
 
-        // Defense & Intel
-        DefenseTurret,     // T1 -> T2 -> T3 Punkt-Abwehr (Boden)
-        AntiAirTurret,     // T1 -> T2 -> T3 Flak-Geschütz (Luft, Land & Wasser!)
-        TorpedoLauncher,   // T1 -> T2 -> T3 Torpedo-Werfer (Wasser, nur im Wasser!)
-        ShieldGenerator,   // T2 Kuppelschild (26m Flächenschutz)
-        ShieldGeneratorT3, // T3 Schwere Schildkuppel (42m Flächenschutz)
-        BioScanner,        // T1 Bio-Radar
+        // Defense, Artillery, TML & Shields
+        DefenseTurret,          // T1 Punkt-Abwehr (Boden)
+        AntiAirTurret,          // T1 Flak-Geschütz (Luft, Land & Wasser!)
+        TorpedoLauncher,        // T1 Torpedo-Werfer (Wasser, nur im Wasser!)
+        HeavyDefenseT2,         // T2 Schwerer Plasma-Turm
+        ArtilleryT2,            // T2 Haubitzen-Stellung (140m)
+        TacticalMissileLauncher,// T2 Taktischer Raketenwerfer (175m)
+        SamLauncherT3,          // T3 SAM-Luftabwehr (95m)
+        ShieldGenerator,        // T2 Kuppelschild (26m Flächenschutz)
+        ShieldGeneratorT3,      // T3 Schwere Schildkuppel (42m Flächenschutz)
+        BioScanner,             // T1 Bio-Radar
 
         // Strategic Weapons (T3 Nuke Silo & Anti-Nuke Interceptor)
         NukeSilo,          // T3 Strategisches Nuke-Silo
         AntiNukeDefense,   // T3 Strategische Raketenabwehr (90m Schutz)
 
-        // Engineers (T1, T2, T3 — core SupCom tech unlocking!)
+        // Engineers & SACU
         Pioneer,           // T1 Techniker (BP 5)
         EngineerT2,        // T2 Techniker (BP 12)
         EngineerT3,        // T3 Techniker (BP 25 — builds T3 & Experimentals!)
+        SupportCommander,  // T3 Sub-Commander SACU (BP 30 + Heavy Combat!)
 
         // Land Units (T1-T3)
         RifleSquad,
         LightTank,
-        FlameTank,
-        SiegeMech,
-        MobileArtillery,
+        MobileAntiAirT1,   // T1 Mobile Flak
+        MobileArtilleryT1, // T1 Mörser-Bot
+        FlameTank,         // T2 Horden-Brecher
+        MobileShieldT2,    // T2 Mobiler Schildgenerator (18m Kuppel)
+        MobileMissileT2,   // T2 Mobiler Raketenwerfer (82m)
+        SiegeMech,         // T3 Sturm-Mech
+        MobileArtillery,   // T3 Artillerie
+        SniperBotT3,       // T3 Railgun-Sniper (74m)
 
         // Air Units (T1-T3)
-        ScoutDrone,
-        Gunship,
-        PlasmaBomber,
+        ScoutDrone,        // T1 Abfang-Drohne
+        T1Bomber,          // T1 Taktik-Bomber (Flächenschaden)
+        Gunship,           // T2 Kampf-Gunship
+        AirSuperiorityT3,  // T3 Abfangjäger ASF (Luftüberlegenheit)
+        PlasmaBomber,      // T3 Plasma-Bomber
 
         // Naval Units (T1-T3)
-        PatrolBoat,
-        MissileFrigate,
-        BattleCruiser,
+        PatrolBoat,        // T1 Kanonenboot
+        AttackSubmarineT1, // T1 Angriffs-U-Boot
+        DestroyerT2,       // T2 Zerstörer
+        MissileFrigate,    // T2 Raketen-Fregatte
+        BattleCruiser,     // T3 Schlachtkreuzer
 
-        // Experimental Units (T4 — built directly on terrain by T3 Engineers / T3 ACU!)
+        // Faction-Exclusive Units & Buildings (2 per Faction!)
+        RavagerBunker,     // Directorate T2 Bldg: Thermobar-Bunker (800 Schild, 54m)
+        PercivalTank,      // Directorate T3 Land: Belagerungs-Koloss
+        NanoHiveStation,   // Helix T2 Bldg: Autonome Nano-Drohnen-Station (25 BP / 36m)
+        ViperSpiderBot,    // Helix T2 Amphibious: Cyber-Stalker Spinne
+        PrismHoverTank,    // Solaris T2 Hover: Solar-Prisma-Panzer
+        SolarParagonCore,  // Solaris T4 Bldg: Paragon-Kern (+6000 E/s, +150 M/s)
+
+        // Experimental Units (T4 — built directly on terrain by T3 Engineers / T3 ACU / SACU!)
         ExpTitanAegis,
         ExpArachnoKraken,
         ExpValkyrie,
@@ -398,10 +424,170 @@ namespace OutbreakCommander.Units
                 UnitArchetype.ExpArtillery, "T4 Sonnenbrecher Arty", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 4800f, 0f, 0f, 550f, 1800f, 8.0f, 18.0f, 2000f,
-                900f, 220000f, 14000f, 0f, 0f, 80f, 4.5f)
+                900f, 220000f, 14000f, 0f, 0f, 80f, 4.5f),
+
+            // --- v7.0 SupCom Roster Extensions ---
+            [UnitArchetype.WallSegment] = new UnitStats(
+                UnitArchetype.WallSegment, "T1 Schutzmauer", 1, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                1800f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
+                18f, 60f, 20f, 0f, 0f, 0f, 1.5f),
+
+            [UnitArchetype.MassFabricatorT2] = new UnitStats(
+                UnitArchetype.MassFabricatorT2, "T2 Masse-Fabrikator", 2, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                480f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
+                110f, 3800f, 260f, 0f, 3.0f, 150f, 1.5f),
+
+            [UnitArchetype.MassFabricatorT3] = new UnitStats(
+                UnitArchetype.MassFabricatorT3, "T3 Massen-Replikator", 3, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                1450f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
+                280f, 22000f, 1600f, 0f, 18.0f, 950f, 3.0f),
+
+            [UnitArchetype.HeavyDefenseT2] = new UnitStats(
+                UnitArchetype.HeavyDefenseT2, "T2 Plasma-Turm", 2, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                1850f, 0f, 0f, 48f, 95f, 0.55f, 2.5f, 0f,
+                125f, 3600f, 460f, 0f, 0f, 15f, 1.5f),
+
+            [UnitArchetype.ArtilleryT2] = new UnitStats(
+                UnitArchetype.ArtilleryT2, "T2 Haubitze", 2, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                1500f, 0f, 0f, 140f, 260f, 3.2f, 8.5f, 45f,
+                240f, 12000f, 1250f, 0f, 0f, 25f, 3.0f),
+
+            [UnitArchetype.TacticalMissileLauncher] = new UnitStats(
+                UnitArchetype.TacticalMissileLauncher, "T2 TML-Werfer", 2, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                1400f, 0f, 0f, 175f, 420f, 4.8f, 10.0f, 120f,
+                220f, 10500f, 1100f, 0f, 0f, 20f, 3.0f),
+
+            [UnitArchetype.SamLauncherT3] = new UnitStats(
+                UnitArchetype.SamLauncherT3, "T3 SAM-Luftabwehr", 3, 0, 0f, UnitDomain.Amphibious,
+                true, false, false, false,
+                2100f, 0f, 0f, 95f, 185f, 0.90f, 5.0f, 0f,
+                190f, 9200f, 950f, 0f, 0f, 25f, 3.0f),
+
+            [UnitArchetype.SupportCommandGate] = new UnitStats(
+                UnitArchetype.SupportCommandGate, "T3 Quanten-Portal", 3, 0, 28f, UnitDomain.Land,
+                true, false, false, false,
+                3800f, 0f, 0f, 0f, 0f, 99f, 0f, 0f,
+                320f, 18000f, 1900f, 0f, 0f, 80f, 4.5f),
+
+            [UnitArchetype.SupportCommander] = new UnitStats(
+                UnitArchetype.SupportCommander, "T3 Sub-Commander (SACU)", 3, 3, 30f, UnitDomain.Amphibious,
+                false, false, false, true,
+                5200f, 1200f, 10.5f, 34f, 140f, 0.62f, 2.8f, 0f,
+                420f, 38000f, 3200f, 30f, 2.5f, 0f, 2.0f),
+
+            [UnitArchetype.MobileAntiAirT1] = new UnitStats(
+                UnitArchetype.MobileAntiAirT1, "T1 Mobile Flak", 1, 0, 0f, UnitDomain.Land,
+                false, false, false, false,
+                290f, 0f, 13.2f, 38f, 28f, 0.38f, 2.2f, 0f,
+                45f, 360f, 68f, 0f, 0f, 0f, 1.4f),
+
+            [UnitArchetype.MobileArtilleryT1] = new UnitStats(
+                UnitArchetype.MobileArtilleryT1, "T1 Mörser-Bot", 1, 0, 0f, UnitDomain.Land,
+                false, false, false, false,
+                240f, 0f, 10.5f, 52f, 58f, 2.2f, 4.2f, 0f,
+                52f, 420f, 78f, 0f, 0f, 0f, 1.4f),
+
+            [UnitArchetype.MobileShieldT2] = new UnitStats(
+                UnitArchetype.MobileShieldT2, "T2 Mobil-Schild", 2, 0, 0f, UnitDomain.Land,
+                false, false, false, false,
+                520f, 1800f, 11.0f, 0f, 0f, 99f, 0f, 0f,
+                115f, 2200f, 240f, 0f, 0f, 30f, 1.6f),
+
+            [UnitArchetype.MobileMissileT2] = new UnitStats(
+                UnitArchetype.MobileMissileT2, "T2 Raketen-Werfer", 2, 0, 0f, UnitDomain.Land,
+                false, false, false, false,
+                540f, 0f, 10.2f, 82f, 155f, 2.6f, 6.5f, 0f,
+                120f, 2100f, 280f, 0f, 0f, 0f, 1.7f),
+
+            [UnitArchetype.SniperBotT3] = new UnitStats(
+                UnitArchetype.SniperBotT3, "T3 Railgun-Sniper", 3, 0, 0f, UnitDomain.Land,
+                false, false, false, false,
+                720f, 0f, 9.8f, 74f, 360f, 2.4f, 1.2f, 30f,
+                210f, 6400f, 780f, 0f, 0f, 0f, 1.7f),
+
+            [UnitArchetype.T1Bomber] = new UnitStats(
+                UnitArchetype.T1Bomber, "T1 Taktik-Bomber", 1, 0, 0f, UnitDomain.Air,
+                false, false, false, false,
+                280f, 0f, 25.5f, 34f, 95f, 1.8f, 6.5f, 0f,
+                58f, 950f, 95f, 0f, 0f, 0f, 1.6f),
+
+            [UnitArchetype.AirSuperiorityT3] = new UnitStats(
+                UnitArchetype.AirSuperiorityT3, "T3 Abfangjäger (ASF)", 3, 0, 0f, UnitDomain.Air,
+                false, false, false, false,
+                680f, 180f, 38.0f, 42f, 115f, 0.45f, 2.0f, 0f,
+                145f, 4200f, 360f, 0f, 0f, 0f, 1.7f),
+
+            [UnitArchetype.AttackSubmarineT1] = new UnitStats(
+                UnitArchetype.AttackSubmarineT1, "T1 Angriffs-U-Boot", 1, 0, 0f, UnitDomain.Naval,
+                false, false, false, false,
+                460f, 0f, 16.2f, 38f, 88f, 1.2f, 2.5f, 0f,
+                72f, 1450f, 185f, 0f, 0f, 0f, 1.8f),
+
+            [UnitArchetype.DestroyerT2] = new UnitStats(
+                UnitArchetype.DestroyerT2, "T2 Zerstörer", 2, 0, 0f, UnitDomain.Naval,
+                false, false, false, false,
+                1650f, 220f, 12.6f, 68f, 145f, 1.15f, 4.8f, 0f,
+                180f, 4400f, 580f, 0f, 0f, 0f, 2.8f),
+
+            // --- Faction Exclusives ---
+            [UnitArchetype.RavagerBunker] = new UnitStats(
+                UnitArchetype.RavagerBunker, "★ T2 Thermobar-Bunker", 2, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                3400f, 800f, 0f, 54f, 135f, 0.48f, 7.5f, 0f,
+                175f, 6400f, 720f, 0f, 0f, 30f, 3.0f),
+
+            [UnitArchetype.PercivalTank] = new UnitStats(
+                UnitArchetype.PercivalTank, "★ T3 Belagerungs-Koloss", 3, 0, 0f, UnitDomain.Land,
+                false, false, false, false,
+                3200f, 900f, 8.6f, 44f, 225f, 0.95f, 4.2f, 0f,
+                245f, 7800f, 980f, 0f, 0f, 0f, 2.2f),
+
+            [UnitArchetype.NanoHiveStation] = new UnitStats(
+                UnitArchetype.NanoHiveStation, "★ T2 Nano-Station", 2, 2, 25f, UnitDomain.Land,
+                true, false, false, false,
+                900f, 0f, 0f, 36f, 0f, 99f, 0f, 0f,
+                120f, 3400f, 380f, 0f, 0f, 25f, 1.5f),
+
+            [UnitArchetype.ViperSpiderBot] = new UnitStats(
+                UnitArchetype.ViperSpiderBot, "★ T2 Cyber-Stalker", 2, 0, 0f, UnitDomain.Amphibious,
+                false, false, false, false,
+                780f, 0f, 15.5f, 34f, 64f, 0.38f, 2.0f, 0f,
+                110f, 2200f, 290f, 0f, 0f, 0f, 1.8f),
+
+            [UnitArchetype.PrismHoverTank] = new UnitStats(
+                UnitArchetype.PrismHoverTank, "★ T2 Solar-Prisma", 2, 0, 0f, UnitDomain.Amphibious,
+                false, false, false, false,
+                760f, 550f, 14.5f, 56f, 130f, 1.15f, 4.5f, 0f,
+                125f, 3100f, 340f, 0f, 0f, 0f, 1.8f),
+
+            [UnitArchetype.SolarParagonCore] = new UnitStats(
+                UnitArchetype.SolarParagonCore, "★ T4 Paragon-Kern", 4, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                5200f, 2500f, 0f, 0f, 0f, 99f, 0f, 0f,
+                950f, 180000f, 11000f, 6000f, 150f, 0f, 4.5f)
         };
 
         public static UnitStats Get(UnitArchetype archetype) => Table[archetype];
+
+        public static Core.FactionId? GetExclusiveFaction(UnitArchetype a)
+        {
+            return a switch
+            {
+                UnitArchetype.RavagerBunker => Core.FactionId.Directorate,
+                UnitArchetype.PercivalTank => Core.FactionId.Directorate,
+                UnitArchetype.NanoHiveStation => Core.FactionId.Helix,
+                UnitArchetype.ViperSpiderBot => Core.FactionId.Helix,
+                UnitArchetype.PrismHoverTank => Core.FactionId.Solaris,
+                UnitArchetype.SolarParagonCore => Core.FactionId.Solaris,
+                _ => null
+            };
+        }
 
         public static BuildingPlacementRule GetPlacementRule(UnitArchetype a)
         {
@@ -411,6 +597,7 @@ namespace OutbreakCommander.Units
                 UnitArchetype.NavalShipyard => BuildingPlacementRule.WaterOnly,
                 UnitArchetype.TorpedoLauncher => BuildingPlacementRule.WaterOnly,
                 UnitArchetype.AntiAirTurret => BuildingPlacementRule.LandOrWater,
+                UnitArchetype.SamLauncherT3 => BuildingPlacementRule.LandOrWater,
                 _ => BuildingPlacementRule.LandOnly
             };
         }
@@ -420,17 +607,31 @@ namespace OutbreakCommander.Units
             return a switch
             {
                 UnitArchetype.AntiAirTurret => WeaponTargetMask.Air,
+                UnitArchetype.SamLauncherT3 => WeaponTargetMask.Air,
+                UnitArchetype.MobileAntiAirT1 => WeaponTargetMask.Air,
+                UnitArchetype.AirSuperiorityT3 => WeaponTargetMask.Air,
                 UnitArchetype.TorpedoLauncher => WeaponTargetMask.Water,
                 UnitArchetype.DefenseTurret => WeaponTargetMask.Ground,
+                UnitArchetype.HeavyDefenseT2 => WeaponTargetMask.Ground,
+                UnitArchetype.ArtilleryT2 => WeaponTargetMask.Ground,
+                UnitArchetype.TacticalMissileLauncher => WeaponTargetMask.Ground,
+                UnitArchetype.RavagerBunker => WeaponTargetMask.Ground,
                 UnitArchetype.LightTank => WeaponTargetMask.Ground,
                 UnitArchetype.FlameTank => WeaponTargetMask.Ground,
+                UnitArchetype.MobileArtilleryT1 => WeaponTargetMask.Ground,
+                UnitArchetype.MobileMissileT2 => WeaponTargetMask.Ground,
                 UnitArchetype.MobileArtillery => WeaponTargetMask.Ground,
+                UnitArchetype.SniperBotT3 => WeaponTargetMask.Ground,
+                UnitArchetype.PercivalTank => WeaponTargetMask.Ground,
+                UnitArchetype.T1Bomber => WeaponTargetMask.Ground,
                 UnitArchetype.ExpHellfire => WeaponTargetMask.Ground,
                 UnitArchetype.ExpArtillery => WeaponTargetMask.Ground,
                 UnitArchetype.Commander => WeaponTargetMask.All,
+                UnitArchetype.SupportCommander => WeaponTargetMask.All,
                 UnitArchetype.PatrolBoat => WeaponTargetMask.All,
                 UnitArchetype.MissileFrigate => WeaponTargetMask.All,
                 UnitArchetype.BattleCruiser => WeaponTargetMask.All,
+                UnitArchetype.DestroyerT2 => WeaponTargetMask.All,
                 UnitArchetype.ScoutDrone => WeaponTargetMask.All,
                 UnitArchetype.Gunship => WeaponTargetMask.All,
                 UnitArchetype.PlasmaBomber => WeaponTargetMask.All,
@@ -453,6 +654,7 @@ namespace OutbreakCommander.Units
 
         public static UnitArchetype GetProducerFactory(UnitArchetype unit)
         {
+            if (unit == UnitArchetype.SupportCommander) return UnitArchetype.SupportCommandGate;
             var st = Get(unit);
             if (st.IsAir) return UnitArchetype.AirFactory;
             if (st.IsNaval) return UnitArchetype.NavalShipyard;

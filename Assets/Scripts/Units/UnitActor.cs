@@ -59,19 +59,32 @@ namespace OutbreakCommander.Units
         public float EnergyDrainDiscount { get; set; } = 1f;
         public float MassDrainDiscount { get; set; } = 1f;
         public float FireRateAdjacencyBonus { get; set; } = 1f;
+        public float LastEcoEfficiency { get; set; } = 1f;
 
         public bool IsPowerGenerator =>
             Archetype == UnitArchetype.PowerGenerator ||
             Archetype == UnitArchetype.PowerGeneratorT2 ||
-            Archetype == UnitArchetype.PowerGeneratorT3;
+            Archetype == UnitArchetype.PowerGeneratorT3 ||
+            Archetype == UnitArchetype.SolarParagonCore;
+
+        public bool IsMassFabricator =>
+            Archetype == UnitArchetype.MassFabricatorT2 ||
+            Archetype == UnitArchetype.MassFabricatorT3;
+
+        public bool IsEngineeringStation =>
+            Archetype == UnitArchetype.NanoHiveStation;
+
+        public bool CanNanoBeam => Stats.CanBuild && (!Stats.IsBuilding || IsEngineeringStation);
 
         public bool IsAreaShieldGenerator =>
             Archetype == UnitArchetype.ShieldGenerator ||
-            Archetype == UnitArchetype.ShieldGeneratorT3;
+            Archetype == UnitArchetype.ShieldGeneratorT3 ||
+            Archetype == UnitArchetype.MobileShieldT2;
 
         public float AreaShieldRadius =>
             Archetype == UnitArchetype.ShieldGeneratorT3 || (Archetype == UnitArchetype.ShieldGenerator && UpgradeTier >= 3) ? 42f
-            : (Archetype == UnitArchetype.ShieldGenerator ? 26f : 0f);
+            : (Archetype == UnitArchetype.ShieldGenerator ? 26f
+            : (Archetype == UnitArchetype.MobileShieldT2 ? 18f : 0f));
 
         // Veterancy
         public int KillCount { get; private set; }
@@ -179,7 +192,8 @@ namespace OutbreakCommander.Units
         public bool IsFactory =>
             Archetype == UnitArchetype.LandFactory ||
             Archetype == UnitArchetype.AirFactory ||
-            Archetype == UnitArchetype.NavalShipyard;
+            Archetype == UnitArchetype.NavalShipyard ||
+            Archetype == UnitArchetype.SupportCommandGate;
 
         public int EffectiveBuilderTier => Archetype == UnitArchetype.Commander ? AcuEngineeringTier : Stats.BuilderTier;
 
@@ -283,7 +297,7 @@ namespace OutbreakCommander.Units
             _strategicIcon = built.StrategicIcon;
             _hpBarFill = built.HealthBarFill;
 
-            if (Stats.CanBuild && !Stats.IsBuilding)
+            if (CanNanoBeam)
             {
                 var beamGo = new GameObject("NanoLatheBeam");
                 beamGo.transform.SetParent(transform, false);
@@ -566,7 +580,12 @@ namespace OutbreakCommander.Units
         public bool IsDefenseTurret =>
             Archetype == UnitArchetype.DefenseTurret ||
             Archetype == UnitArchetype.AntiAirTurret ||
-            Archetype == UnitArchetype.TorpedoLauncher;
+            Archetype == UnitArchetype.TorpedoLauncher ||
+            Archetype == UnitArchetype.HeavyDefenseT2 ||
+            Archetype == UnitArchetype.ArtilleryT2 ||
+            Archetype == UnitArchetype.TacticalMissileLauncher ||
+            Archetype == UnitArchetype.SamLauncherT3 ||
+            Archetype == UnitArchetype.RavagerBunker;
 
         public bool CanUpgradeTier()
         {
@@ -785,6 +804,12 @@ namespace OutbreakCommander.Units
                     float adjBonus = 1f + Mathf.Min(4, AdjacentMassStorages) * 0.125f; // up to +50% Mass!
                     return tierBase * adjBonus;
                 }
+                if (IsMassFabricator)
+                {
+                    if (IsPaused || LastEcoEfficiency < 0.45f) return 0f;
+                    float adjBonus = 1f + Mathf.Min(4, AdjacentMassStorages) * 0.125f;
+                    return Stats.AlloyIncome * adjBonus * LastEcoEfficiency;
+                }
                 return Stats.AlloyIncome;
             }
         }
@@ -796,20 +821,23 @@ namespace OutbreakCommander.Units
                 if (!IsConstructed) return 0f;
                 if (Archetype == UnitArchetype.AlloyExtractor)
                     return UpgradeTier switch { 2 => 9f, 3 => 54f, _ => 2f };
+                if (IsMassFabricator && IsPaused)
+                    return 0f;
                 return Stats.EnergyUpkeep * EnergyDrainDiscount;
             }
         }
 
         public float EffectiveAttackDamage =>
             Stats.AttackDamage
-            * (IsDefenseTurret ? (1f + (UpgradeTier - 1) * 0.65f) : 1f)
+            * (IsDefenseTurret ? (1f + (UpgradeTier - 1) * 0.65f) * Faction.TurretDamageMultiplier : 1f)
             * (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 1.65f : 1f)
             * (1f + VeteranRank * 0.10f);
 
         public float EffectiveAttackRange =>
-            Stats.AttackRange
+            (Stats.AttackRange
             + (IsDefenseTurret ? (UpgradeTier - 1) * 8f : 0f)
-            + (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 12f : 0f);
+            + (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 12f : 0f))
+            * Faction.WeaponRangeMultiplier;
 
         public float EffectiveSplashRadius =>
             Stats.SplashRadius + (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 3.5f : 0f);
@@ -947,7 +975,7 @@ namespace OutbreakCommander.Units
 
         public UnitActor ResolveEffectiveBuildBeamTarget()
         {
-            if (!IsAlive || !IsConstructed || !IsBuilderUnit || IsUpgrading || IsPaused)
+            if (!IsAlive || !IsConstructed || !CanNanoBeam || IsUpgrading || IsPaused)
                 return null;
             if (BuildAssistTarget != null && BuildAssistTarget.IsAlive)
                 return BuildAssistTarget;
@@ -984,7 +1012,7 @@ namespace OutbreakCommander.Units
 
         private UnitActor ResolveEffectiveRepairTarget()
         {
-            if (!IsAlive || !IsConstructed || !IsBuilderUnit || IsUpgrading || IsPaused)
+            if (!IsAlive || !IsConstructed || !CanNanoBeam || IsUpgrading || IsPaused)
                 return null;
             if (RepairTarget != null && RepairTarget.IsAlive && RepairTarget.CurrentHp < RepairTarget.MaxHp - 0.5f)
                 return RepairTarget;
@@ -1016,7 +1044,8 @@ namespace OutbreakCommander.Units
             var resolved = ResolveEffectiveBuildBeamTarget();
             if (resolved != target) return false;
             float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(target.transform.position.x, target.transform.position.z));
-            return d <= NanoBuildRange + target.Stats.Radius;
+            float range = IsEngineeringStation ? 36f : NanoBuildRange;
+            return d <= range + target.Stats.Radius;
         }
 
         public void TickUnit(
@@ -1069,20 +1098,23 @@ namespace OutbreakCommander.Units
             {
                 if (Stats.IsAir)
                 {
-                    float baseY = Archetype == UnitArchetype.ExpValkyrie ? 11.5f : (Archetype == UnitArchetype.PlasmaBomber ? 9.5f : 8.0f);
+                    float baseY = Archetype == UnitArchetype.ExpValkyrie ? 11.5f
+                        : (Archetype == UnitArchetype.AirSuperiorityT3 ? 9.8f
+                        : (Archetype == UnitArchetype.PlasmaBomber ? 9.5f : (Archetype == UnitArchetype.T1Bomber ? 8.2f : 8.0f)));
                     _modelRoot.localPosition = new Vector3(0f, baseY + Mathf.Sin(_bobPhase) * 0.35f, 0f);
                 }
                 else if (Stats.IsNaval)
                 {
-                    _modelRoot.localPosition = new Vector3(0f, -0.25f + Mathf.Sin(_bobPhase * 0.7f) * 0.14f, 0f);
+                    float subOffset = Archetype == UnitArchetype.AttackSubmarineT1 ? -0.52f : -0.25f;
+                    _modelRoot.localPosition = new Vector3(0f, subOffset + Mathf.Sin(_bobPhase * 0.7f) * 0.14f, 0f);
                 }
                 else if (Archetype == UnitArchetype.AlloyExtractor && _turretRoot != null)
                 {
                     _turretRoot.Rotate(0f, (65f * UpgradeTier) * dt, 0f, Space.Self);
                 }
-                else if (Archetype == UnitArchetype.BioScanner && _turretRoot != null)
+                else if ((Archetype == UnitArchetype.BioScanner || Archetype == UnitArchetype.NanoHiveStation) && _turretRoot != null)
                 {
-                    _turretRoot.Rotate(0f, 48f * dt, 0f, Space.Self);
+                    _turretRoot.Rotate(0f, 52f * dt, 0f, Space.Self);
                 }
             }
 
@@ -1112,9 +1144,49 @@ namespace OutbreakCommander.Units
                 }
             }
 
-            // Engineer / ACU Nano-Beam (Build / Builder-to-Builder Assist / Repair / Reclaim / Guard)
+            // Autonomous Helix T2 Nano-Hive Engineering Station: auto-assists nearest blueprint/factory/upgrade or repairs within 36m!
+            if (IsEngineeringStation && IsConstructed && !IsPaused && OutbreakCommander.Gameplay.MatchSimulation.Instance != null)
+            {
+                const float stationRange = 36f;
+                if (BuildAssistTarget != null)
+                {
+                    float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(BuildAssistTarget.transform.position.x, BuildAssistTarget.transform.position.z));
+                    bool stillWork = BuildAssistTarget.IsAlive && (!BuildAssistTarget.IsConstructed || BuildAssistTarget.IsUpgrading || (BuildAssistTarget.IsFactory && BuildAssistTarget.ProductionQueue.Count > 0) || (BuildAssistTarget.IsMissileBuilding && BuildAssistTarget.QueuedMissiles > 0));
+                    if (!stillWork || d > stationRange + BuildAssistTarget.Stats.Radius) BuildAssistTarget = null;
+                }
+                if (RepairTarget != null)
+                {
+                    float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(RepairTarget.transform.position.x, RepairTarget.transform.position.z));
+                    if (!RepairTarget.IsAlive || RepairTarget.CurrentHp >= RepairTarget.MaxHp - 0.5f || d > stationRange + RepairTarget.Stats.Radius) RepairTarget = null;
+                }
+
+                if (BuildAssistTarget == null)
+                {
+                    var all = OutbreakCommander.Gameplay.MatchSimulation.Instance.Units;
+                    float bestSqr = float.MaxValue;
+                    UnitActor bestBuild = null;
+                    UnitActor bestRepair = null;
+                    float bestRepSqr = float.MaxValue;
+                    for (int k = 0; k < all.Count; k++)
+                    {
+                        var c = all[k];
+                        if (c == null || !c.IsAlive || c == this || c.PlayerId != PlayerId) continue;
+                        float lim = stationRange + c.Stats.Radius;
+                        float dSqr = (new Vector2(c.transform.position.x - transform.position.x, c.transform.position.z - transform.position.z)).sqrMagnitude;
+                        if (dSqr > lim * lim) continue;
+                        bool needsBuild = !c.IsConstructed || c.IsUpgrading || (c.IsFactory && c.ProductionQueue.Count > 0) || (c.IsMissileBuilding && c.QueuedMissiles > 0);
+                        if (needsBuild && dSqr < bestSqr) { bestSqr = dSqr; bestBuild = c; }
+                        else if (c.CurrentHp < c.MaxHp - 0.5f && dSqr < bestRepSqr) { bestRepSqr = dSqr; bestRepair = c; }
+                    }
+                    if (bestBuild != null) { BuildAssistTarget = bestBuild; _assistWasBlueprint = !bestBuild.IsConstructed; RepairTarget = null; }
+                    else if (RepairTarget == null && bestRepair != null) RepairTarget = bestRepair;
+                }
+            }
+
+            // Engineer / ACU / Nano-Station Nano-Beam (Build / Assist / Repair / Reclaim / Guard)
             if (_nanoBeam != null && !IsUpgrading && !IsPaused)
             {
+                float beamRange = IsEngineeringStation ? 36f : NanoBuildRange;
                 var effectiveBuild = ResolveEffectiveBuildBeamTarget();
                 var effectiveRepair = ResolveEffectiveRepairTarget();
                 var effectiveReclaim = ResolveEffectiveReclaimTarget();
@@ -1122,7 +1194,7 @@ namespace OutbreakCommander.Units
                 if (effectiveBuild != null)
                 {
                     float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(effectiveBuild.transform.position.x, effectiveBuild.transform.position.z));
-                    if (d <= NanoBuildRange + effectiveBuild.Stats.Radius)
+                    if (d <= beamRange + effectiveBuild.Stats.Radius)
                     {
                         _currentMoveTarget = null;
                         _nanoBeam.enabled = true;
@@ -1131,7 +1203,7 @@ namespace OutbreakCommander.Units
                         _nanoBeam.SetPosition(0, GetMuzzlePosition());
                         _nanoBeam.SetPosition(1, effectiveBuild.transform.position + Vector3.up * 1.6f);
                     }
-                    else
+                    else if (!Stats.IsBuilding)
                     {
                         _nanoBeam.enabled = false;
                         _currentMoveTarget = effectiveBuild.transform.position;
@@ -1140,7 +1212,7 @@ namespace OutbreakCommander.Units
                 else if (effectiveRepair != null)
                 {
                     float d = Vector2.Distance(new Vector2(transform.position.x, transform.position.z), new Vector2(effectiveRepair.transform.position.x, effectiveRepair.transform.position.z));
-                    if (d <= NanoBuildRange + effectiveRepair.Stats.Radius)
+                    if (d <= beamRange + effectiveRepair.Stats.Radius)
                     {
                         _currentMoveTarget = null;
                         _nanoBeam.enabled = true;
@@ -1151,7 +1223,7 @@ namespace OutbreakCommander.Units
                         float heal = EffectiveBuildPower * 6f * dt * (eco != null ? eco.Efficiency : 1f);
                         effectiveRepair.ApplyRepair(heal);
                     }
-                    else
+                    else if (!Stats.IsBuilding)
                     {
                         _nanoBeam.enabled = false;
                         _currentMoveTarget = effectiveRepair.transform.position;

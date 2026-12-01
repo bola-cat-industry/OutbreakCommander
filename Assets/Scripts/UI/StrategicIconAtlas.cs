@@ -66,6 +66,7 @@ namespace OutbreakCommander.UI
             switch (archetype)
             {
                 case UnitArchetype.Commander:
+                case UnitArchetype.SupportCommander:
                     shape = StrategicShape.HeroDiamond;
                     role = StrategicRole.Commander;
                     break;
@@ -75,25 +76,38 @@ namespace OutbreakCommander.UI
                     shape = StrategicShape.LandCircle;
                     role = StrategicRole.Engineer;
                     break;
+                case UnitArchetype.NanoHiveStation:
+                    shape = StrategicShape.BuildingSquare;
+                    role = StrategicRole.Engineer;
+                    break;
                 case UnitArchetype.PowerGenerator:
                 case UnitArchetype.PowerGeneratorT2:
                 case UnitArchetype.PowerGeneratorT3:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.Energy;
                     break;
+                case UnitArchetype.SolarParagonCore:
+                    shape = StrategicShape.HeroDiamond;
+                    role = StrategicRole.Energy;
+                    clampedTier = 4;
+                    break;
                 case UnitArchetype.EnergyStorage:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.StorageEnergy;
                     break;
                 case UnitArchetype.AlloyExtractor:
+                case UnitArchetype.MassFabricatorT2:
+                case UnitArchetype.MassFabricatorT3:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.Mass;
                     break;
                 case UnitArchetype.MassStorage:
+                case UnitArchetype.WallSegment:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.StorageMass;
                     break;
                 case UnitArchetype.LandFactory:
+                case UnitArchetype.SupportCommandGate:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.FactoryLand;
                     break;
@@ -106,10 +120,18 @@ namespace OutbreakCommander.UI
                     role = StrategicRole.FactoryNaval;
                     break;
                 case UnitArchetype.DefenseTurret:
+                case UnitArchetype.HeavyDefenseT2:
+                case UnitArchetype.RavagerBunker:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.DirectFire;
                     break;
+                case UnitArchetype.ArtilleryT2:
+                case UnitArchetype.TacticalMissileLauncher:
+                    shape = StrategicShape.BuildingSquare;
+                    role = StrategicRole.Artillery;
+                    break;
                 case UnitArchetype.AntiAirTurret:
+                case UnitArchetype.SamLauncherT3:
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.AntiAir;
                     break;
@@ -151,11 +173,22 @@ namespace OutbreakCommander.UI
                     role = StrategicRole.AntiAir;
                     clampedTier = 4;
                     break;
+                case UnitArchetype.MobileShieldT2:
+                    shape = StrategicShape.LandCircle;
+                    role = StrategicRole.Shield;
+                    break;
+                case UnitArchetype.MobileAntiAirT1:
+                    shape = StrategicShape.LandCircle;
+                    role = StrategicRole.AntiAir;
+                    break;
                 case UnitArchetype.MobileArtillery:
+                case UnitArchetype.MobileArtilleryT1:
+                case UnitArchetype.MobileMissileT2:
                     shape = StrategicShape.LandCircle;
                     role = StrategicRole.Artillery;
                     break;
                 case UnitArchetype.ScoutDrone:
+                case UnitArchetype.AirSuperiorityT3:
                     shape = StrategicShape.AirTriangle;
                     role = StrategicRole.AirFighter;
                     break;
@@ -163,13 +196,19 @@ namespace OutbreakCommander.UI
                     shape = StrategicShape.AirTriangle;
                     role = StrategicRole.AirGunship;
                     break;
+                case UnitArchetype.T1Bomber:
                 case UnitArchetype.PlasmaBomber:
                     shape = StrategicShape.AirTriangle;
                     role = StrategicRole.AirBomber;
                     break;
                 case UnitArchetype.PatrolBoat:
+                case UnitArchetype.DestroyerT2:
                     shape = StrategicShape.NavalBoat;
                     role = StrategicRole.NavalSurface;
+                    break;
+                case UnitArchetype.AttackSubmarineT1:
+                    shape = StrategicShape.NavalBoat;
+                    role = StrategicRole.Torpedo;
                     break;
                 case UnitArchetype.MissileFrigate:
                     shape = StrategicShape.NavalBoat;
