@@ -15,14 +15,25 @@ namespace OutbreakCommander.Units
         // Strategic Missile Silo / Anti-Nuke state
         public bool IsNukeSilo => Archetype == UnitArchetype.NukeSilo;
         public bool IsAntiNuke => Archetype == UnitArchetype.AntiNukeDefense;
-        public bool IsMissileBuilding => IsNukeSilo || IsAntiNuke;
+        public bool IsTacticalLauncher => Archetype == UnitArchetype.TacticalMissileLauncher;
+        public bool IsTacticalDefense => Archetype == UnitArchetype.TacticalMissileDefense;
+        public bool IsMissileBuilding => IsNukeSilo || IsAntiNuke || IsTacticalLauncher;
+        /// <summary>TML: frühestens wieder feuern (Spielzeit). TMD: frühestens wieder abfangen.</summary>
+        public float TacticalReadyAt { get; set; }
         public int MissileCount { get; private set; }
-        public int MaxMissiles => IsNukeSilo ? 2 : (IsAntiNuke ? 4 : 0);
+        public int MaxMissiles => IsNukeSilo ? 2 : (IsAntiNuke ? 4 : (IsTacticalLauncher ? 4 : 0));
         public int QueuedMissiles { get; private set; }
         public float MissileBuildProgress { get; private set; }
         public bool AutoBuildInterceptors { get; set; } = true;
         public void GetMissileCosts(out float energyCost, out float massCost, out float workTotal)
         {
+            if (IsTacticalLauncher)
+            {
+                energyCost = 2000f;
+                massCost = 220f;
+                workTotal = 1.0f * massCost; // mit Bauleistung 12: ca. 18 s pro Rakete
+                return;
+            }
             if (IsNukeSilo)
             {
                 energyCost = 60000f;

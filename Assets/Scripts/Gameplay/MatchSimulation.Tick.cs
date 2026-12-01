@@ -343,6 +343,7 @@ namespace OutbreakCommander.Gameplay
 
         private void TryUnitFire(UnitActor u)
         {
+            if (u.IsTacticalLauncher || u.IsTacticalDefense) return; // eigene Logik (MatchSimulation.Tactical)
             float range = u.EffectiveAttackRange;
             // Bomber werfen nur ab, wenn das Ziel fast direkt unter ihnen ist (Überflug)
             if (u.IsBomberAircraft) range = UnitActor.BombDropRadius;

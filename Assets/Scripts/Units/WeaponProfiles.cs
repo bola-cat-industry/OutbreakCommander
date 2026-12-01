@@ -16,7 +16,9 @@ namespace OutbreakCommander.Units
         Torpedo = 8,
         Overcharge = 9,
         /// <summary>Explosion eines Gebäudes (Clients: Flugzeit-Feld trägt Radius / 10).</summary>
-        Explosion = 10
+        Explosion = 10,
+        /// <summary>Taktische Rakete (TML oder Sporen-Werfer): langsamer Marschflug, großer Einschlag.</summary>
+        TacticalMissile = 11
     }
 
     /// <summary>Ballistik einer Waffenart: Flug, Treffsicherheit, Streuung, Aussehen.</summary>
@@ -70,8 +72,12 @@ namespace OutbreakCommander.Units
             new WeaponProfile(WeaponKind.Bomb, 22f, 0.60f, 0.70f, 2.5f, 0.000f, -0.05f, Palette.Hex("#FF6A3D"), 0.60f),
             new WeaponProfile(WeaponKind.Torpedo, 25f, 0.40f, 0.90f, 1.5f, 0.000f, 0.00f, Palette.Hex("#9FE6FF"), 0.40f),
             new WeaponProfile(WeaponKind.Overcharge, 0f, 0f, 1.00f, 0f, 0f, 0f, Palette.Hex("#FFE14A"), 0.90f),
-            new WeaponProfile(WeaponKind.Explosion, 0f, 0f, 1.00f, 0f, 0f, 0f, Palette.Hex("#FFD46A"), 1.00f)
+            new WeaponProfile(WeaponKind.Explosion, 0f, 0f, 1.00f, 0f, 0f, 0f, Palette.Hex("#FFD46A"), 1.00f),
+            new WeaponProfile(WeaponKind.TacticalMissile, 32f, 1.5f, 1.00f, 0f, 0f, 0.28f, Palette.Hex("#FFF2D0"), 0.70f)
         };
+
+        /// <summary>Mutation „Gummihaut“: so viel geringere Trefferchance für alle Spielerwaffen.</summary>
+        public static float GlobalHitPenalty { get; set; }
 
         public static WeaponProfile Get(WeaponKind kind) => Profiles[Mathf.Clamp((int)kind, 0, Profiles.Length - 1)];
 
@@ -166,7 +172,7 @@ namespace OutbreakCommander.Units
                     if (kind != WeaponKind.Flak && kind != WeaponKind.Missile) acc -= 0.08f;
                     break;
             }
-            return Mathf.Clamp(acc, 0.05f, 0.99f);
+            return Mathf.Clamp(acc - GlobalHitPenalty, 0.05f, 0.99f);
         }
     }
 }

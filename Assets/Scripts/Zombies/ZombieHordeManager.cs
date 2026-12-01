@@ -35,6 +35,12 @@ namespace OutbreakCommander.Zombies
         public float Radius;
         public bool IsAir;
         public float BobPhase;
+        // v8.7: Sonderzustände
+        public bool IsGiant;
+        public bool IsGolden;
+        public bool IsKevin;
+        public bool Revived;
+        public float DanceTimer;
     }
 
     /// <summary>
@@ -58,6 +64,7 @@ namespace OutbreakCommander.Zombies
         private int _nextZombieId = 1;
         private float _spawnTimer = 11.5f;
         private float _cityNestTimer = 30f;
+        private float _danceTimer = 20f;
         private float _meteorTimer = 65f;
 
         public IReadOnlyList<ZombieEntity> ActiveZombies => _zombies;
@@ -81,9 +88,12 @@ namespace OutbreakCommander.Zombies
             float earlyRamp = Mathf.Lerp(0.58f, 1.0f, Mathf.Clamp01((elapsed - BuildupGraceSeconds) / 270f));
 
             var diff = DifficultySettings.Current;
-            float hpMult = (evo != null ? evo.HpMultiplier : 1f) * earlyRamp * diff.ZombieHp * CityCaptureMultiplier;
+            float hpMult = (evo != null ? evo.HpMultiplier : 1f) * earlyRamp * diff.ZombieHp * CityCaptureMultiplier * ThreatHpMultiplier;
             float spdMult = (evo != null ? evo.SpeedMultiplier : 1f) * Mathf.Lerp(0.68f, 1.0f, Mathf.Clamp01((elapsed - BuildupGraceSeconds) / 240f));
-            float dmgMult = earlyRamp * diff.ZombieDamage * CityCaptureMultiplier;
+            float dmgMult = earlyRamp * diff.ZombieDamage * CityCaptureMultiplier * ThreatDamageMultiplier;
+            if (kind == ZombieKind.Runner && evo != null && evo.Has(EvolutionId.SprinterSaison)) spdMult *= 1.6f;
+            bool giant = evo != null && evo.Has(EvolutionId.Riesenwuchs) && kind != ZombieKind.Behemoth && Random.value < 0.2f;
+            if (giant) { hpMult *= 2.5f; dmgMult *= 1.6f; spdMult *= 0.85f; }
 
             float baseHp = kind switch
             {
@@ -132,8 +142,74 @@ namespace OutbreakCommander.Zombies
                 Cooldown = 0f,
                 Radius = radius,
                 IsAir = isAir,
-                BobPhase = Random.Range(0f, Mathf.PI * 2f)
+                BobPhase = Random.Range(0f, Mathf.PI * 2f),
+                IsGiant = giant
             });
+            var spawned = _zombies[_zombies.Count - 1];
+            if (giant) { spawned.Radius *= 1.5f; root.localScale = Vector3.one * 1.6f; }
+            if (evo != null && evo.Has(EvolutionId.DiscoFieber)) TintZombie(spawned, RandomPartyColor());
+        }
+
+        // ---------------- v8.7: Bedrohung über die Zeit ----------------
+
+        /// <summary>Bedrohungsstufe: steigt alle 2 Minuten nach der Aufbauzeit (1 = Start). Gleich auf allen Rechnern.</summary>
+        public static int ThreatLevel
+        {
+            get
+            {
+                float elapsed = GameLoop.Instance != null ? GameLoop.Instance.MatchElapsedSeconds : 0f;
+                return 1 + Mathf.Max(0, Mathf.FloorToInt((elapsed - BuildupGraceSeconds) / 120f));
+            }
+        }
+        public static float ThreatHpMultiplier => Mathf.Min(4f, 1f + 0.06f * (ThreatLevel - 1));
+        public static float ThreatDamageMultiplier => Mathf.Min(3f, 1f + 0.04f * (ThreatLevel - 1));
+        public static float ThreatSpawnMultiplier => Mathf.Min(3.5f, 1f + 0.07f * (ThreatLevel - 1));
+
+        private static Color RandomPartyColor() => Color.HSVToRGB(Random.value, 0.85f, 1f);
+
+        /// <summary>Zombie einfärben (Disco, Goldener Zombie, Kevin). MaterialPropertyBlock, keine neuen Materialien.</summary>
+        public static void TintZombie(ZombieEntity z, Color c)
+        {
+            if (z?.Root == null) return;
+            var mpb = new MaterialPropertyBlock();
+            mpb.SetColor("_BaseColor", c);
+            mpb.SetColor("_Color", c);
+            foreach (var r in z.Root.GetComponentsInChildren<Renderer>(true)) r.SetPropertyBlock(mpb);
+        }
+
+        /// <summary>Wird am Ende von TickHorde abgearbeitet (nicht mitten im Durchlauf der Liste spawnen).</summary>
+        private readonly List<(ZombieKind kind, Vector3 pos, bool revived, float delay)> _pendingSpawns = new List<(ZombieKind, Vector3, bool, float)>();
+
+        public void QueueSpawn(ZombieKind kind, Vector3 pos, bool revived = false, float delay = 0f) => _pendingSpawns.Add((kind, pos, revived, delay));
+
+        /// <summary>Sonder-Zombie: Kevin (Riesenboss) oder Goldener Zombie (Belohnung beim Abschuss).</summary>
+        public ZombieEntity SpawnSpecial(ZombieKind kind, Vector3 pos, ZombieEvolutionManager evo, float hpFactor, float scale, Color tint, bool golden, bool kevin)
+        {
+            int before = _zombies.Count;
+            SpawnZombie(kind, pos, evo);
+            if (_zombies.Count == before) return null;
+            var z = _zombies[_zombies.Count - 1];
+            z.Hp *= hpFactor;
+            z.MaxHp *= hpFactor;
+            z.Radius *= scale;
+            z.IsGolden = golden;
+            z.IsKevin = kevin;
+            z.IsGiant = scale > 1.2f;
+            if (z.Root != null) z.Root.localScale = Vector3.one * scale;
+            TintZombie(z, tint);
+            return z;
+        }
+
+        /// <summary>Alle (bzw. ein Anteil) Zombies frieren für eine Weile ein und „tanzen“.</summary>
+        public void MakeZombiesDance(float share, float seconds)
+        {
+            for (int i = 0; i < _zombies.Count; i++)
+                if (Random.value < share) _zombies[i].DanceTimer = Mathf.Max(_zombies[i].DanceTimer, seconds);
+        }
+
+        public void RecolorAll(System.Func<Color> color)
+        {
+            for (int i = 0; i < _zombies.Count; i++) TintZombie(_zombies[i], color());
         }
 
         public void ClearAllZombies()
@@ -176,7 +252,8 @@ namespace OutbreakCommander.Zombies
                 int id = ids[i];
                 keep.Add(id);
                 byId.TryGetValue(id, out ZombieEntity found);
-                var kind = (ZombieKind)kinds[i];
+                byte raw = kinds[i];
+                var kind = (ZombieKind)(raw & 0x0F);
                 if (found == null)
                 {
                     var root = BuildZombieVisual(kind, positions[i], out var icon);
@@ -194,6 +271,12 @@ namespace OutbreakCommander.Zombies
                         BobPhase = Random.Range(0f, Mathf.PI * 2f)
                     };
                     _zombies.Add(found);
+                    // Sonderzustände vom Host übernehmen
+                    if ((raw & 0x40) != 0) { root.localScale = Vector3.one * 3f; TintZombie(found, Palette.Hex("#7CFF6B")); found.IsKevin = true; }
+                    else if ((raw & 0x20) != 0) { root.localScale = Vector3.one * 1.3f; TintZombie(found, Palette.Hex("#FFD23F")); found.IsGolden = true; }
+                    else if ((raw & 0x10) != 0) { root.localScale = Vector3.one * 1.6f; found.IsGiant = true; }
+                    var evoMgr = MatchSimulation.Instance?.EvolutionManager;
+                    if (evoMgr != null && evoMgr.Has(EvolutionId.DiscoFieber) && (raw & 0x60) == 0) TintZombie(found, RandomPartyColor());
                 }
                 else
                 {
@@ -226,7 +309,7 @@ namespace OutbreakCommander.Zombies
             // Periodic spawns only begin AFTER the 90-second SupCom buildup grace period!
             if (!inGrace)
             {
-                _spawnTimer -= dt * (evo != null ? evo.SpawnRateMultiplier : 1f) * DifficultySettings.Current.SpawnRate * CityCaptureMultiplier;
+                _spawnTimer -= dt * (evo != null ? evo.SpawnRateMultiplier : 1f) * DifficultySettings.Current.SpawnRate * CityCaptureMultiplier * ThreatSpawnMultiplier;
                 if (_spawnTimer <= 0f)
                 {
                     float activeTime = elapsed - BuildupGraceSeconds;
@@ -237,7 +320,7 @@ namespace OutbreakCommander.Zombies
                         var hive = hives[h];
                         if (hive == null || !hive.IsAlive) continue;
 
-                        int batch = hive.IsPrimary ? (activeTime < 120f ? 2 : 3) : 1;
+                        int batch = (hive.IsPrimary ? (activeTime < 120f ? 2 : 3) : 1) + (ThreatLevel - 1) / 4;
                         for (int k = 0; k < batch; k++)
                         {
                             Vector3 jitter = new Vector3(Random.Range(-8f, 8f), 0f, Random.Range(-8f, 8f));
@@ -280,9 +363,22 @@ namespace OutbreakCommander.Zombies
                 }
             }
 
+            ProcessPendingSpawns(dt, evo);
+
             bool amphibious = evo != null && evo.Has(EvolutionId.AmphibiousStrain);
             bool hasAcid = evo != null && evo.Has(EvolutionId.AcidSpitters);
             bool shieldLeech = evo != null && evo.Has(EvolutionId.ShieldLeeches);
+            bool regen = evo != null && evo.Has(EvolutionId.Regeneration);
+            bool geister = evo != null && evo.Has(EvolutionId.GeisterHorde);
+            bool massEater = evo != null && evo.Has(EvolutionId.MasseFresser);
+            bool vampire = evo != null && evo.Has(EvolutionId.EnergieVampire);
+            bool wreckingBall = evo != null && evo.Has(EvolutionId.Abrissbirne);
+
+            if (evo != null && evo.Has(EvolutionId.ZombieTanz))
+            {
+                _danceTimer -= dt;
+                if (_danceTimer <= 0f) { _danceTimer = 20f; MakeZombiesDance(0.35f, 3f); }
+            }
             bool iconMode = StrategicCameraController.Instance != null && StrategicCameraController.Instance.IsStrategicIconMode;
 
             for (int i = _zombies.Count - 1; i >= 0; i--)
@@ -298,7 +394,16 @@ namespace OutbreakCommander.Zombies
                 }
 
                 if (z.Cooldown > 0f) z.Cooldown -= dt;
-                if (z.Icon != null) z.Icon.gameObject.SetActive(iconMode);
+                if (z.Icon != null) z.Icon.gameObject.SetActive(iconMode && !geister);
+                if (regen && z.Hp < z.MaxHp) z.Hp = Mathf.Min(z.MaxHp, z.Hp + z.MaxHp * 0.025f * dt);
+
+                // Tanzende Zombies bleiben stehen und drehen sich
+                if (z.DanceTimer > 0f)
+                {
+                    z.DanceTimer -= dt;
+                    if (z.Root != null) z.Root.Rotate(0f, 540f * dt, 0f, Space.World);
+                    continue;
+                }
 
                 // During the 90s buildup phase, zombies stay near the Origin Hive instead of rushing early!
                 if (inGrace && OriginHive.Primary != null)
@@ -331,7 +436,14 @@ namespace OutbreakCommander.Zombies
                         {
                             z.Cooldown = 1.0f;
                             float dmg = z.Damage * (shieldLeech && targetUnit.CurrentShield > 1f ? 2.0f : 1f);
+                            if (wreckingBall && targetUnit.Stats.IsBuilding) dmg *= 2f;
                             targetUnit.TakeDamage(dmg);
+                            if (massEater || vampire)
+                            {
+                                var sim = MatchSimulation.Instance;
+                                var eco = sim != null ? sim.Economies[Mathf.Clamp(targetUnit.PlayerId, 0, MatchSimulation.MaxCoopPlayers - 1)] : null;
+                                eco?.Drain(vampire ? 30f : 0f, massEater ? 3f : 0f);
+                            }
                             if (hasAcid && d > 4.5f)
                             {
                                 CombatVfxManager.Instance?.SpawnTracer(
@@ -405,6 +517,27 @@ namespace OutbreakCommander.Zombies
             }
         }
 
+        /// <summary>Geplante Spawns (Zellteilung, Rückkehr der Toten) mit Verzögerung abarbeiten.</summary>
+        private void ProcessPendingSpawns(float dt, ZombieEvolutionManager evo)
+        {
+            for (int i = _pendingSpawns.Count - 1; i >= 0; i--)
+            {
+                var p = _pendingSpawns[i];
+                p.delay -= dt;
+                if (p.delay > 0f) { _pendingSpawns[i] = p; continue; }
+                _pendingSpawns.RemoveAt(i);
+                int before = _zombies.Count;
+                SpawnZombie(p.kind, p.pos, evo);
+                if (p.revived && _zombies.Count > before)
+                {
+                    var z = _zombies[_zombies.Count - 1];
+                    z.Revived = true;
+                    z.Hp *= 0.5f;
+                    CombatVfxManager.Instance?.SpawnBurst(p.pos + Vector3.up, Palette.ZombieMutant, 8, 5f, 0.7f);
+                }
+            }
+        }
+
         private void LaunchSporeMeteor(IReadOnlyList<CityDistrict> districts, ZombieEvolutionManager evo)
         {
             if (districts.Count == 0) return;
@@ -433,11 +566,47 @@ namespace OutbreakCommander.Zombies
                 GameLoop.Instance?.RegisterZombieKill();
                 attacker?.RegisterKill();
 
-                // Salvage small Alloy biomass reclaim on heavy kills!
-                if (target.Kind == ZombieKind.Behemoth)
-                    MatchSimulation.Instance?.LocalEconomy.AddReclaim(60f, 45f);
-                else if (target.Kind == ZombieKind.Brute)
-                    MatchSimulation.Instance?.LocalEconomy.AddReclaim(15f, 10f);
+                // Belohnung an den Spieler, der getroffen hat (vorher immer an den Host)
+                var sim = MatchSimulation.Instance;
+                var killerEco = sim != null && attacker != null
+                    ? sim.Economies[Mathf.Clamp(attacker.PlayerId, 0, MatchSimulation.MaxCoopPlayers - 1)]
+                    : sim?.LocalEconomy;
+                if (target.Kind == ZombieKind.Behemoth) killerEco?.AddReclaim(60f, 45f);
+                else if (target.Kind == ZombieKind.Brute) killerEco?.AddReclaim(15f, 10f);
+                if (target.IsGolden)
+                {
+                    killerEco?.AddReclaim(2500f, 500f);
+                    CombatVfxManager.Instance?.SpawnMilestoneBurst(target.Position, Palette.EnergyAccent);
+                    sim?.AnnounceToAll(attacker != null
+                        ? $"GOLDENER ZOMBIE erlegt von Commander {attacker.PlayerId + 1}: +500 Masse, +2500 Energie!"
+                        : "GOLDENER ZOMBIE erlegt!", Palette.EnergyAccent);
+                }
+                if (target.IsKevin)
+                    sim?.BannerToAll("KEVIN IST BESIEGT! Die Breed trauert ein bisschen.", Palette.CivilianAccent);
+
+                if (evo != null)
+                {
+                    bool small = target.Kind == ZombieKind.Walker || target.Kind == ZombieKind.Runner;
+                    if (small && evo.Has(EvolutionId.KamikazeKriecher))
+                    {
+                        CombatVfxManager.Instance?.SpawnBurst(target.Position + Vector3.up, Palette.AlloyAccent, 12, 9f, 1f);
+                        float boom = 60f * DifficultySettings.Current.ZombieDamage;
+                        for (int i = 0; i < playerUnits.Count; i++)
+                        {
+                            var u = playerUnits[i];
+                            if (u != null && u.IsAlive && !u.IsPlanned && (u.transform.position - target.Position).sqrMagnitude <= 25f)
+                                u.TakeDamage(boom);
+                        }
+                    }
+                    if (target.Kind == ZombieKind.Brute && evo.Has(EvolutionId.Zellteilung))
+                        for (int k = 0; k < 3; k++)
+                            QueueSpawn(ZombieKind.Runner, target.Position + new Vector3(Random.Range(-2f, 2f), 0f, Random.Range(-2f, 2f)));
+                    if (evo.Has(EvolutionId.KonfettiTod))
+                        for (int k = 0; k < 3; k++)
+                            CombatVfxManager.Instance?.SpawnBurst(target.Position + Vector3.up * 1.5f, RandomPartyColor(), 6, 7f, 0.5f);
+                    if (!target.Revived && !target.IsKevin && !target.IsGolden && evo.Has(EvolutionId.RueckkehrDerToten) && Random.value < 0.25f)
+                        QueueSpawn(target.Kind, target.Position, revived: true, delay: 3f);
+                }
 
                 CombatVfxManager.Instance?.SpawnBurst(
                     target.Position + Vector3.up * 1.2f,

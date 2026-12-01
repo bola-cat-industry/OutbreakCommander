@@ -158,6 +158,7 @@ namespace OutbreakCommander.Networking
                 if (existing == null)
                     existing = sim.SpawnUnitWithId(unitId, playerId, arch, pos, constructed, sim.GetPlayerFaction(playerId));
 
+                if (existing.PlayerId != playerId) existing.TransferOwnership(playerId, clearOrders: false); // geteilt
                 existing.ApplyNetworkState(pos, yaw, hp, maxHp, shield, maxShield, buildProg, constructed, upgrading, paused, repeat, tier, missiles, shieldsPowered);
                 existing.ReadNetworkOrders(br);
                 existing.AutoBuildInterceptors = (flags & (1 << 5)) != 0;
@@ -290,7 +291,7 @@ namespace OutbreakCommander.Networking
             {
                 var z = list[i];
                 ids[i] = z.ZombieId;
-                kinds[i] = (byte)z.Kind;
+                kinds[i] = (byte)((byte)z.Kind | (z.IsGiant ? 0x10 : 0) | (z.IsGolden ? 0x20 : 0) | (z.IsKevin ? 0x40 : 0));
                 positions[i] = z.Position;
                 hpRatios[i] = (byte)Mathf.RoundToInt(Mathf.Clamp01(z.Hp / Mathf.Max(1f, z.MaxHp)) * 255f);
             }

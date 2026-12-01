@@ -390,7 +390,7 @@ namespace OutbreakCommander.Gameplay
         private void PruneDeadSelections()
         {
             for (int i = SelectedUnits.Count - 1; i >= 0; i--)
-                if (SelectedUnits[i] == null || !SelectedUnits[i].IsAlive) SelectedUnits.RemoveAt(i);
+                if (SelectedUnits[i] == null || !SelectedUnits[i].IsAlive || SelectedUnits[i].PlayerId != MatchSimulation.LocalPlayerId) SelectedUnits.RemoveAt(i);
         }
     }
 }

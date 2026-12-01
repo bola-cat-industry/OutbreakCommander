@@ -141,6 +141,7 @@ namespace OutbreakCommander.Units
                     Part(PrimitiveType.Cube, turretRoot, new Vector3(0.32f, 0.05f, 1.15f), new Vector3(0.26f, 0.26f, 1.75f), secondary);
                     break;
 
+                case UnitArchetype.TacticalMissileDefense:
                 case UnitArchetype.AntiAirTurret:
                     // Amphibious pontoon base + upward-angled twin Flak barrels (Land OR Water!)
                     Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.35f, 0f), new Vector3(2.7f, 0.7f, 2.7f), dark);

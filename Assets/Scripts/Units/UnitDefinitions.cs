@@ -150,7 +150,8 @@ namespace OutbreakCommander.Units
         BrickAssaultBot,   // Helix T3 Land: The Brick (amphibischer Belagerungs-Bot)
         HarbingerHoverBot, // Solaris T3 Land: Harbinger Mark IV (Hover-Kampfbot)
         ExpNovaxCenter,    // Directorate T4 Bldg: Novax-Orbital-Zentrum (460m Orbitalschlag)
-        ExpScathisArty     // Helix T4 Bldg: Scathis Schnellfeuer-Artillerie (380m)
+        ExpScathisArty,    // Helix T4 Bldg: Scathis Schnellfeuer-Artillerie (380m)
+        TacticalMissileDefense // T2 Taktische Raketenabwehr (fängt Sporenraketen ab) – immer hinten anhängen
     }
 
     public readonly struct UnitStats
@@ -299,6 +300,12 @@ namespace OutbreakCommander.Units
                 true, false, false, false,
                 820f, 0f, 0f, 34f, 30f, 0.42f, 0.9f, 0f,
                 65f, 1400f, 190f, 0f, 0f, 5f, 1.5f),
+
+            [UnitArchetype.TacticalMissileDefense] = new UnitStats(
+                UnitArchetype.TacticalMissileDefense, "T2 Takt. Raketenabwehr", 2, 0, 0f, UnitDomain.Land,
+                true, false, false, false,
+                1200f, 0f, 0f, 32f, 0f, 99f, 0f, 0f,
+                90f, 2000f, 220f, 0f, 0f, 4f, 1.5f),
 
             [UnitArchetype.AntiAirTurret] = new UnitStats(
                 UnitArchetype.AntiAirTurret, "T1 Flak (AA)", 1, 0, 0f, UnitDomain.Amphibious,
@@ -802,6 +809,7 @@ namespace OutbreakCommander.Units
                 UnitArchetype.EngineerT2 => 12.5f,
                 UnitArchetype.EngineerT3 => 30f,
                 UnitArchetype.SupportCommander => 56f,
+                UnitArchetype.TacticalMissileLauncher => 12f, // baut seine Raketen selbst
                 UnitArchetype.NanoHiveStation => 20f,
                 _ => s.BuildPower
             };

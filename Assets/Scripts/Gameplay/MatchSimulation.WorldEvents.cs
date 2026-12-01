@@ -131,11 +131,13 @@ namespace OutbreakCommander.Gameplay
             Color col = info.Severity switch
             {
                 EvolutionSeverity.RedApexCatastrophe => Palette.UiDanger,
+                EvolutionSeverity.PurpleOddity => Palette.Hex("#C77DFF"),
                 EvolutionSeverity.OrangeMutation => Palette.AlloyAccent,
                 _ => Palette.EnergyAccent
             };
             MilestoneAnnouncement?.Invoke($"BREED-EVOLUTION: {info.Title} — {info.Description}", col);
             SynthAudioManager.Instance?.PlayVoice("breed_mutation");
+            OnEvolutionSideEffects(info);
             CommanderRadioQuote?.Invoke(LocalFaction.EvolutionQuote);
         }
 

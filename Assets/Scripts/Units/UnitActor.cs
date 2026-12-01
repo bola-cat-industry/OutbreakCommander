@@ -371,7 +371,10 @@ namespace OutbreakCommander.Units
             * (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 1.65f : 1f)
             * (1f + VeteranRank * 0.10f);
 
-        public float EffectiveAttackRange =>
+        /// <summary>Mutation „Sporen-Sturm“: Reichweite aller Spielerwaffen (1 = normal).</summary>
+        public static float GlobalRangeMultiplier { get; set; } = 1f;
+
+        public float EffectiveAttackRange => GlobalRangeMultiplier *
             (Stats.AttackRange
             + (IsDefenseTurret ? (UpgradeTier - 1) * 8f : 0f)
             + (Archetype == UnitArchetype.Commander && AcuHasHeavyWeapon ? 12f : 0f))
@@ -667,7 +670,7 @@ namespace OutbreakCommander.Units
             // Strategic Missile / Anti-Nuke Interceptor fabrication (respects [Z] Pause!)
             if (IsConstructed && IsMissileBuilding && !IsPaused)
             {
-                if (IsAntiNuke && AutoBuildInterceptors && QueuedMissiles == 0 && MissileCount < MaxMissiles)
+                if ((IsAntiNuke || IsTacticalLauncher) && AutoBuildInterceptors && QueuedMissiles == 0 && MissileCount < MaxMissiles)
                     QueuedMissiles = 1;
 
                 if (QueuedMissiles > 0 && MissileCount < MaxMissiles)

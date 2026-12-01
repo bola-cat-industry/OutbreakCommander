@@ -101,7 +101,7 @@ namespace OutbreakCommander.Gameplay
                 _placementGhost.SetActive(false);
                 if (StrategicCameraController.TryGetGroundPoint(mouse.position.ReadValue(), out var tPos) && _rangePreviewCircle != null && MatchSimulation.Instance != null)
                 {
-                    float r = IsNukeTargeting ? StrategicMissileManager.PlayerNukeBlastRadius : 15f;
+                    float r = IsTacticalTargeting ? MatchSimulation.TacticalSplash : (IsNukeTargeting ? StrategicMissileManager.PlayerNukeBlastRadius : 15f);
                     _rangePreviewCircle.enabled = true;
                     Color rCol = IsNukeTargeting ? Palette.UiDanger : Palette.EnergyAccent;
                     _rangePreviewCircle.startColor = rCol;

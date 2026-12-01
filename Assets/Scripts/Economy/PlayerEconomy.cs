@@ -101,6 +101,22 @@ namespace OutbreakCommander.Economy
             MassStored = Mathf.Clamp(MassStored + (MassIncome - MassDrain * Efficiency) * dt, 0f, MassCapacity);
         }
 
+        /// <summary>Ressourcen abziehen, so viel da ist (Masse-Fresser, Energie-Vampire, Teilen).</summary>
+        public void Drain(float energy, float mass)
+        {
+            EnergyStored = Mathf.Max(0f, EnergyStored - energy);
+            MassStored = Mathf.Max(0f, MassStored - mass);
+        }
+
+        /// <summary>Gutschrift bis zur Speichergrenze; gibt zurück, was tatsächlich angekommen ist.</summary>
+        public void Deposit(float energy, float mass, out float energyAccepted, out float massAccepted)
+        {
+            energyAccepted = Mathf.Min(energy, Mathf.Max(0f, EnergyCapacity - EnergyStored));
+            massAccepted = Mathf.Min(mass, Mathf.Max(0f, MassCapacity - MassStored));
+            EnergyStored += energyAccepted;
+            MassStored += massAccepted;
+        }
+
         public bool TrySpendInstant(float energyCost, float massCost)
         {
             if (EnergyStored < energyCost || MassStored < massCost)

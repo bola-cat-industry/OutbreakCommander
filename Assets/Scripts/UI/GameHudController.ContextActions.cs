@@ -184,6 +184,7 @@ namespace OutbreakCommander.UI
                     AddBuildCard("T2 FLAK-BATT.", "Luft 68m · 240M", UnitArchetype.FlakTurretT2, Palette.PlayerDark, Palette.EnergyAccent, 2);
                     AddBuildCard("T2 TORPEDO-PL.", "Wasser 58m · 280M", UnitArchetype.TorpedoDefenseT2, Palette.PlayerDark, Palette.BuildingGlass, 2);
                     AddBuildCard("T2 HAUBITZE", "140m Arty · 1.25kM", UnitArchetype.ArtilleryT2, Palette.PlayerDark, Palette.AlloyAccent, 2);
+                    AddBuildCard("T2 TAKT. ABWEHR", "Fängt Sporenraketen · 220M", UnitArchetype.TacticalMissileDefense, Palette.PlayerDark, Palette.SelectionRing, 2);
                     AddBuildCard("T2 TML-WERFER", "175m Rakete · 1.1kM", UnitArchetype.TacticalMissileLauncher, Palette.PlayerDark, Palette.UiWarning, 2);
                     if (sim.LocalFaction.Id == FactionId.Directorate)
                         AddBuildCard("♦ THERMOBAR", "Bunker +800S · 720M", UnitArchetype.RavagerBunker, Palette.PlayerPrimary, Palette.ShadowDeep, 2);
@@ -395,7 +396,14 @@ namespace OutbreakCommander.UI
             m.GetMissileCosts(out float me, out float mm, out _);
             _contextHeaderText.text = $"{m.Stats.DisplayName.ToUpper()}  ·  RAKETEN: {m.MissileCount} / {m.MaxMissiles}";
 
-            if (m.IsNukeSilo)
+            if (m.IsTacticalLauncher)
+            {
+                AddSlot("RAKETE BAUEN", $"{mm:0}M · {me / 1000f:0.#}kE", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BuildMissileWithSelected(), BuildCardIconAtlas.GetArchetypeIcon(UnitArchetype.TacticalMissileLauncher));
+                if (m.MissileCount > 0)
+                    AddSlot("ZIELEN [N]", $"{m.MissileCount} bereit · 175 m", Palette.UiDanger, Palette.UiTextLight, () => ctrl.BeginTacticalTargeting(), BuildCardIconAtlas.GetActionIcon("nuke_launch"));
+                AddSlot(m.AutoBuildInterceptors ? "AUTO: AN" : "AUTO: AUS", "Selbst bauen & feuern", m.AutoBuildInterceptors ? Palette.PlayerPrimary : Palette.UiPanel, m.AutoBuildInterceptors ? Palette.ShadowDeep : Palette.UiTextLight, () => { ctrl.ToggleAutoInterceptors(); _lastContextSignature = string.Empty; }, BuildCardIconAtlas.GetActionIcon("repeat"));
+            }
+            else if (m.IsNukeSilo)
             {
                 AddSlot("NUKE BAUEN", $"{mm:0}M · {me / 1000f:0}kE", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BuildMissileWithSelected(), BuildCardIconAtlas.GetArchetypeIcon(UnitArchetype.NukeSilo));
                 if (m.MissileCount > 0)

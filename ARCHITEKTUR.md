@@ -60,6 +60,10 @@ Wo was liegt in `Assets/Scripts`. Mehrspieler-Details stehen in [NETWORKING.md](
 | Explosionen | `UnitActor.Combat.cs` → `TryGetDeathExplosion` | Kraftwerke, Energiespeicher, Masse-Fabrikatoren explodieren beim Zerstören |
 | Bomber | `UnitActor.AirRuns.cs` | Anflüge mit Wendekreis statt Schweben, Abwurf beim Überflug |
 | Musik & Stimme | `Audio/MusicLibrary.cs`, `SynthAudioManager.Music.cs`, `Resources/Audio/Voice/` | 4 Stücke mit Überblendung; Sprachansagen (macOS-Stimme „Anna“) |
+| Bedrohung & Überraschungen | `ZombieHordeManager.cs` (ThreatLevel), `MatchSimulation.Surprises.cs` | Zombies alle 2 min stärker; Horden-Ansturm ~alle 5 min (30 s Vorwarnung); Zwischenfälle (Zombie-Regen, Goldener Zombie, Versorgungsabwurf, Schluckauf, Riesen-Brutes) |
+| Mutationen | `ZombieEvolutionManager.cs` (Katalog), Effekte in `ZombieHordeManager.cs` und `MatchSimulation.Surprises.cs` | 30 Mutationen, als Bitmaske übertragen (max. 31) |
+| Taktische Raketen | `MatchSimulation.Tactical.cs` | TML mit Vorrat (Auto/Taste N), Breed-Sporen-Werfer, Taktische Raketenabwehr (32 m) |
+| Teilen | `MatchSimulation.Sharing.cs`, Menü in `GameHudController.TopBar.cs` | Masse/Energie schicken (Überlauf zurück), Einheiten übergeben (nicht ACU) |
 | Niederlage | `MatchSimulation.WorldEvents.cs` → `CheckEndConditions` | erst wenn alle ACUs zerstört sind |
 | Meldungen | `MatchSimulation.cs` | Banner nur für Breed-Evolution; `Notice` (lokal), `AnnounceToAll`, `NotifyPlayer` (nur der betroffene Spieler) |
 

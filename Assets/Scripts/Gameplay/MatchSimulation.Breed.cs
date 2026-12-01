@@ -68,7 +68,7 @@ namespace OutbreakCommander.Gameplay
                         s.SpawnTimer -= dt * diff.SpawnRate;
                         if (s.SpawnTimer <= 0f && horde != null && !grace)
                         {
-                            s.SpawnTimer = 26f;
+                            s.SpawnTimer = EvolutionManager != null && EvolutionManager.Has(EvolutionId.Brutpflege) ? 13f : 26f;
                             int n = elapsed > 900f ? 3 : 2;
                             for (int k = 0; k < n; k++)
                             {
@@ -169,8 +169,9 @@ namespace OutbreakCommander.Gameplay
             if (silos > 0 && CountBreed(BreedStructureType.AntiNukeKnoten) < Mathf.Min(2, silos)) return BreedStructureType.AntiNukeKnoten;
             if (air >= 3 && CountBreed(BreedStructureType.SporenFlak) < 1 + air / 6) return BreedStructureType.SporenFlak;
             float r = Random.value;
-            if (r < 0.45f) return BreedStructureType.Brutstaette;
-            if (r < 0.80f) return BreedStructureType.Saeureturm;
+            if (r < 0.38f) return BreedStructureType.Brutstaette;
+            if (r < 0.66f) return BreedStructureType.Saeureturm;
+            if (r < 0.84f && ZombieHordeManager.ThreatLevel >= 3) return BreedStructureType.SporenWerfer;
             return BreedStructureType.SporenFlak;
         }
 

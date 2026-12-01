@@ -64,6 +64,7 @@ namespace OutbreakCommander.Gameplay
                 if (kb.zKey.wasPressedThisFrame && SelectedUnits.Count > 0) TogglePauseSelectedUnits();
                 if (kb.oKey.wasPressedThisFrame) BeginOverchargeTargeting();
                 if (kb.nKey.wasPressedThisFrame && SelectedUnits.Exists(u => u != null && u.IsNukeSilo && u.MissileCount > 0)) BeginNukeTargeting();
+                else if (kb.nKey.wasPressedThisFrame && SelectedUnits.Exists(u => u != null && u.IsTacticalLauncher && u.MissileCount > 0)) BeginTacticalTargeting();
                 if (kb.uKey.wasPressedThisFrame) UpgradeSelectedStructures();
                 if (kb.bKey.wasPressedThisFrame && SelectedBridge != null) ToggleSelectedBridge();
                 if ((kb.deleteKey.wasPressedThisFrame || kb.backspaceKey.wasPressedThisFrame)
@@ -200,11 +201,12 @@ namespace OutbreakCommander.Gameplay
                         MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
                         {
                             PlayerId = MatchSimulation.LocalPlayerId,
-                            Type = CommandType.LaunchNuke,
+                            Type = IsTacticalTargeting ? CommandType.LaunchTactical : CommandType.LaunchNuke,
                             TargetIds = GetSelectedIds(),
                             WorldPosition = nukePos
                         });
                         IsNukeTargeting = false;
+                        IsTacticalTargeting = false;
                         if (_rangePreviewCircle != null) _rangePreviewCircle.enabled = false;
                     }
                     return;

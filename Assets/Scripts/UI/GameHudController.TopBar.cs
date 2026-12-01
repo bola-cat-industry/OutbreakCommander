@@ -74,6 +74,7 @@ namespace OutbreakCommander.UI
 
         private void UpdateTopBar()
         {
+            UpdateSharePanel();
             var sim = MatchSimulation.Instance;
             if (sim == null) return;
             var eco = sim.LocalEconomy;
@@ -150,7 +151,7 @@ namespace OutbreakCommander.UI
 
                 var sb = new StringBuilder();
                 sb.AppendLine(nextLine + nukeNote);
-                sb.Append(diff.Name).Append(strength).Append(" · ");
+                sb.Append(diff.Name).Append(" · BEDROHUNG ").Append(OutbreakCommander.Zombies.ZombieHordeManager.ThreatLevel).Append(strength).Append(" · ");
                 if (evo.ActiveEvolutions.Count == 0) sb.Append("Aktiv: Basis-Schwarm");
                 else
                 {
@@ -289,6 +290,17 @@ namespace OutbreakCommander.UI
             _iconsToggleText = iconsBtn.GetComponentInChildren<TextMeshProUGUI>();
             if (_iconsToggleText != null) { _iconsToggleText.enableAutoSizing = true; _iconsToggleText.fontSizeMin = 9f; _iconsToggleText.fontSizeMax = 12f; }
 
+            // Koop: TEILEN-Knopf an der Stelle der Zoom-Anzeige (wird im Solo ausgeblendet)
+            _shareButton = CreateButton(topBar, "ShareButton", "TEILEN", Palette.CivilianAccent, Palette.ShadowDeep, ToggleSharePanel);
+            var shRect = _shareButton.GetComponent<RectTransform>();
+            shRect.anchorMin = new Vector2(0f, 0.5f);
+            shRect.anchorMax = new Vector2(0f, 0.5f);
+            shRect.pivot = new Vector2(0f, 0.5f);
+            shRect.anchoredPosition = new Vector2(1496f, 0f);
+            shRect.sizeDelta = new Vector2(96f, 46f);
+            _shareButton.gameObject.SetActive(false);
+            BuildSharePanel(hudRect);
+
             var helpBtn = CreateButton(topBar, "HelpButton", "HILFE [F1]", Palette.PlayerDark, Palette.EnergyAccent, ToggleControlsHelp);
             var hRect = helpBtn.GetComponent<RectTransform>();
             hRect.anchorMin = new Vector2(1f, 0.5f);
@@ -372,6 +384,94 @@ namespace OutbreakCommander.UI
             yield return new WaitForSecondsRealtime(3.5f);
             yield return Ease.Tween(0.4f, t => _noticeGroup.alpha = 1f - t, Ease.OutCubic, unscaled: true);
             _noticePanel.gameObject.SetActive(false);
+        }
+
+        // ---------------- Teilen (Koop) ----------------
+        private UnityEngine.UI.Button _shareButton;
+        private GameObject _sharePanel;
+        private readonly GameObject[] _shareRows = new GameObject[MatchSimulation.MaxCoopPlayers];
+        private readonly TextMeshProUGUI[] _shareRowLabels = new TextMeshProUGUI[MatchSimulation.MaxCoopPlayers];
+        private TextMeshProUGUI _shareHint;
+
+        private void ToggleSharePanel()
+        {
+            if (_sharePanel == null) return;
+            _sharePanel.SetActive(!_sharePanel.activeSelf);
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        /// <summary>Teilen-Menü wie in Supreme Commander: je Mitspieler Masse/Energie schicken oder Auswahl übergeben.</summary>
+        private void BuildSharePanel(RectTransform hudRect)
+        {
+            var panel = CreatePanel("SharePanel", hudRect, Palette.WithAlpha(Palette.UiPanel, 0.96f), Palette.CivilianAccent);
+            panel.anchorMin = new Vector2(1f, 1f);
+            panel.anchorMax = new Vector2(1f, 1f);
+            panel.pivot = new Vector2(1f, 1f);
+            panel.anchoredPosition = new Vector2(-14f, -92f);
+            panel.sizeDelta = new Vector2(640f, 40f + 46f * (MatchSimulation.MaxCoopPlayers - 1) + 30f);
+            _sharePanel = panel.gameObject;
+
+            var title = CreateLabel(panel, "ShareTitle", new Vector2(12f, -8f), new Vector2(600f, 24f), "TEILEN — Ressourcen schicken oder ausgewählte Einheiten übergeben (ACU bleibt)", 13, Palette.CivilianAccent, TextAlignmentOptions.Left);
+            title.fontStyle = FontStyles.Bold;
+
+            (string label, float mass, float energy)[] amounts = { ("+100 M", 100f, 0f), ("+500 M", 500f, 0f), ("+1k E", 0f, 1000f), ("+5k E", 0f, 5000f) };
+            int row = 0;
+            for (int pid = 0; pid < MatchSimulation.MaxCoopPlayers; pid++)
+            {
+                int target = pid;
+                var rowGo = new GameObject($"ShareRow_{pid}");
+                var rr = rowGo.AddComponent<RectTransform>();
+                rr.SetParent(panel, false);
+                rr.anchorMin = new Vector2(0f, 1f);
+                rr.anchorMax = new Vector2(1f, 1f);
+                rr.pivot = new Vector2(0.5f, 1f);
+                rr.sizeDelta = new Vector2(-16f, 40f);
+                rr.anchoredPosition = new Vector2(0f, -36f - row * 46f);
+                _shareRows[pid] = rowGo;
+                _shareRowLabels[pid] = CreateLabel(rr, "Name", new Vector2(4f, -4f), new Vector2(130f, 32f), $"COMMANDER {pid + 1}", 13, Palette.TeamColor(pid), TextAlignmentOptions.Left);
+                _shareRowLabels[pid].fontStyle = FontStyles.Bold;
+
+                for (int k = 0; k < amounts.Length; k++)
+                {
+                    var a = amounts[k];
+                    var b = CreateButton(rr, $"Share_{pid}_{k}", a.label, a.mass > 0f ? Palette.UiPanelAlt : Palette.PlayerDark, a.mass > 0f ? Palette.CivilianAccent : Palette.EnergyAccent,
+                        () => RtsPlayerController.Instance?.ShareResourcesWith(target, a.mass, a.energy));
+                    PlaceButton(b, new Vector2(138f + k * 82f, 4f), new Vector2(76f, 32f));
+                }
+                var give = CreateButton(rr, $"Give_{pid}", "AUSWAHL GEBEN", Palette.PlayerPrimary, Palette.ShadowDeep, () => RtsPlayerController.Instance?.GiveSelectedUnitsTo(target));
+                PlaceButton(give, new Vector2(470f, 4f), new Vector2(146f, 32f));
+                row++;
+            }
+            _shareHint = CreateLabel(panel, "ShareHint", new Vector2(12f, -36f - (MatchSimulation.MaxCoopPlayers - 1) * 46f - 4f), new Vector2(600f, 22f),
+                "Was beim Empfänger nicht mehr in den Speicher passt, kommt zurück.", 11, Palette.UiTextMuted, TextAlignmentOptions.Left);
+            _sharePanel.SetActive(false);
+        }
+
+        /// <summary>Jedes Bild: Knopf nur im Koop, Zeilen nur für andere Spieler, Reihenfolge ohne Lücken.</summary>
+        private void UpdateSharePanel()
+        {
+            var sim = MatchSimulation.Instance;
+            bool coop = sim != null && sim.ActivePlayerCount > 1;
+            if (_shareButton != null && _shareButton.gameObject.activeSelf != coop) _shareButton.gameObject.SetActive(coop);
+            if (_zoomModeText != null && _zoomModeText.gameObject.activeSelf == coop) _zoomModeText.gameObject.SetActive(!coop);
+            if (!coop) { if (_sharePanel != null && _sharePanel.activeSelf) _sharePanel.SetActive(false); return; }
+            if (_sharePanel == null || !_sharePanel.activeSelf) return;
+
+            int row = 0;
+            for (int pid = 0; pid < MatchSimulation.MaxCoopPlayers; pid++)
+            {
+                bool show = pid < sim.ActivePlayerCount && pid != MatchSimulation.LocalPlayerId;
+                if (_shareRows[pid].activeSelf != show) _shareRows[pid].SetActive(show);
+                if (!show) continue;
+                var rt = (RectTransform)_shareRows[pid].transform;
+                rt.anchoredPosition = new Vector2(0f, -36f - row * 46f);
+                var c = sim.Commanders[pid];
+                _shareRowLabels[pid].text = c != null && c.IsAlive ? $"COMMANDER {pid + 1}" : $"COMMANDER {pid + 1} †";
+                row++;
+            }
+            var panelRect = (RectTransform)_sharePanel.transform;
+            panelRect.sizeDelta = new Vector2(640f, 40f + 46f * row + 26f);
+            _shareHint.rectTransform.anchoredPosition = new Vector2(12f, -36f - row * 46f - 2f);
         }
 
         private void BuildMilestoneBanner(RectTransform hudRect)

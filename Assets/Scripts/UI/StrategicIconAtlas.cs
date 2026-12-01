@@ -133,6 +133,7 @@ namespace OutbreakCommander.UI
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.Artillery;
                     break;
+                case UnitArchetype.TacticalMissileDefense:
                 case UnitArchetype.AntiAirTurret:
                 case UnitArchetype.FlakTurretT2:
                 case UnitArchetype.SamLauncherT3:

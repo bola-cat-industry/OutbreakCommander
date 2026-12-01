@@ -67,6 +67,9 @@ namespace OutbreakCommander.Networking
                 if (p.Kind == OutbreakCommander.World.ReclaimKind.Wreckage) wrecks++;
                 else if (p.IsDepleted) depleted++;
             }
+            int mine = 0;
+            for (int i = 0; i < sim.Units.Count; i++) if (sim.Units[i] != null && sim.Units[i].PlayerId == MatchSimulation.LocalPlayerId) mine++;
+            sb.Append($" | eigeneEinheiten={mine} Bedrohung={OutbreakCommander.Zombies.ZombieHordeManager.ThreatLevel} Mutationen={sim.EvolutionManager?.ActiveEvolutions.Count ?? 0}");
             sb.Append($" | Breed-Gebäude={sim.BreedStructures.Count} Wracks={wrecks} abgebaut={depleted} Raketen={StrategicMissileManager.Instance?.ActiveMissileCount ?? 0} Musik={OutbreakCommander.Audio.SynthAudioManager.Instance?.CurrentTrackName}");
             sb.Append($" | Baupläne eigen={plannedOwn} fremd(versteckt)={plannedHidden} Geschosse={OutbreakCommander.VFX.ProjectileVfx.SpawnedTotal} Teamfarben={UnitActor.ShowTeamColors} Stufe={DifficultySettings.Current.Name}");
             Debug.Log(sb.ToString());

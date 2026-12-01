@@ -119,7 +119,7 @@ namespace OutbreakCommander.VFX
             shot.Body.gameObject.SetActive(true);
             shot.Body.position = from;
             float size = p.Size;
-            shot.Body.localScale = kind == WeaponKind.Missile || kind == WeaponKind.Torpedo
+            shot.Body.localScale = kind == WeaponKind.Missile || kind == WeaponKind.Torpedo || kind == WeaponKind.TacticalMissile
                 ? new Vector3(size * 0.6f, size * 0.6f, size * 1.6f)
                 : Vector3.one * size;
             _mpb.SetColor("_BaseColor", c);
@@ -130,7 +130,7 @@ namespace OutbreakCommander.VFX
             shot.Trail.endWidth = 0f;
             shot.Trail.startColor = c;
             shot.Trail.endColor = Palette.WithAlpha(c, 0f);
-            shot.Trail.time = kind == WeaponKind.Missile ? 0.45f : (kind == WeaponKind.Artillery ? 0.3f : 0.12f);
+            shot.Trail.time = kind == WeaponKind.TacticalMissile ? 0.9f : (kind == WeaponKind.Missile ? 0.45f : (kind == WeaponKind.Artillery ? 0.3f : 0.12f));
             shot.Trail.emitting = true;
         }
 
@@ -173,6 +173,10 @@ namespace OutbreakCommander.VFX
                 case WeaponKind.Artillery:
                 case WeaponKind.Bomb:
                     vfx.SpawnBurst(at, c, 12, 9f, 1.2f);
+                    break;
+                case WeaponKind.TacticalMissile:
+                    vfx.SpawnBridgeExplosion(at);
+                    vfx.SpawnBurst(at + Vector3.up * 2f, c, 18, 12f, 1.4f);
                     break;
                 case WeaponKind.Missile:
                 case WeaponKind.Torpedo:

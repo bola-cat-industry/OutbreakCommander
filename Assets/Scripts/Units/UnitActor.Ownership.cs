@@ -43,6 +43,19 @@ namespace OutbreakCommander.Units
                 if (_ownershipRenderers[i] != null) _ownershipRenderers[i].forceRenderingOff = hide;
         }
 
+        /// <summary>Einheit an einen anderen Spieler übergeben (Teilen im Koop). Befehle werden gelöscht.</summary>
+        public void TransferOwnership(int newPlayerId, bool clearOrders = true)
+        {
+            if (newPlayerId == PlayerId) return;
+            PlayerId = newPlayerId;
+            if (clearOrders && !Stats.IsBuilding) StopAllOrders();
+            if (IsSelected) SetSelected(false);
+            if (_teamRing != null) { Destroy(_teamRing.gameObject); _teamRing = null; }
+            CreateTeamRing();
+            _ownershipRenderers = null;
+            RefreshOwnerVisibility();
+        }
+
         private void CreateTeamRing()
         {
             if (!ShowTeamColors) return;

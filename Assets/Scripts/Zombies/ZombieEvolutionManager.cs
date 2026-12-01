@@ -9,7 +9,9 @@ namespace OutbreakCommander.Zombies
     {
         YellowAdaptation = 1,
         OrangeMutation = 2,
-        RedApexCatastrophe = 3
+        RedApexCatastrophe = 3,
+        /// <summary>Kurios/überraschend (teils sogar gut für die Spieler).</summary>
+        PurpleOddity = 4
     }
 
     public enum EvolutionId
@@ -24,7 +26,27 @@ namespace OutbreakCommander.Zombies
         EmpShriekers,
         SporeMeteors,
         ShieldLeeches,
-        ApexBehemoths
+        ApexBehemoths,
+        // v8.7: überraschende und witzige Mutationen (Werte < 31, da als Bitmaske übertragen)
+        DiscoFieber,
+        KamikazeKriecher,
+        Riesenwuchs,
+        Zellteilung,
+        Regeneration,
+        Panzerschnecken,
+        MasseFresser,
+        EnergieVampire,
+        GeisterHorde,
+        FauleZombies,
+        ZombieTanz,
+        Gummihaut,
+        KonfettiTod,
+        KevinDerRiese,
+        SprinterSaison,
+        Abrissbirne,
+        Brutpflege,
+        SporenSturm,
+        RueckkehrDerToten
     }
 
     public readonly struct EvolutionInfo
@@ -63,7 +85,27 @@ namespace OutbreakCommander.Zombies
             new EvolutionInfo(EvolutionId.EmpShriekers, EvolutionSeverity.RedApexCatastrophe, "EMP-Entladung", "Schwere Mutanten legen Schilde & Türme bei Tod lahm"),
             new EvolutionInfo(EvolutionId.SporeMeteors, EvolutionSeverity.RedApexCatastrophe, "Sporen-Meteoriten", "Das Nest feuert Bio-Kapseln direkt auf deine Inseln!"),
             new EvolutionInfo(EvolutionId.ShieldLeeches, EvolutionSeverity.RedApexCatastrophe, "Schild-Fresser", "Mutanten verursachen doppelten Schaden an Energieschilden"),
-            new EvolutionInfo(EvolutionId.ApexBehemoths, EvolutionSeverity.RedApexCatastrophe, "Patient-Omega-Leviathan", "Haushohe Kaiju-Mutanten steigen aus dem Nest!")
+            new EvolutionInfo(EvolutionId.ApexBehemoths, EvolutionSeverity.RedApexCatastrophe, "Patient-Omega-Leviathan", "Haushohe Kaiju-Mutanten steigen aus dem Nest!"),
+
+            new EvolutionInfo(EvolutionId.DiscoFieber, EvolutionSeverity.PurpleOddity, "Disco-Fieber", "Die Horde leuchtet bunt und tanzt +15 % schneller an"),
+            new EvolutionInfo(EvolutionId.KamikazeKriecher, EvolutionSeverity.OrangeMutation, "Kamikaze-Kriecher", "Kleine Zombies explodieren beim Tod"),
+            new EvolutionInfo(EvolutionId.Riesenwuchs, EvolutionSeverity.OrangeMutation, "Riesenwuchs", "Jeder 5. Zombie ist ein Riese (2,5× HP)"),
+            new EvolutionInfo(EvolutionId.Zellteilung, EvolutionSeverity.OrangeMutation, "Zellteilung", "Brutes zerfallen beim Tod in 3 Läufer"),
+            new EvolutionInfo(EvolutionId.Regeneration, EvolutionSeverity.YellowAdaptation, "Regeneration", "Zombies heilen sich langsam selbst"),
+            new EvolutionInfo(EvolutionId.Panzerschnecken, EvolutionSeverity.YellowAdaptation, "Panzerschnecken", "+70 % HP, aber 25 % langsamer"),
+            new EvolutionInfo(EvolutionId.MasseFresser, EvolutionSeverity.OrangeMutation, "Masse-Fresser", "Treffer fressen Masse aus euren Speichern"),
+            new EvolutionInfo(EvolutionId.EnergieVampire, EvolutionSeverity.OrangeMutation, "Energie-Vampire", "Treffer saugen Energie ab"),
+            new EvolutionInfo(EvolutionId.GeisterHorde, EvolutionSeverity.RedApexCatastrophe, "Geister-Horde", "Zombies verschwinden von Minimap und Icons"),
+            new EvolutionInfo(EvolutionId.FauleZombies, EvolutionSeverity.PurpleOddity, "Faule Zombies", "Glück gehabt: die Horde schlurft 20 % langsamer"),
+            new EvolutionInfo(EvolutionId.ZombieTanz, EvolutionSeverity.PurpleOddity, "Zombie-Tanz", "Regelmäßig bleibt ein Teil der Horde stehen und tanzt"),
+            new EvolutionInfo(EvolutionId.Gummihaut, EvolutionSeverity.YellowAdaptation, "Gummihaut", "15 % eurer Schüsse prallen ab"),
+            new EvolutionInfo(EvolutionId.KonfettiTod, EvolutionSeverity.PurpleOddity, "Konfetti-Tod", "Zombies platzen in buntem Konfetti (völlig harmlos)"),
+            new EvolutionInfo(EvolutionId.KevinDerRiese, EvolutionSeverity.RedApexCatastrophe, "Kevin, der Riesenzombie", "Ein einzelner, gewaltiger Zombie namens Kevin erscheint"),
+            new EvolutionInfo(EvolutionId.SprinterSaison, EvolutionSeverity.YellowAdaptation, "Sprinter-Saison", "Läufer rennen 60 % schneller"),
+            new EvolutionInfo(EvolutionId.Abrissbirne, EvolutionSeverity.OrangeMutation, "Abrissbirne", "Doppelter Schaden gegen Gebäude"),
+            new EvolutionInfo(EvolutionId.Brutpflege, EvolutionSeverity.OrangeMutation, "Brutpflege", "Brutstätten werfen doppelt so schnell aus"),
+            new EvolutionInfo(EvolutionId.SporenSturm, EvolutionSeverity.YellowAdaptation, "Sporen-Sturm", "Eure Waffenreichweite sinkt um 15 %"),
+            new EvolutionInfo(EvolutionId.RueckkehrDerToten, EvolutionSeverity.RedApexCatastrophe, "Rückkehr der Toten", "Jeder 4. getötete Zombie steht wieder auf")
         };
 
         // Takt kommt aus der Schwierigkeitsstufe (vorher alle 95 s, durch Infektionen oft noch schneller)
@@ -94,8 +136,11 @@ namespace OutbreakCommander.Zombies
 
         public bool Has(EvolutionId id) => _activeSet.Contains(id);
 
-        public float HpMultiplier => Has(EvolutionId.ChitinArmor) ? 1.40f : 1f;
-        public float SpeedMultiplier => Has(EvolutionId.FrenzyAdrenaline) ? 1.25f : 1f;
+        public float HpMultiplier => (Has(EvolutionId.ChitinArmor) ? 1.40f : 1f) * (Has(EvolutionId.Panzerschnecken) ? 1.70f : 1f);
+        public float SpeedMultiplier => (Has(EvolutionId.FrenzyAdrenaline) ? 1.25f : 1f)
+            * (Has(EvolutionId.DiscoFieber) ? 1.15f : 1f)
+            * (Has(EvolutionId.Panzerschnecken) ? 0.75f : 1f)
+            * (Has(EvolutionId.FauleZombies) ? 0.80f : 1f);
         public float SpawnRateMultiplier => Has(EvolutionId.SwarmSurge) ? 1.45f : 1f;
         public float EnergyDampenMultiplier => Has(EvolutionId.SporeShroud) ? 0.85f : 1f;
 
@@ -159,7 +204,7 @@ namespace OutbreakCommander.Zombies
             {
                 var item = Catalog[i];
                 if (_activeSet.Contains(item.Id)) continue;
-                if (item.Severity <= maxSeverity)
+                if (item.Severity <= maxSeverity || item.Severity == EvolutionSeverity.PurpleOddity)
                     candidates.Add(item);
             }
 

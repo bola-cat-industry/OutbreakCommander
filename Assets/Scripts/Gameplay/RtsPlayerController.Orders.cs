@@ -151,6 +151,49 @@ namespace OutbreakCommander.Gameplay
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
+        /// <summary>Taktische Rakete zielen (nutzt den Zielmodus der Nuke, schickt aber LaunchTactical).</summary>
+        public bool IsTacticalTargeting { get; private set; }
+
+        public void BeginTacticalTargeting()
+        {
+            CancelModes();
+            IsNukeTargeting = true;
+            IsTacticalTargeting = true;
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
+        /// <summary>Teilen (Koop): Masse/Energie an Spieler schicken.</summary>
+        public void ShareResourcesWith(int playerId, float mass, float energy)
+        {
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.ShareResources,
+                ParamInt = playerId,
+                WorldPosition = new Vector3(mass, energy, 0f)
+            });
+            SynthAudioManager.Instance?.PlayConfirmBlip();
+        }
+
+        /// <summary>Teilen (Koop): ausgewählte Einheiten außer ACU übergeben.</summary>
+        public void GiveSelectedUnitsTo(int playerId)
+        {
+            var ids = SelectedUnits.FindAll(u => u != null && u.IsAlive && u.Archetype != UnitArchetype.Commander).ConvertAll(u => u.UnitId).ToArray();
+            if (ids.Length == 0)
+            {
+                GameHudController.Instance?.ShowNotice("Erst Einheiten auswählen (der ACU kann nicht übergeben werden).", Palette.UiWarning);
+                return;
+            }
+            MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand
+            {
+                PlayerId = MatchSimulation.LocalPlayerId,
+                Type = CommandType.GiveUnits,
+                TargetIds = ids,
+                ParamInt = playerId
+            });
+            SynthAudioManager.Instance?.PlayConfirmBlip();
+        }
+
         public void BuildMissileWithSelected()
         {
             if (SelectedUnits.Count == 0) return;
@@ -217,6 +260,7 @@ namespace OutbreakCommander.Gameplay
 
         public string GetActiveModeBannerText()
         {
+            if (IsTacticalTargeting) return "TAKTISCHE RAKETE: ZIEL WÄHLEN (175 m) · RECHTS/ESC = ABBRECHEN";
             if (IsNukeTargeting) return "NUKE-ZIEL WÄHLEN (LINKSKLICK) · RECHTS/ESC = ABBRECHEN";
             if (IsOverchargeTargeting) return "OVERCHARGE-ZIEL WÄHLEN (LINKSKLICK) · RECHTS/ESC = ABBRECHEN";
             if (IsAttackMoveTargeting) return "ANGRIFFSBEWEGUNG [A]: ZIEL KLICKEN (+SHIFT FÜR KETTE)";
@@ -253,6 +297,7 @@ namespace OutbreakCommander.Gameplay
             _placedInBuildChain = false;
             IsOverchargeTargeting = false;
             IsNukeTargeting = false;
+            IsTacticalTargeting = false;
             IsAttackMoveTargeting = false;
             IsPatrolTargeting = false;
             IsMoveTargeting = false;

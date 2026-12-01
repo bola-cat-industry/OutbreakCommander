@@ -134,6 +134,7 @@ namespace OutbreakCommander.UI
                         DrawArc(pixels, N, 32f, 24f, 22f, 2.5f, hi);
                     break;
 
+                case UnitArchetype.TacticalMissileDefense:
                 case UnitArchetype.AntiAirTurret:
                 case UnitArchetype.FlakTurretT2:
                 case UnitArchetype.SamLauncherT3:

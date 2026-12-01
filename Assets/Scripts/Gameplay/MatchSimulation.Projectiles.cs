@@ -28,6 +28,8 @@ namespace OutbreakCommander.Gameplay
             public float Splash;
             public bool Hit;
             public WeaponTargetMask Mask;
+            /// <summary>Flächenschaden trifft auch Breed-Gebäude und Nester (taktische Raketen).</summary>
+            public bool HitsStructures;
         }
 
         /// <summary>Schuss-Ereignis für die Clients (Schütze, Einschlag, Waffe, Flugzeit, Treffer).</summary>
@@ -137,6 +139,24 @@ namespace OutbreakCommander.Gameplay
                 if (p.Splash > 0.5f) horde.ApplySplashDamage(p.Target.Position, p.Splash, p.Damage, EvolutionManager, Units, attacker);
                 else horde.DamageZombie(p.Target, p.Damage, EvolutionManager, Units, attacker);
                 return;
+            }
+
+            if (p.HitsStructures)
+            {
+                float r2 = p.Splash * p.Splash;
+                for (int i = 0; i < BreedStructures.Count; i++)
+                {
+                    var s = BreedStructures[i];
+                    if (s == null || !s.IsAlive) continue;
+                    if ((s.transform.position - p.Impact).sqrMagnitude <= r2 + s.Radius * s.Radius)
+                    {
+                        s.TakeDamage(p.Damage);
+                        if (!s.IsAlive) OnBreedStructureDestroyed(s);
+                    }
+                }
+                for (int i = 0; i < Hives.Count; i++)
+                    if (Hives[i] != null && Hives[i].IsAlive && (Hives[i].transform.position - p.Impact).sqrMagnitude <= r2 * 1.5f)
+                        Hives[i].TakeDamage(p.Damage * 0.5f);
             }
 
             // Fehlschuss oder Ziel schon tot: am Einschlagort zählt, was dort steht

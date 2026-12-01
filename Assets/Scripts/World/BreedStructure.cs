@@ -13,7 +13,9 @@ namespace OutbreakCommander.World
         /// <summary>Bodenverteidigung mit Säure-Geschossen (Flächenschaden).</summary>
         Saeureturm = 2,
         /// <summary>Fängt Spieler-Nukes im Umkreis ab (eine Ladung, lädt langsam nach).</summary>
-        AntiNukeKnoten = 3
+        AntiNukeKnoten = 3,
+        /// <summary>Schießt taktische Sporenraketen auf Spieler-Gebäude (Gegenmittel: Taktische Raketenabwehr).</summary>
+        SporenWerfer = 4
     }
 
     /// <summary>
@@ -49,6 +51,7 @@ namespace OutbreakCommander.World
             BreedStructureType.Brutstaette => "Brutstätte",
             BreedStructureType.SporenFlak => "Sporen-Flak",
             BreedStructureType.Saeureturm => "Säureturm",
+            BreedStructureType.SporenWerfer => "Sporen-Werfer",
             _ => "Anti-Nuke-Knoten"
         };
 
@@ -57,6 +60,7 @@ namespace OutbreakCommander.World
             BreedStructureType.Brutstaette => 3200f,
             BreedStructureType.SporenFlak => 1700f,
             BreedStructureType.Saeureturm => 2300f,
+            BreedStructureType.SporenWerfer => 2100f,
             _ => 4200f
         };
 
@@ -153,6 +157,11 @@ namespace OutbreakCommander.World
                     Part(PrimitiveType.Sphere, new Vector3(0f, 4.6f, 0f), new Vector3(2.6f, 2.6f, 2.6f), glow);
                     for (int i = 0; i < 6; i++)
                         Part(PrimitiveType.Cube, new Vector3(Mathf.Cos(i) * 2.4f, 3f, Mathf.Sin(i) * 2.4f), new Vector3(0.4f, 3.2f, 0.4f), spine, new Vector3(25f, i * 60f, 0f));
+                    break;
+                case BreedStructureType.SporenWerfer:
+                    Part(PrimitiveType.Sphere, new Vector3(0f, 1.6f, 0f), new Vector3(5f, 3.2f, 5f), flesh);
+                    Part(PrimitiveType.Cylinder, new Vector3(0f, 5f, 0.8f), new Vector3(1.4f, 4f, 1.4f), flesh, new Vector3(-25f, 0f, 0f));
+                    Part(PrimitiveType.Sphere, new Vector3(0f, 8.6f, 2.4f), new Vector3(1.9f, 1.9f, 1.9f), glow);
                     break;
                 default:
                     Part(PrimitiveType.Cylinder, new Vector3(0f, 4f, 0f), new Vector3(3f, 4f, 3f), flesh);

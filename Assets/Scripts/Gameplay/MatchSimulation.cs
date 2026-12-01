@@ -247,6 +247,8 @@ namespace OutbreakCommander.Gameplay
             float dt = Time.deltaTime;
             if (OverchargeCooldown > 0f) OverchargeCooldown = Mathf.Max(0f, OverchargeCooldown - dt);
 
+            ApplyEvolutionGlobals();
+
             if (IsNetworkClientOnly)
             {
                 for (int i = 0; i < Units.Count; i++)
@@ -273,6 +275,8 @@ namespace OutbreakCommander.Gameplay
             EvolutionManager?.TickEvolution(dt);
             TickCityControl(dt);
             TickBreed(dt);
+            TickSurprises(dt);
+            TickTactical(dt);
             HordeManager?.TickHorde(dt, MapGrid, EvolutionManager, Hives, Units, Districts);
             CivilianCrowd?.TickCitizens(dt, MapGrid, HordeManager?.ActiveZombies, Units, HordeManager, EvolutionManager);
             StrategicMissileManager.Instance?.TickStrategicMissiles(dt, this);

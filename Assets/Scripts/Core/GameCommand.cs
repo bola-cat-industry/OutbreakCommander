@@ -32,7 +32,10 @@ namespace OutbreakCommander.Core
         ToggleAutoInterceptors,
         CancelBuildOrder,
         CancelProduction,
-        ReclaimArea
+        ReclaimArea,
+        LaunchTactical,
+        ShareResources,
+        GiveUnits
     }
 
     public enum AcuUpgradeType
