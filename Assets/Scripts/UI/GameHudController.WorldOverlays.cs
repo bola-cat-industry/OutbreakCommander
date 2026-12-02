@@ -187,7 +187,7 @@ namespace OutbreakCommander.UI
                                 PlaceIcon(z.Position + Vector3.up * heightLift, StrategicIconAtlas.GetZombieIcon(ZombieKind.Walker), Palette.WithAlpha(Palette.UiDanger, 0.55f), 11f * iconMult);
                             continue;
                         }
-                        float size = z.Kind == ZombieKind.Behemoth ? 28f : (z.Kind == ZombieKind.Brute || z.Kind == ZombieKind.Flyer ? 21f : 16f);
+                        float size = z.Kind == ZombieKind.Behemoth ? 28f : (z.Kind == ZombieKind.Brute || z.Kind == ZombieKind.Flyer || z.Kind == ZombieKind.Kraken ? 21f : 16f);
                         Color zc = z.Kind == ZombieKind.Flyer ? Palette.ZombieMutant : Palette.HiveCore;
                         PlaceIcon(z.Position + Vector3.up * heightLift, StrategicIconAtlas.GetZombieIcon(z.Kind), zc, size * iconMult);
                     }
