@@ -17,7 +17,7 @@ trim_trailing_whitespace = false
 [{LICENSE,NOTICE,*OFL*.txt}]
 trim_trailing_whitespace = false
 
-# Unity-Dateien (YAML-Szenen, Assets, Meta) schreibt der Editor selbst
+# Unity files (YAML scenes, assets, meta) are written by the editor
 [*.{unity,asset,meta,mat,prefab,controller,anim}]
 indent_size = 2
 trim_trailing_whitespace = false
