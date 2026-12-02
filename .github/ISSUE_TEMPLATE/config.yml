@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Sicherheitslücke vertraulich melden
+    url: https://github.com/bola-cat-industry/OutbreakCommander/security/advisories/new
+    about: Sicherheitsprobleme bitte nicht öffentlich, sondern über diesen Weg melden.
+  - name: Neueste Version herunterladen
+    url: https://github.com/bola-cat-industry/OutbreakCommander/releases/latest
+    about: Bevor du einen Fehler meldest, prüfe bitte, ob er in der neuesten Version noch auftritt.

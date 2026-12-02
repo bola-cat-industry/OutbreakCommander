@@ -1,0 +1,22 @@
+name: Idee vorschlagen
+description: Ein Vorschlag für eine neue Funktion, Einheit, Karte oder Verbesserung.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Was fehlt oder stört dich?
+    validations:
+      required: true
+  - type: textarea
+    id: idee
+    attributes:
+      label: Deine Idee
+      description: Wie könnte das im Spiel aussehen?
+    validations:
+      required: true
+  - type: textarea
+    id: passt
+    attributes:
+      label: Passt es zum Spiel?
+      description: Koop gegen die Breed, Echtzeitstrategie mit Wirtschaft und Fraktionen. Wie fügt sich die Idee ein?

@@ -1,0 +1,60 @@
+name: Fehler melden
+description: Etwas funktioniert im Spiel nicht wie erwartet.
+labels: [bug]
+body:
+  - type: textarea
+    id: was
+    attributes:
+      label: Was passiert?
+      description: Beschreibe kurz, was falsch läuft. Screenshots helfen.
+    validations:
+      required: true
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Was hast du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte zum Nachstellen
+      placeholder: |
+        1. Einzelspieler, Karte „Kraterland“, Fraktion Helix
+        2. Land-Fabrik bauen
+        3. ...
+    validations:
+      required: true
+  - type: dropdown
+    id: bereich
+    attributes:
+      label: Bereich
+      options:
+        - Einzelspieler
+        - Mehrspieler / Lobby
+        - Bauen und Wirtschaft
+        - Kampf und Einheiten
+        - Zombies / Breed
+        - Menü und Einstellungen
+        - Sonstiges
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Steht im Hauptmenü oben und unten, zum Beispiel v9.1.1.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Windows
+        - macOS
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: Bitte keine persönlichen Daten in Screenshots oder Logs (zum Beispiel Namen oder IP-Adressen).
