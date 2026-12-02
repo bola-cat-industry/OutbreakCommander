@@ -3,10 +3,11 @@ namespace OutbreakCommander.Core
     /// <summary>Versionsverlauf für den Startbildschirm (neueste zuerst). Bei jeder Version oben ergänzen.</summary>
     public static class Changelog
     {
-        public const string CurrentVersion = "v9.1.2";
+        public const string CurrentVersion = "v9.1.3";
 
         public static readonly (string version, string date, string text)[] Entries =
         {
+            ("v9.1.3", "02.12.2026", "Mehrspieler-Lobby: Gäste drücken BEREIT, der Host startet mit KOOP-MATCH STARTEN. Enter startet in der Lobby kein Solo-Spiel mehr. Klick auf die Kartenvorschau wählt den nächsten Startpunkt. Menü passt auf jedes Fenster, untere Leiste kleiner."),
             ("v9.1.2", "02.12.2026", "Koop abgesichert: Der Host prüft alle Befehle von Gästen (Bauaufträge, Positionen, Befehlsflut). Ressourcen-Teilen als Gast repariert, Spielernamen mit Umlauten führen nicht mehr zum Absturz."),
             ("v9.1.1", "02.12.2026", "Eigene Namen für fünf Fraktions-Einheiten (Sturmbrecher, Herold, Orbital-Lanze, Hagelsturm, Sonnenkern). Erste Veröffentlichung auf GitHub mit Download für Windows und Mac."),
             ("v9.1", "02.12.2026", "Neues Hauptmenü (Einzelspieler, Mehrspieler, Einstellungen), Lobby mit Kartenvorschau, 10 Karten, Fraktionswappen und echte Commander-Bilder, Versionsverlauf."),
