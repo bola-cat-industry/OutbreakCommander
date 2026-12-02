@@ -161,7 +161,7 @@ namespace OutbreakCommander.Units
                 }
                 if (IsFactory)
                 {
-                    float mult = UpgradeTier == 3 ? 3.0f : (UpgradeTier == 2 ? 2.0f : 1.0f); // 20 / 40 / 60
+                    float mult = UpgradeTier == 3 ? 4.5f : (UpgradeTier == 2 ? 2.0f : 1.0f); // SupCom: 20 / 40 / 90
                     return Stats.BuildPower * mult * Faction.BuildSpeedMultiplier;
                 }
                 return Stats.BuildPower * Faction.BuildSpeedMultiplier;

@@ -144,7 +144,7 @@ namespace OutbreakCommander.Gameplay
         private int CountLiveBreedStructures()
         {
             int n = 0;
-            for (int i = 0; i < BreedStructures.Count; i++) if (BreedStructures[i] != null && BreedStructures[i].IsAlive) n++;
+            for (int i = 0; i < BreedStructures.Count; i++) if (BreedStructures[i] != null && BreedStructures[i].IsAlive && !BreedStructures[i].IsFortress) n++;
             return n;
         }
 

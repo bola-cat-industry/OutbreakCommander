@@ -258,7 +258,17 @@ namespace OutbreakCommander.Gameplay
                 new Vector2(150f, 355f),
                 new Vector2(385f, 145f),
                 new Vector2(425f, 12f),
-                new Vector2(385f, -42f)
+                new Vector2(385f, -42f),
+
+                // 8 Punkte auf den Landbrücken (v8.9) — lohnende Ausbau-Ziele zwischen den Kontinenten
+                new Vector2(-405f, -40f),
+                new Vector2(-380f, 120f),
+                new Vector2(-60f, -392f),
+                new Vector2(120f, -372f),
+                new Vector2(-40f, 386f),
+                new Vector2(105f, 388f),
+                new Vector2(372f, -118f),
+                new Vector2(392f, 100f)
             };
 
             // Erweiterungs-Punkte, die einem Startplatz im Weg stehen, weglassen

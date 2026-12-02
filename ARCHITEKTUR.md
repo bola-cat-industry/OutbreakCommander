@@ -55,6 +55,8 @@ Wo was liegt in `Assets/Scripts`. Mehrspieler-Details stehen in [NETWORKING.md](
 | Geschosse | `Gameplay/MatchSimulation.Projectiles.cs`, `VFX/ProjectileVfx.cs` | Schaden beim Einschlag (Host), Aussehen auf allen Rechnern |
 | Baupläne | `Units/UnitActor.Ownership.cs` | Plan nur für den Besitzer sichtbar, blockiert niemanden; wird erst Gebäude, wenn ein Techniker anfängt; bis dahin durchsichtiger Umriss ohne Gerüst |
 | Pläne aufräumen | `Gameplay/MatchSimulation.PlannedBuilds.cs` | „ALLE ABBRECHEN“ (Befehl `CancelAllBuildOrders`) und Entfernen verwaister Pläne nach Stopp/Tod des Technikers |
+| Nest-Festung | `Gameplay/MatchSimulation.HiveFortress.cs` | Verteidigungsring ums Ursprungs-Nest (Anzahl je Schwierigkeit + Bedrohung), wächst nach, zählt nicht gegen das Breed-Bau-Limit |
+| Landbrücken | `World/TerrainBuilder2120.cs` (`LandCorridors`) | Landring zwischen den äußeren Kontinenten; Binnenmeer + Seebrücken bleiben |
 | Städte | `World/CityDistrict.cs`, `MatchSimulation.WorldEvents.cs` | Gefallene Städte stärken die Breed und werden zu kleinen Nestern; 20 s halten ohne Zombies = zurückerobert |
 | Breed-Gebäude | `World/BreedStructure.cs`, `MatchSimulation.Breed.cs` | Brutstätte, Sporen-Flak, Säureturm, Anti-Nuke-Knoten; Bauabstand und Höchstzahl je Schwierigkeit |
 | Bergen | `MatchSimulation.Reclaim.cs`, `UnitActor.Orders.cs` | IDs für Gelände-Objekte/Wracks, Wracks verschwinden nach 4 min, Bereichs-Bergen, Patrouille sammelt mit |

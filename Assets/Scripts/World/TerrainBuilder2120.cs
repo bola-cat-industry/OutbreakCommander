@@ -83,6 +83,27 @@ namespace OutbreakCommander.World
             new ContinentLobe(new Vector2(370f, 145f), 115f, 1.1f)
         };
 
+        /// <summary>
+        /// Landbrücken (v8.9, SupCom-Stil): breite Landstreifen verbinden die äußeren Kontinente zu einem Ring.
+        /// Truppen können über Land vorrücken; das Binnenmeer um Neo-Zentrum bleibt für Flotten und wird
+        /// weiter von den Seebrücken überspannt. Jeder Eintrag ist eine Strecke von A nach B mit halber Breite.
+        /// </summary>
+        public static readonly (Vector2 a, Vector2 b, float halfWidth)[] LandCorridors =
+        {
+            // West: Kommando-Kontinent ↔ Nord-Hafen
+            (new Vector2(-390f, -150f), new Vector2(-412f, 40f), 44f),
+            (new Vector2(-412f, 40f), new Vector2(-300f, 250f), 44f),
+            // Süd: Kommando-Kontinent ↔ Süd-Hygiene-Park
+            (new Vector2(-170f, -378f), new Vector2(40f, -405f), 42f),
+            (new Vector2(40f, -405f), new Vector2(230f, -320f), 42f),
+            // Nord: Nord-Hafen ↔ Ost-Quarantäne
+            (new Vector2(-120f, 360f), new Vector2(40f, 408f), 42f),
+            (new Vector2(40f, 408f), new Vector2(170f, 360f), 42f),
+            // Ost: Süd-Hygiene-Park ↔ Solaris-Atoll ↔ Ost-Quarantäne
+            (new Vector2(330f, -175f), new Vector2(405f, -60f), 40f),
+            (new Vector2(405f, 40f), new Vector2(375f, 160f), 40f)
+        };
+
         public static Terrain BuildArchipelagoTerrain(Transform parent, MapGrid grid, List<ReclaimableProp> reclaimOut)
         {
             int res = 257;
@@ -220,6 +241,25 @@ namespace OutbreakCommander.World
                 }
             }
 
+            for (int i = 0; i < LandCorridors.Length; i++)
+            {
+                var c = LandCorridors[i];
+                Vector2 p = new Vector2(wx, wz);
+                Vector2 ab = c.b - c.a;
+                float t01 = Mathf.Clamp01(Vector2.Dot(p - c.a, ab) / Mathf.Max(1f, ab.sqrMagnitude));
+                float d = Vector2.Distance(p, c.a + ab * t01);
+                float warped = c.halfWidth * (0.80f + n1 * 0.40f);
+                if (d < warped * 1.2f)
+                {
+                    float t = Mathf.Clamp01(1f - d / warped);
+                    float plateau = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 2.4f));
+                    float baseElev = WaterLevel + 2.9f * plateau;
+                    float hills = (n2 * 4.6f + n1 * 2.6f) * plateau;
+                    float h = Mathf.Lerp(1.5f, baseElev + hills, Mathf.SmoothStep(0f, 1f, t * 3.0f));
+                    if (h > maxIsland) maxIsland = h;
+                }
+            }
+
             return maxIsland;
         }
 
@@ -326,6 +366,51 @@ namespace OutbreakCommander.World
                     var prop = rock.AddComponent<ReclaimableProp>();
                     prop.Initialize(ReclaimKind.Rock, massValue: 45f, energyValue: 0f);
                     reclaimOut.Add(prop);
+                }
+            }
+            PopulateCorridorForests(natureRoot, terrain, reclaimOut, rng, trunkMat, leafDarkMat, leafLightMat);
+        }
+
+        private static void PopulateCorridorForests(Transform natureRoot, Terrain terrain, List<ReclaimableProp> reclaimOut, System.Random rng,
+            Material trunkMat, Material leafDarkMat, Material leafLightMat)
+        {
+            for (int i = 0; i < LandCorridors.Length; i++)
+            {
+                var c = LandCorridors[i];
+                for (int g = 0; g < 2; g++)
+                {
+                    Vector2 center = Vector2.Lerp(c.a, c.b, 0.3f + 0.4f * g) + new Vector2((float)rng.NextDouble() * 30f - 15f, (float)rng.NextDouble() * 30f - 15f);
+                    int trees = 8 + rng.Next(5);
+                    for (int t = 0; t < trees; t++)
+                    {
+                        float tx = center.x + (float)(rng.NextDouble() * 26.0 - 13.0);
+                        float tz = center.y + (float)(rng.NextDouble() * 26.0 - 13.0);
+                        float ty = terrain.SampleHeight(new Vector3(tx, 0f, tz));
+                        if (ty < WaterLevel + 1.5f) continue;
+                        float sc = 0.85f + (float)rng.NextDouble() * 0.7f;
+                        var tree = new GameObject($"CorridorTree_{i}_{g}_{t}");
+                        tree.transform.SetParent(natureRoot, false);
+                        tree.transform.position = new Vector3(tx, ty, tz);
+                        tree.transform.localScale = Vector3.one * sc;
+                        void Part(PrimitiveType pt, Vector3 lp, Vector3 ls, Material m)
+                        {
+                            var go = GameObject.CreatePrimitive(pt);
+                            Object.Destroy(go.GetComponent<Collider>());
+                            go.transform.SetParent(tree.transform, false);
+                            go.transform.localPosition = lp;
+                            go.transform.localScale = ls;
+                            go.GetComponent<Renderer>().sharedMaterial = m;
+                        }
+                        Part(PrimitiveType.Cylinder, new Vector3(0f, 1.4f, 0f), new Vector3(0.45f, 1.4f, 0.45f), trunkMat);
+                        Part(PrimitiveType.Sphere, new Vector3(0f, 3.3f, 0f), new Vector3(2.4f, 2.2f, 2.4f), t % 2 == 0 ? leafDarkMat : leafLightMat);
+                        Part(PrimitiveType.Sphere, new Vector3(0f, 4.7f, 0f), new Vector3(1.5f, 1.5f, 1.5f), leafLightMat);
+                        var col = tree.AddComponent<SphereCollider>();
+                        col.center = new Vector3(0f, 2.4f, 0f);
+                        col.radius = 1.6f;
+                        var prop = tree.AddComponent<ReclaimableProp>();
+                        prop.Initialize(ReclaimKind.Tree, massValue: 6f, energyValue: 35f);
+                        reclaimOut.Add(prop);
+                    }
                 }
             }
         }

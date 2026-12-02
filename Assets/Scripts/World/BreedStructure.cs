@@ -39,6 +39,8 @@ namespace OutbreakCommander.World
         public float SpawnTimer;
         public int NukeCharges;
         public float NukeRecharge;
+        /// <summary>Gehört zur Nest-Festung (Host): zählt nicht gegen das Bau-Limit, wird nachgebaut.</summary>
+        public bool IsFortress;
 
         public float Radius => Type == BreedStructureType.Brutstaette ? 5f : 3.5f;
         public float AttackRange => Type == BreedStructureType.SporenFlak ? 58f : (Type == BreedStructureType.Saeureturm ? 42f : 0f);

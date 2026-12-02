@@ -42,26 +42,36 @@ namespace OutbreakCommander.UI
             finderPanel.anchorMax = new Vector2(1f, 0f);
             finderPanel.pivot = new Vector2(1f, 0f);
             finderPanel.anchoredPosition = new Vector2(-14f, 450f);
-            finderPanel.sizeDelta = new Vector2(236f, 68f);
+            finderPanel.sizeDelta = new Vector2(236f, 38f);
 
             var acuBtn = CreateButton(finderPanel, "FindAcuBtn", "ACU [,]", Palette.PlayerDark, Palette.PlayerPrimary, () => RtsPlayerController.Instance?.SelectCommander());
-            PlaceButton(acuBtn, new Vector2(6f, 36f), new Vector2(108f, 26f));
+            PlaceButton(acuBtn, new Vector2(6f, 6f), new Vector2(108f, 26f));
             _acuBtnImg = acuBtn.GetComponent<UnityEngine.UI.Image>();
             _acuBtnText = acuBtn.GetComponentInChildren<TextMeshProUGUI>();
             if (_acuBtnText != null) { _acuBtnText.enableAutoSizing = true; _acuBtnText.fontSizeMin = 8.5f; _acuBtnText.fontSizeMax = 11.5f; }
 
             var armyBtn = CreateButton(finderPanel, "FindArmyBtn", "ARMEE [TAB]", Palette.PlayerDark, Palette.UiTextLight, () => RtsPlayerController.Instance?.SelectAllCombatUnits());
-            PlaceButton(armyBtn, new Vector2(122f, 36f), new Vector2(108f, 26f));
+            PlaceButton(armyBtn, new Vector2(122f, 6f), new Vector2(108f, 26f));
 
-            var idleTechBtn = CreateButton(finderPanel, "FindIdleTechBtn", "IDLE TECH [.] (0)", Palette.PlayerDark, Palette.AlloyAccent, () => RtsPlayerController.Instance?.SelectIdleEngineer());
-            PlaceButton(idleTechBtn, new Vector2(6f, 6f), new Vector2(108f, 26f));
+            // Untätige Techniker / freie Fabriken: gut sichtbar oben rechts unter der Kopfleiste
+            var idlePanel = CreatePanel("IdleWatchPanel", hudRect, Palette.UiPanel, Palette.UiBorder);
+            idlePanel.anchorMin = new Vector2(1f, 1f);
+            idlePanel.anchorMax = new Vector2(1f, 1f);
+            idlePanel.pivot = new Vector2(1f, 1f);
+            idlePanel.anchoredPosition = new Vector2(-14f, -98f);
+            idlePanel.sizeDelta = new Vector2(236f, 66f);
+
+            var idleTechBtn = CreateButton(idlePanel, "FindIdleTechBtn", "TECHNIKER FREI\n0", Palette.PlayerDark, Palette.AlloyAccent, () => RtsPlayerController.Instance?.SelectAllIdleEngineers());
+            PlaceButton(idleTechBtn, new Vector2(6f, 6f), new Vector2(108f, 54f));
             _idleTechBtnImg = idleTechBtn.GetComponent<UnityEngine.UI.Image>();
             _idleTechBtnText = idleTechBtn.GetComponentInChildren<TextMeshProUGUI>();
+            if (_idleTechBtnText != null) { _idleTechBtnText.enableAutoSizing = true; _idleTechBtnText.fontSizeMin = 9f; _idleTechBtnText.fontSizeMax = 14f; }
 
-            var idleFacBtn = CreateButton(finderPanel, "FindIdleFacBtn", "IDLE FAB [/] (0)", Palette.PlayerDark, Palette.EnergyAccent, () => RtsPlayerController.Instance?.SelectIdleFactory());
-            PlaceButton(idleFacBtn, new Vector2(122f, 6f), new Vector2(108f, 26f));
+            var idleFacBtn = CreateButton(idlePanel, "FindIdleFacBtn", "FABRIKEN FREI\n0", Palette.PlayerDark, Palette.EnergyAccent, () => RtsPlayerController.Instance?.SelectIdleFactory());
+            PlaceButton(idleFacBtn, new Vector2(122f, 6f), new Vector2(108f, 54f));
             _idleFacBtnImg = idleFacBtn.GetComponent<UnityEngine.UI.Image>();
             _idleFacBtnText = idleFacBtn.GetComponentInChildren<TextMeshProUGUI>();
+            if (_idleFacBtnText != null) { _idleFacBtnText.enableAutoSizing = true; _idleFacBtnText.fontSizeMin = 9f; _idleFacBtnText.fontSizeMax = 14f; }
 
             var mapPanel = CreatePanel("TacticalMinimap", hudRect, Palette.ShadowDeep, Palette.PlayerPrimary);
             mapPanel.anchorMin = new Vector2(1f, 0f);
@@ -199,13 +209,13 @@ namespace OutbreakCommander.UI
 
             if (_idleTechBtnText != null)
             {
-                _idleTechBtnText.text = $"IDLE TECH [.] ({idleEng})";
+                _idleTechBtnText.text = $"TECHNIKER FREI [.]\n<size=150%>{idleEng}</size>";
                 _idleTechBtnImg.color = idleEng > 0 ? Palette.AlloyAccent : Palette.PlayerDark;
                 _idleTechBtnText.color = idleEng > 0 ? Palette.ShadowDeep : Palette.AlloyAccent;
             }
             if (_idleFacBtnText != null)
             {
-                _idleFacBtnText.text = $"IDLE FAB [/] ({idleFac})";
+                _idleFacBtnText.text = $"FABRIKEN FREI [/]\n<size=150%>{idleFac}</size>";
                 _idleFacBtnImg.color = idleFac > 0 ? Palette.EnergyAccent : Palette.PlayerDark;
                 _idleFacBtnText.color = idleFac > 0 ? Palette.ShadowDeep : Palette.EnergyAccent;
             }

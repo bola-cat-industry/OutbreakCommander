@@ -275,6 +275,7 @@ namespace OutbreakCommander.Gameplay
             EvolutionManager?.TickEvolution(dt);
             TickCityControl(dt);
             TickBreed(dt);
+            TickHiveFortress(dt);
             TickSurprises(dt);
             TickTactical(dt);
             TickOrphanPlans(dt);

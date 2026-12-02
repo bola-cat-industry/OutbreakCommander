@@ -429,39 +429,39 @@ namespace OutbreakCommander.Units
             [UnitArchetype.MissileFrigate] = new UnitStats(
                 UnitArchetype.MissileFrigate, "T2 Raketen-Fregatte", 2, 0, 0f, UnitDomain.Naval,
                 false, false, false, false,
-                1250f, 260f, 13.0f, 56f, 88f, 1.1f, 4.8f, 0f,
+                1250f, 260f, 13.0f, 76f, 88f, 1.1f, 4.8f, 0f,
                 160f, 3600f, 480f, 0f, 0f, 0f, 2.6f),
 
             [UnitArchetype.BattleCruiser] = new UnitStats(
                 UnitArchetype.BattleCruiser, "T3 Schlachtkreuzer", 3, 0, 0f, UnitDomain.Naval,
                 false, false, false, false,
-                2900f, 750f, 10.5f, 92f, 230f, 1.8f, 8.5f, 50f,
+                3600f, 900f, 10.5f, 140f, 260f, 1.8f, 8.5f, 50f,
                 340f, 11500f, 1450f, 0f, 0f, 0f, 3.6f),
 
             // T4 Experimentals (built directly on terrain/coast by T3 Engineers or T3 ACU!)
             [UnitArchetype.ExpTitanAegis] = new UnitStats(
                 UnitArchetype.ExpTitanAegis, "EXP Purifier Colossus", 4, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
-                9500f, 3500f, 7.6f, 46f, 280f, 0.70f, 7.0f, 0f,
-                680f, 24000f, 3200f, 0f, 0f, 0f, 4.2f),
+                15500f, 5000f, 7.6f, 50f, 360f, 0.70f, 7.5f, 0f,
+                680f, 95000f, 7000f, 0f, 0f, 0f, 4.2f),
 
             [UnitArchetype.ExpArachnoKraken] = new UnitStats(
                 UnitArchetype.ExpArachnoKraken, "EXP Arachno-Kraken", 4, 0, 0f, UnitDomain.Amphibious,
                 false, false, false, false,
-                8400f, 2400f, 10.2f, 48f, 240f, 0.50f, 6.0f, 0f,
-                680f, 25000f, 3100f, 0f, 0f, 0f, 4.2f),
+                13500f, 3600f, 10.2f, 50f, 310f, 0.50f, 6.5f, 0f,
+                680f, 92000f, 6600f, 0f, 0f, 0f, 4.2f),
 
             [UnitArchetype.ExpValkyrie] = new UnitStats(
                 UnitArchetype.ExpValkyrie, "EXP Celestial Halo", 4, 0, 0f, UnitDomain.Air,
                 false, false, false, false,
-                6800f, 2600f, 14.5f, 52f, 230f, 0.48f, 6.5f, 0f,
-                720f, 28000f, 3400f, 0f, 0f, 0f, 4.6f),
+                11000f, 3600f, 14.5f, 55f, 295f, 0.48f, 7.0f, 0f,
+                720f, 100000f, 7200f, 0f, 0f, 0f, 4.6f),
 
             [UnitArchetype.ExpHellfire] = new UnitStats(
                 UnitArchetype.ExpHellfire, "EXP Hellfire Sovereign", 4, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
-                6200f, 1400f, 6.0f, 115f, 520f, 2.4f, 15.0f, 220f,
-                760f, 30000f, 3800f, 0f, 0f, 0f, 4.0f),
+                10000f, 2200f, 6.0f, 140f, 680f, 2.4f, 15.0f, 220f,
+                760f, 105000f, 7600f, 0f, 0f, 0f, 4.0f),
 
             [UnitArchetype.ExpArtillery] = new UnitStats(
                 UnitArchetype.ExpArtillery, "T4 Sonnenbrecher Arty", 4, 0, 0f, UnitDomain.Land,
@@ -575,21 +575,21 @@ namespace OutbreakCommander.Units
             [UnitArchetype.DestroyerT2] = new UnitStats(
                 UnitArchetype.DestroyerT2, "T2 Zerstörer", 2, 0, 0f, UnitDomain.Naval,
                 false, false, false, false,
-                1650f, 220f, 12.6f, 68f, 145f, 1.15f, 4.8f, 0f,
+                1650f, 220f, 12.6f, 82f, 145f, 1.15f, 4.8f, 0f,
                 180f, 4400f, 580f, 0f, 0f, 0f, 2.8f),
 
             // --- Faction Exclusives ---
             [UnitArchetype.RavagerBunker] = new UnitStats(
                 UnitArchetype.RavagerBunker, "♦ T2 Thermobar-Bunker", 2, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
-                3400f, 800f, 0f, 54f, 135f, 0.48f, 7.5f, 0f,
+                3400f, 800f, 0f, 54f, 120f, 0.48f, 7.5f, 0f,
                 175f, 6400f, 720f, 0f, 0f, 30f, 3.0f),
 
             [UnitArchetype.PercivalTank] = new UnitStats(
                 UnitArchetype.PercivalTank, "♦ T3 Belagerungs-Koloss", 3, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
-                3200f, 900f, 8.6f, 44f, 225f, 0.95f, 4.2f, 0f,
-                245f, 7800f, 980f, 0f, 0f, 0f, 2.2f),
+                3300f, 900f, 8.6f, 48f, 235f, 0.95f, 4.2f, 0f,
+                245f, 6800f, 840f, 0f, 0f, 0f, 2.2f),
 
             [UnitArchetype.NanoHiveStation] = new UnitStats(
                 UnitArchetype.NanoHiveStation, "♦ T2 Nano-Station", 2, 2, 25f, UnitDomain.Land,
@@ -719,19 +719,19 @@ namespace OutbreakCommander.Units
             [UnitArchetype.CruiserT2] = new UnitStats(
                 UnitArchetype.CruiserT2, "T2 Luftabwehr-Kreuzer", 2, 0, 0f, UnitDomain.Naval,
                 false, false, false, false,
-                2600f, 0f, 11.2f, 66f, 125f, 0.65f, 3.5f, 0f,
+                2600f, 0f, 11.2f, 85f, 125f, 0.65f, 3.5f, 0f,
                 115f, 4800f, 620f, 0f, 0f, 0f, 2.3f),
 
             [UnitArchetype.BattleshipT3] = new UnitStats(
                 UnitArchetype.BattleshipT3, "T3 Schlachtschiff", 3, 0, 0f, UnitDomain.Naval,
                 false, false, false, false,
-                7200f, 0f, 9.5f, 110f, 460f, 1.90f, 7.0f, 0f,
-                250f, 18500f, 2200f, 0f, 0f, 0f, 3.4f),
+                9000f, 0f, 9.5f, 175f, 600f, 1.90f, 8.0f, 0f,
+                250f, 22000f, 2600f, 0f, 0f, 0f, 3.4f),
 
             [UnitArchetype.MissileSubT3] = new UnitStats(
                 UnitArchetype.MissileSubT3, "T3 Raketen-U-Boot", 3, 0, 0f, UnitDomain.Naval,
                 false, false, false, false,
-                3800f, 0f, 10.2f, 130f, 410f, 3.20f, 7.5f, 0f,
+                3800f, 0f, 10.2f, 190f, 410f, 3.20f, 7.5f, 0f,
                 210f, 16000f, 1850f, 0f, 0f, 0f, 2.6f),
 
             // Symmetric Faction Exclusives (v7.1)

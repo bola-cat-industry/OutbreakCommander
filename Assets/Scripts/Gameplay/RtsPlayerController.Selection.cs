@@ -33,7 +33,7 @@ namespace OutbreakCommander.Gameplay
             for (int i = 0; i < sim.Units.Count; i++)
             {
                 var u = sim.Units[i];
-                if (u != null && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander) count++;
+                if (u != null && u.PlayerId == MatchSimulation.LocalPlayerId && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander) count++;
             }
             return count;
         }
@@ -46,7 +46,7 @@ namespace OutbreakCommander.Gameplay
             for (int i = 0; i < sim.Units.Count; i++)
             {
                 var u = sim.Units[i];
-                if (u != null && u.IsIdleFactory) count++;
+                if (u != null && u.PlayerId == MatchSimulation.LocalPlayerId && u.IsIdleFactory) count++;
             }
             return count;
         }
@@ -60,7 +60,7 @@ namespace OutbreakCommander.Gameplay
             for (int i = 0; i < sim.Units.Count; i++)
             {
                 var u = sim.Units[i];
-                if (u != null && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander) idle.Add(u);
+                if (u != null && u.PlayerId == MatchSimulation.LocalPlayerId && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander) idle.Add(u);
             }
             if (idle.Count > 0)
             {
@@ -75,6 +75,32 @@ namespace OutbreakCommander.Gameplay
             SelectCommander();
         }
 
+        /// <summary>
+        /// Knopf "TECHNIKER FREI": wählt alle untätigen eigenen Techniker auf einmal (Kamera zum ersten).
+        /// Sind genau diese schon ausgewählt, springt ein weiterer Klick zum nächsten einzelnen Techniker.
+        /// </summary>
+        public void SelectAllIdleEngineers()
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) return;
+            var idle = new List<UnitActor>();
+            for (int i = 0; i < sim.Units.Count; i++)
+            {
+                var u = sim.Units[i];
+                if (u != null && u.PlayerId == MatchSimulation.LocalPlayerId && u.IsIdleEngineer && u.Archetype != UnitArchetype.Commander) idle.Add(u);
+            }
+            if (idle.Count == 0) { SelectCommander(); return; }
+
+            bool alreadyAll = SelectedUnits.Count == idle.Count && idle.TrueForAll(u => SelectedUnits.Contains(u));
+            if (alreadyAll && idle.Count > 1) { SelectIdleEngineer(); return; }
+
+            CancelModes();
+            ClearSelection();
+            for (int i = 0; i < idle.Count; i++) AddSelected(idle[i]);
+            StrategicCameraController.Instance?.FocusOn(idle[0].transform.position, 70f);
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
         public void SelectIdleFactory()
         {
             CancelModes();
@@ -84,7 +110,7 @@ namespace OutbreakCommander.Gameplay
             for (int i = 0; i < sim.Units.Count; i++)
             {
                 var u = sim.Units[i];
-                if (u != null && u.IsIdleFactory) idle.Add(u);
+                if (u != null && u.PlayerId == MatchSimulation.LocalPlayerId && u.IsIdleFactory) idle.Add(u);
             }
             if (idle.Count > 0)
             {
