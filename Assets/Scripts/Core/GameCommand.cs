@@ -73,7 +73,15 @@ namespace OutbreakCommander.Core
             while (_pending.Count > 0)
             {
                 var cmd = _pending.Dequeue();
-                CommandExecuted?.Invoke(cmd);
+                try
+                {
+                    CommandExecuted?.Invoke(cmd);
+                }
+                catch (Exception e)
+                {
+                    // One faulty command must never stop the simulation tick for everyone.
+                    Debug.LogError($"[CommandBus] {cmd.Type} from player {cmd.PlayerId + 1} failed: {e}");
+                }
             }
         }
 
