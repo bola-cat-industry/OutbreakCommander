@@ -144,7 +144,9 @@ namespace OutbreakCommander.UI
                     // Wirtschaft (Extraktoren, Generatoren, Masse-Konverter) kleiner und blasser als Armee und Abwehr
                     bool economy = !minor && u.Archetype != UnitArchetype.SolarSunCore && (u.Archetype == UnitArchetype.AlloyExtractor || u.IsMassFabricator || u.IsPowerGenerator);
                     if (economy) baseSize *= 0.72f;
+                    // Im Koop hat jeder Spieler überall seine Teamfarbe, auch bei Masse und Energie
                     Color tint = u.IsSelected ? Palette.SelectionRing
+                        : UnitActor.ShowTeamColors && !u.IsNukeSilo ? Palette.TeamColor(u.PlayerId)
                         : (u.Archetype == UnitArchetype.AlloyExtractor || u.Archetype == UnitArchetype.MassStorage || u.IsMassFabricator ? Palette.CivilianAccent
                         : (u.IsPowerGenerator || u.Archetype == UnitArchetype.EnergyStorage ? Palette.EnergyAccent
                         : (u.IsNukeSilo ? Palette.UiDanger
@@ -177,7 +179,14 @@ namespace OutbreakCommander.UI
                     for (int i = 0; i < zombies.Count; i++)
                     {
                         var z = zombies[i];
-                        if (z.Hp <= 0f || !FogOfWar.IsVisible(z.Position)) continue;
+                        if (z.Hp <= 0f) continue;
+                        if (!FogOfWar.IsVisible(z.Position))
+                        {
+                            // Nur auf dem Radar: blasser Punkt ohne Art (Größe/Typ unbekannt)
+                            if (FogOfWar.IsRadarOnly(z.Position))
+                                PlaceIcon(z.Position + Vector3.up * heightLift, StrategicIconAtlas.GetZombieIcon(ZombieKind.Walker), Palette.WithAlpha(Palette.UiDanger, 0.55f), 11f * iconMult);
+                            continue;
+                        }
                         float size = z.Kind == ZombieKind.Behemoth ? 28f : (z.Kind == ZombieKind.Brute || z.Kind == ZombieKind.Flyer ? 21f : 16f);
                         Color zc = z.Kind == ZombieKind.Flyer ? Palette.ZombieMutant : Palette.HiveCore;
                         PlaceIcon(z.Position + Vector3.up * heightLift, StrategicIconAtlas.GetZombieIcon(z.Kind), zc, size * iconMult);

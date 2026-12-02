@@ -18,7 +18,8 @@ namespace OutbreakCommander.Units
             return Archetype == UnitArchetype.AlloyExtractor
                 || IsFactory
                 || IsDefenseTurret
-                || Archetype == UnitArchetype.ShieldGenerator;
+                || Archetype == UnitArchetype.ShieldGenerator
+                || Archetype == UnitArchetype.BioScanner; // Radar T1 → T2 → T3: größere Sicht- und Radarweite
         }
 
         public void GetTierUpgradeCosts(out float energyCost, out float massCost, out float workTotal)
@@ -34,6 +35,12 @@ namespace OutbreakCommander.Units
                 energyCost = UpgradeTier == 1 ? 4800f : 19000f;
                 massCost = UpgradeTier == 1 ? 650f : 2400f;
                 workTotal = 1.3f * massCost; // Fabrik 20 → T2 ca. 42 s, Fabrik 40 → T3 ca. 78 s
+            }
+            else if (Archetype == UnitArchetype.BioScanner)
+            {
+                energyCost = UpgradeTier == 1 ? 1800f : 7500f;
+                massCost = UpgradeTier == 1 ? 260f : 900f;
+                workTotal = 1.2f * massCost;
             }
             else
             {

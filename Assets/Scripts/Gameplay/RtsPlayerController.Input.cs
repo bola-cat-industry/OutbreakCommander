@@ -422,9 +422,26 @@ namespace OutbreakCommander.Gameplay
             var cam = Camera.main;
             if (cam == null) return false;
             var ray = cam.ScreenPointToRay(screenPos);
-            if (!Physics.Raycast(ray, out var hit, 2400f)) return false;
+            bool rayHit = Physics.Raycast(ray, out var hit, 2400f);
 
-            var friendly = hit.collider.GetComponentInParent<UnitActor>();
+            var friendly = PickUnitAt(screenPos, ownOnly: false);
+
+            // Doppel-Rechtsklick auf eigenen T2/T3-Masse-Extraktor: 4 Massespeicher drumherum bauen
+            if (friendly != null && friendly.Archetype == UnitArchetype.AlloyExtractor && friendly.PlayerId == MatchSimulation.LocalPlayerId
+                && friendly.IsConstructed && friendly.UpgradeTier >= 2)
+            {
+                bool isDouble = _lastRightClickedUnit == friendly && (Time.unscaledTime - _lastRightClickTime) < 0.4f;
+                _lastRightClickedUnit = friendly;
+                _lastRightClickTime = Time.unscaledTime;
+                if (isDouble)
+                {
+                    _recentBuilders = SelectedUnits.FindAll(u => u != null && u.IsAlive && u.IsBuilderUnit);
+                    _recentBuildersTime = Time.unscaledTime;
+                    QueueMassStoragesAround(MatchSimulation.Instance, friendly);
+                    return true;
+                }
+            }
+
             if (friendly != null && friendly.IsAlive && friendly.PlayerId >= 0
                 && !(SelectedUnits.Count == 1 && SelectedUnits[0] == friendly))
             {
@@ -456,7 +473,7 @@ namespace OutbreakCommander.Gameplay
                 }
             }
 
-            var prop = hit.collider.GetComponentInParent<ReclaimableProp>();
+            var prop = rayHit ? hit.collider.GetComponentInParent<ReclaimableProp>() : null;
             if (prop != null && !prop.IsDepleted)
             {
                 MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand

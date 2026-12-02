@@ -48,6 +48,7 @@ namespace OutbreakCommander.UI
         private RectTransform _dynamicActionGrid;
         private readonly List<GameObject> _dynamicButtons = new List<GameObject>();
         private string _lastContextSignature = string.Empty;
+        private int _lastSelectionKey;
         private string _lastModeBanner = string.Empty;
 
         private void RebuildContextButtonsIfNeeded()
@@ -55,6 +56,19 @@ namespace OutbreakCommander.UI
             var ctrl = RtsPlayerController.Instance;
             var sim = MatchSimulation.Instance;
             if (ctrl == null || sim == null) return;
+
+            // Neue Auswahl: gleich die höchste verfügbare Tech-Stufe zeigen (T3-Techniker → T3-Menü)
+            int selKey = 17;
+            for (int i = 0; i < ctrl.SelectedUnits.Count; i++)
+                selKey = selKey * 31 + (ctrl.SelectedUnits[i] != null ? ctrl.SelectedUnits[i].UnitId : 0);
+            if (selKey != _lastSelectionKey)
+            {
+                _lastSelectionKey = selKey;
+                int builderTier = ctrl.GetHighestSelectedBuilderTier();
+                if (builderTier >= 1) _activeTechTab = Mathf.Clamp(builderTier, 1, 3);
+                else if (ctrl.SelectedUnits.Count == 1 && ctrl.SelectedUnits[0] != null && ctrl.SelectedUnits[0].IsFactory)
+                    _activeTechTab = Mathf.Clamp(ctrl.SelectedUnits[0].UpgradeTier, 1, 3);
+            }
 
             string sig = ComputeContextSignature(ctrl, sim);
             if (sig == _lastContextSignature) return;

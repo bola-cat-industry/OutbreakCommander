@@ -31,6 +31,7 @@ namespace OutbreakCommander.Gameplay
 
         private readonly bool[] _visible = new bool[Res * Res];
         private readonly bool[] _explored = new bool[Res * Res];
+        private readonly bool[] _radar = new bool[Res * Res];
         private readonly HashSet<Component> _discovered = new HashSet<Component>();
         private readonly Dictionary<Component, Renderer[]> _rendererCache = new Dictionary<Component, Renderer[]>();
 
@@ -65,6 +66,25 @@ namespace OutbreakCommander.Gameplay
         /// <summary>Ist dieser Punkt gerade in Sicht? Ohne Nebel immer true.</summary>
         public static bool IsVisible(Vector3 worldPos) => !Active || Instance._visible[Index(worldPos)];
 
+        /// <summary>
+        /// Auf dem Radar oder in Sicht? Radar zeigt nur einen Punkt (keine Einzelheiten), reicht aber zum Beschießen,
+        /// z. B. für Artillerie. Ohne Nebel immer true.
+        /// </summary>
+        public static bool IsDetected(Vector3 worldPos)
+        {
+            if (!Active) return true;
+            int k = Index(worldPos);
+            return Instance._visible[k] || Instance._radar[k];
+        }
+
+        /// <summary>Nur auf dem Radar, nicht in Sicht (für Radar-Punkte auf Karte und Draufsicht).</summary>
+        public static bool IsRadarOnly(Vector3 worldPos)
+        {
+            if (!Active) return false;
+            int k = Index(worldPos);
+            return Instance._radar[k] && !Instance._visible[k];
+        }
+
         /// <summary>Ist dieser Punkt erforscht (schon einmal gesehen)? Ohne Nebel immer true.</summary>
         public static bool IsExplored(Vector3 worldPos) => !Active || Instance._explored[Index(worldPos)];
 
@@ -88,15 +108,10 @@ namespace OutbreakCommander.Gameplay
         {
             // Baustellen sehen nur ihre direkte Umgebung (sonst deckt ein angefangenes Radar die Karte auf)
             if (u.Stats.IsBuilding && !u.IsConstructed) return ConstructionSiteVision;
-            float radar = RadarVision(u.Archetype);
-            if (radar > 0f)
+            if (IsRadarBuilding(u.Archetype))
             {
-                // Radare brauchen Strom: pausiert oder bei Energiemangel nur normale Gebäudesicht
-                var eco = MatchSimulation.Instance?.Economies;
-                int pid = Mathf.Clamp(u.PlayerId, 0, eco != null ? eco.Length - 1 : 0);
-                // Nur Strommangel zählt, Massemangel nicht (Speicher, Einnahmen und Verbrauch kommen per Snapshot)
-                bool noPower = eco != null && eco[pid] != null && eco[pid].IsEnergyStalled;
-                return u.IsPaused || noPower ? BuildingVision : radar;
+                // Sicht eines Radars ist klein, die Radarweite groß (siehe RadarRange)
+                return SightRange(u.Archetype, u.UpgradeTier);
             }
             switch (u.Archetype)
             {
@@ -110,12 +125,38 @@ namespace OutbreakCommander.Gameplay
             return Mathf.Max(r, Mathf.Min(u.Stats.AttackRange + 6f, 90f));
         }
 
+        /// <summary>Radarweite einer Einheit (0 = kein Radar). Ohne Strom oder pausiert: kein Radar.</summary>
+        public static float RadarRadius(UnitActor u)
+        {
+            if (!IsRadarBuilding(u.Archetype) || !u.IsConstructed) return 0f;
+            float radar = RadarRange(u.Archetype, u.UpgradeTier);
+            // Radare brauchen Strom; nur Strommangel zählt, Massemangel nicht
+            // (Speicher, Einnahmen und Verbrauch kommen per Snapshot auch zu Koop-Gästen)
+            var eco = MatchSimulation.Instance?.Economies;
+            int pid = Mathf.Clamp(u.PlayerId, 0, eco != null ? eco.Length - 1 : 0);
+            bool noPower = eco != null && eco[pid] != null && eco[pid].IsEnergyStalled;
+            return u.IsPaused || noPower ? 0f : radar;
+        }
+
         private const float BuildingVision = 30f;
         private const float ConstructionSiteVision = 20f;
 
-        /// <summary>Sichtweite eines Radar-Gebäudes (0 = kein Radar). Auch für die Platzierungsvorschau.</summary>
-        public static float RadarVision(UnitArchetype a) =>
-            a == UnitArchetype.OmniRadarT3 ? 400f : (a == UnitArchetype.BioScanner ? 200f : 0f);
+        public static bool IsRadarBuilding(UnitArchetype a) => a == UnitArchetype.BioScanner || a == UnitArchetype.OmniRadarT3;
+
+        /// <summary>Radarweite nach Stufe: Radar T1 220 m, T2 340 m, T3 480 m, Omni-Sensor 600 m.</summary>
+        public static float RadarRange(UnitArchetype a, int tier)
+        {
+            if (a == UnitArchetype.OmniRadarT3) return 600f;
+            if (a != UnitArchetype.BioScanner) return 0f;
+            return tier >= 3 ? 480f : (tier == 2 ? 340f : 220f);
+        }
+
+        /// <summary>Echte Sicht eines Radars (immer deutlich kleiner als die Radarweite).</summary>
+        public static float SightRange(UnitArchetype a, int tier)
+        {
+            if (a == UnitArchetype.OmniRadarT3) return 100f;
+            return tier >= 3 ? 85f : (tier == 2 ? 65f : 45f);
+        }
 
         // ------------------------------------------------------------------ Ablauf
 
@@ -169,6 +210,7 @@ namespace OutbreakCommander.Gameplay
         {
             var sim = MatchSimulation.Instance;
             System.Array.Clear(_visible, 0, _visible.Length);
+            System.Array.Clear(_radar, 0, _radar.Length);
             float half = TerrainBuilder2120.MapSize * 0.5f;
             float cs = CellSize;
 
@@ -195,6 +237,9 @@ namespace OutbreakCommander.Gameplay
                         _explored[k] = true;
                     }
                 }
+
+                float rr = RadarRadius(u);
+                if (rr > 0f) Stamp(_radar, p, rr);
             }
 
             for (int i = 0; i < sim.Hives.Count; i++)
@@ -206,6 +251,27 @@ namespace OutbreakCommander.Gameplay
             {
                 var s = sim.BreedStructures[i];
                 if (s != null && _visible[Index(s.transform.position)]) _discovered.Add(s);
+            }
+        }
+
+        private static void Stamp(bool[] grid, Vector3 p, float radius)
+        {
+            float half = TerrainBuilder2120.MapSize * 0.5f;
+            float cs = CellSize;
+            int cx = Mathf.FloorToInt((p.x + half) / cs);
+            int cz = Mathf.FloorToInt((p.z + half) / cs);
+            int rc = Mathf.CeilToInt(radius / cs);
+            float r2 = (radius / cs) * (radius / cs);
+            for (int dz = -rc; dz <= rc; dz++)
+            {
+                int z = cz + dz;
+                if (z < 0 || z >= Res) continue;
+                for (int dx = -rc; dx <= rc; dx++)
+                {
+                    int x = cx + dx;
+                    if (x < 0 || x >= Res || dx * dx + dz * dz > r2) continue;
+                    grid[z * Res + x] = true;
+                }
             }
         }
 

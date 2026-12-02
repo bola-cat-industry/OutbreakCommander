@@ -3,10 +3,11 @@ namespace OutbreakCommander.Core
     /// <summary>Versionsverlauf für den Startbildschirm (neueste zuerst). Bei jeder Version oben ergänzen.</summary>
     public static class Changelog
     {
-        public const string CurrentVersion = "v9.2";
+        public const string CurrentVersion = "v9.3";
 
         public static readonly (string version, string date, string text)[] Entries =
         {
+            ("v9.3", "02.12.2026", "Kollision: Einheiten und Zombies laufen nicht mehr durch Gebäude, Einheiten weichen aus und stehen nicht mehr ineinander. Zombies gehen um Mauern herum und greifen sie nur an, wenn sie nicht vorbeikommen. Radar T1 bis T3 (aufrüstbar), Radarweite immer größer als die Sicht, Radar-Kontakte als blasse Punkte. Im Koop hat jeder Spieler auch bei Masse und Energie seine Teamfarbe. Leichteres Anwählen (größere Fangzone, Masse-Extraktoren, Hervorhebung unter der Maus). Doppel-Rechtsklick auf T2/T3-Masse-Extraktor baut 4 Massespeicher. Techniker öffnen direkt ihre höchste Tech-Stufe."),
             ("v9.2", "02.12.2026", "Nebel des Krieges (im Menü einschaltbar, im Koop wählt der Host): Aufklärer und Radare werden wichtig, Radare brauchen Strom und Baustellen decken nichts auf, Sichtweiten stehen auf den Baukarten. Spielbeender erreichen die ganze Karte und zielen zuerst auf Silos und Sporen-Kanonen. Klarere Icons: T1 bis T4 an Größe und Balken erkennbar, eigene Symbole für Bots, Sniper und Flammenpanzer, Speicher und Mauern dezent. Sprachansage nur noch bei „Strategischer Start geortet“. Falsche Werte auf Baukarten korrigiert. Balance: T1-Kampfpanzer, T3 Sturm-Mech, T2 Flak-Batterie und T3 Schlachtkreuzer stärker, T1-Flak schwächer, T3 Artillerie mit 110 m Reichweite. Experimentals mit deutschen Namen (Reiniger-Titan, Sternen-Halo, Höllenfeuer)."),
             ("v9.1.3", "02.12.2026", "Mehrspieler-Lobby: Gäste drücken BEREIT, der Host startet mit KOOP-MATCH STARTEN. Enter startet in der Lobby kein Solo-Spiel mehr. Klick auf die Kartenvorschau wählt den nächsten Startpunkt. Menü passt auf jedes Fenster, untere Leiste kleiner."),
             ("v9.1.2", "02.12.2026", "Koop abgesichert: Der Host prüft alle Befehle von Gästen (Bauaufträge, Positionen, Befehlsflut). Ressourcen-Teilen als Gast repariert, Spielernamen mit Umlauten führen nicht mehr zum Absturz."),

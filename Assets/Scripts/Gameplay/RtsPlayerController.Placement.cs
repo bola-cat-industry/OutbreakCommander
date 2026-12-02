@@ -214,8 +214,8 @@ namespace OutbreakCommander.Gameplay
                     : (arch == UnitArchetype.AntiNukeDefense || arch == UnitArchetype.OmniRadarT3 ? 90f
                     : (arch == UnitArchetype.NanoHiveStation ? 36f
                     : (stats.AttackRange > 1f ? stats.AttackRange : 0f))));
-                // Mit Nebel zählt bei Radaren die Sichtweite
-                if (FogOfWar.EnabledThisMatch && FogOfWar.RadarVision(arch) > 0f) previewRadius = FogOfWar.RadarVision(arch);
+                // Bei Radaren die Radarweite zeigen
+                if (FogOfWar.EnabledThisMatch && FogOfWar.IsRadarBuilding(arch)) previewRadius = FogOfWar.RadarRange(arch, 1);
                 if (previewRadius > 1f && _rangePreviewCircle != null)
                 {
                     _rangePreviewCircle.enabled = true;
