@@ -193,7 +193,12 @@ namespace OutbreakCommander.Gameplay
         public void LaunchBreedSporeNuke(Vector3 targetPos)
         {
             if (OriginHive.Primary == null || !OriginHive.Primary.IsAlive) return;
-            Vector3 start = OriginHive.Primary.transform.position + Vector3.up * 8f;
+            LaunchBreedSporeNukeFrom(OriginHive.Primary.transform.position + Vector3.up * 8f, targetPos);
+        }
+
+        /// <summary>Sporen-Nuke von beliebigem Startpunkt (Nest oder Sporen-Silo).</summary>
+        public void LaunchBreedSporeNukeFrom(Vector3 start, Vector3 targetPos)
+        {
             var marker = CreateImpactRing(targetPos, BreedNukeBlastRadius, Palette.UiDanger);
             var vis = BuildMissileVisual(Palette.HiveCore, Palette.ZombieMutant, scale: 1.7f);
 
@@ -431,13 +436,13 @@ namespace OutbreakCommander.Gameplay
             return null;
         }
 
-        private static Vector3 PickBreedNukeTarget(MatchSimulation sim)
+        public static Vector3 PickBreedNukeTarget(MatchSimulation sim)
         {
             if (sim.Units.Count > 2 && Random.value > 0.45f)
             {
                 var targets = new List<UnitActor>();
                 for (int i = 0; i < sim.Units.Count; i++)
-                    if (sim.Units[i] != null && sim.Units[i].IsAlive && sim.Units[i].Stats.IsBuilding) targets.Add(sim.Units[i]);
+                    if (sim.Units[i] != null && sim.Units[i].IsAlive && sim.Units[i].Stats.IsBuilding && !sim.Units[i].IsPlanned) targets.Add(sim.Units[i]);
                 if (targets.Count > 0)
                     return targets[Random.Range(0, targets.Count)].transform.position;
             }

@@ -46,7 +46,10 @@ namespace OutbreakCommander.Gameplay
                 if (_breedBuildTimer <= 0f)
                 {
                     _breedBuildTimer = diff.BreedBuildInterval * Random.Range(0.85f, 1.15f);
-                    if (CountLiveBreedStructures() < diff.BreedMaxStructures)
+                    // Spielbeender (Silo/Kanone) gehen vor und dürfen auch über dem normalen Limit wachsen
+                    var ender = ChooseGameEnder();
+                    if (ender.HasValue) TryPlaceBreedStructure(ender.Value);
+                    else if (CountLiveBreedStructures() < diff.BreedMaxStructures)
                         TryPlaceBreedStructure(ChooseBreedStructureType());
                 }
             }
@@ -83,6 +86,10 @@ namespace OutbreakCommander.Gameplay
                         break;
                     case BreedStructureType.Saeureturm:
                         BreedStructureFire(s, dt, air: false, damage: 95f, cooldown: 1.7f, splash: 4f, WeaponKind.Artillery);
+                        break;
+                    case BreedStructureType.SporenSilo:
+                    case BreedStructureType.SporenKanone:
+                        TickGameEnder(s, dt);
                         break;
                     case BreedStructureType.AntiNukeKnoten:
                         if (s.NukeCharges < 1)
@@ -184,9 +191,10 @@ namespace OutbreakCommander.Gameplay
                 if (Districts[i] != null && Districts[i].IsFallen) { centers.Add(Districts[i].transform.position); centers.Add(Districts[i].transform.position); }
             if (centers.Count == 0) return;
 
+            bool ender = BreedStructure.IsGameEnder(type);
             for (int attempt = 0; attempt < 24; attempt++)
             {
-                Vector3 c = centers[Random.Range(0, centers.Count)];
+                Vector3 c = ender && attempt < 12 ? centers[0] : centers[Random.Range(0, centers.Count)];
                 Vector2 off = Random.insideUnitCircle.normalized * Random.Range(22f, 55f);
                 var pos = new Vector3(c.x + off.x, 0f, c.z + off.y);
                 if (!MapGrid.IsWalkableGround(pos, amphibious: false)) continue;
@@ -194,7 +202,14 @@ namespace OutbreakCommander.Gameplay
                 if (IsBreedSiteBlocked(pos)) continue;
 
                 SpawnBreedStructure(_nextBreedId++, type, pos, startComplete: false);
-                AnnounceToAll($"Die Breed wächst: {BreedStructure.DisplayName(type)} entsteht (35 s) — jetzt noch verwundbar!", Palette.UiWarning);
+                if (BreedStructure.IsGameEnder(type))
+                {
+                    string what = type == BreedStructureType.SporenSilo ? "ein SPOREN-SILO (eigene Nukes)" : $"eine SPOREN-KANONE ({BreedStructure.KanoneRange:0} m Reichweite)";
+                    BannerToAll($"SPIELBEENDER! Die Breed baut {what} — zerstört es in {BreedStructure.GrowSecondsFor(type):0} s!", Palette.UiDanger);
+                    PlayVoiceToAll("game_ender");
+                }
+                else
+                    AnnounceToAll($"Die Breed wächst: {BreedStructure.DisplayName(type)} entsteht (35 s) — jetzt noch verwundbar!", Palette.UiWarning);
                 return;
             }
         }

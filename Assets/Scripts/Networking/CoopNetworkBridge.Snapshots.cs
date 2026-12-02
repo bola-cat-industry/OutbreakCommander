@@ -229,7 +229,7 @@ namespace OutbreakCommander.Networking
                 {
                     // Schuss eines Breed-Gebäudes
                     var bs = sim.FindBreedStructureById(-shooterId);
-                    if (bs != null) vfx.Spawn(kind, bs.MuzzlePosition, impact, flight, hit, Palette.ZombieMutant);
+                    if (bs != null) { bs.AimAt(impact); vfx.Spawn(kind, bs.MuzzlePosition, impact, flight, hit, Palette.ZombieMutant); }
                     continue;
                 }
                 var shooter = sim.FindUnitById(shooterId);

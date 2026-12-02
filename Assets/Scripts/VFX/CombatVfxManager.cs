@@ -13,6 +13,7 @@ namespace OutbreakCommander.VFX
         public static CombatVfxManager Instance { get; private set; }
 
         private ParticleSystem _burstSystem;
+        private ParticleSystem _smokeSystem;
         private ParticleSystem _ambientMotes;
         private readonly List<TracerSlot> _tracers = new List<TracerSlot>();
         private int _nextTracer;
@@ -22,14 +23,17 @@ namespace OutbreakCommander.VFX
             public LineRenderer Line;
             public float Remaining;
             public float Duration;
+            public Color Color;
+            public float Width;
         }
 
         private void Awake()
         {
             Instance = this;
             SetupBurstSystem();
+            SetupSmokeSystem();
             SetupAmbientMotes();
-            SetupTracerPool(36);
+            SetupTracerPool(72);
         }
 
         private void SetupBurstSystem()
@@ -47,7 +51,7 @@ namespace OutbreakCommander.VFX
             main.startSize = new ParticleSystem.MinMaxCurve(0.45f, 1.35f);
             main.startColor = Palette.EnergyAccent;
             main.gravityModifier = 0.65f;
-            main.maxParticles = 600;
+            main.maxParticles = 1600;
 
             var emission = _burstSystem.emission;
             emission.enabled = false;
@@ -58,6 +62,33 @@ namespace OutbreakCommander.VFX
 
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.sharedMaterial = MaterialLibrary.GetParticleMaterial("Burst", Palette.UiTextLight);
+        }
+
+        /// <summary>Rauch: steigt langsam auf, wird größer und blasser (Mündungsrauch, Raketenschweif, Einschläge).</summary>
+        private void SetupSmokeSystem()
+        {
+            var go = new GameObject("PooledSmokeParticles");
+            go.transform.SetParent(transform, false);
+            _smokeSystem = go.AddComponent<ParticleSystem>();
+            var main = _smokeSystem.main;
+            main.playOnAwake = false;
+            main.loop = false;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = -0.04f;
+            main.maxParticles = 1200;
+            var emission = _smokeSystem.emission;
+            emission.enabled = false;
+            var sol = _smokeSystem.sizeOverLifetime;
+            sol.enabled = true;
+            sol.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.55f, 1f, 1.7f));
+            var col = _smokeSystem.colorOverLifetime;
+            col.enabled = true;
+            var g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                      new[] { new GradientAlphaKey(0.85f, 0f), new GradientAlphaKey(0.45f, 0.5f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.sharedMaterial = MaterialLibrary.GetParticleMaterial("Smoke", Color.white);
         }
 
         private void SetupAmbientMotes()
@@ -115,7 +146,14 @@ namespace OutbreakCommander.VFX
                 if (slot.Remaining <= 0f)
                 {
                     slot.Line.enabled = false;
+                    continue;
                 }
+                // Strahl blendet aus und wird dabei schmaler
+                float k = slot.Remaining / Mathf.Max(0.001f, slot.Duration);
+                slot.Line.startColor = Palette.WithAlpha(slot.Color, slot.Color.a * k);
+                slot.Line.endColor = Palette.WithAlpha(slot.Color, slot.Color.a * 0.25f * k);
+                slot.Line.startWidth = slot.Width * (0.5f + 0.5f * k);
+                slot.Line.endWidth = slot.Width * 0.45f * (0.5f + 0.5f * k);
             }
         }
 
@@ -134,6 +172,63 @@ namespace OutbreakCommander.VFX
             slot.Line.enabled = true;
             slot.Duration = duration;
             slot.Remaining = duration;
+            slot.Color = color;
+            slot.Width = width;
+        }
+
+        /// <summary>Laserstrahl: breiter farbiger Schein plus heller, schmaler Kern.</summary>
+        public void SpawnBeam(Vector3 from, Vector3 to, Color color, float width, float duration)
+        {
+            SpawnTracer(from, to, Palette.WithAlpha(color, 0.38f), width * 2.6f, duration * 1.2f);
+            SpawnTracer(from, to, Color.Lerp(color, Color.white, 0.7f), width * 0.45f, duration);
+        }
+
+        /// <summary>Kurzer heller Blitz (Mündungsfeuer, Einschlag).</summary>
+        public void SpawnFlash(Vector3 pos, Color color, float size, float life = 0.08f)
+        {
+            if (_burstSystem == null) return;
+            var ep = new ParticleSystem.EmitParams { position = pos, startColor = Color.Lerp(color, Color.white, 0.45f), startSize = size, startLifetime = life, velocity = Vector3.zero };
+            _burstSystem.Emit(ep, 1);
+        }
+
+        /// <summary>Rauchwolke aus count Teilchen um pos (drift = Grundbewegung, z. B. Wind oder Schussrichtung).</summary>
+        public void SpawnSmoke(Vector3 pos, Color color, int count, float size, float life, float spread = 0.6f, Vector3 drift = default)
+        {
+            if (_smokeSystem == null) return;
+            for (int i = 0; i < count; i++)
+            {
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = pos + Random.insideUnitSphere * spread,
+                    startColor = color,
+                    startSize = size * Random.Range(0.75f, 1.25f),
+                    startLifetime = life * Random.Range(0.8f, 1.2f),
+                    velocity = drift + Random.insideUnitSphere * 0.6f + Vector3.up * 0.8f,
+                    rotation = Random.Range(0f, 360f)
+                };
+                _smokeSystem.Emit(ep, 1);
+            }
+        }
+
+        /// <summary>Gerichtete Teilchen (Flammenstrahl, Wasserfontäne): velocity ist die Hauptrichtung, spread die Streuung (0..1).</summary>
+        public void SpawnSpray(Vector3 pos, Vector3 velocity, Color color, int count, float size, float life, float spread = 0.15f)
+        {
+            if (_burstSystem == null) return;
+            float speed = velocity.magnitude;
+            Vector3 dir = speed > 0.001f ? velocity / speed : Vector3.up;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 d = (dir + Random.insideUnitSphere * spread).normalized;
+                var ep = new ParticleSystem.EmitParams
+                {
+                    position = pos,
+                    startColor = Color.Lerp(color, Color.white, Random.Range(0f, 0.25f)),
+                    startSize = size * Random.Range(0.7f, 1.3f),
+                    startLifetime = life * Random.Range(0.8f, 1.15f),
+                    velocity = d * speed * Random.Range(0.8f, 1.1f)
+                };
+                _burstSystem.Emit(ep, 1);
+            }
         }
 
         public void SpawnBurst(Vector3 pos, Color color, int count = 10, float speed = 7f, float size = 0.7f)

@@ -93,6 +93,8 @@ namespace OutbreakCommander.Units
                 case UnitArchetype.ArtilleryT2:
                 case UnitArchetype.HeavyArtilleryT3:
                 case UnitArchetype.ExpArtillery:
+                case UnitArchetype.BattleshipT3:   // schwere Schiffsgranaten im Bogen
+                case UnitArchetype.BattleCruiser:
                 case UnitArchetype.ExpScathisArty:
                 case UnitArchetype.ExpHellfire:
                     return WeaponKind.Artillery;

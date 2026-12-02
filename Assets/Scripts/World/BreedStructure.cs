@@ -15,7 +15,11 @@ namespace OutbreakCommander.World
         /// <summary>Fängt Spieler-Nukes im Umkreis ab (eine Ladung, lädt langsam nach).</summary>
         AntiNukeKnoten = 3,
         /// <summary>Schießt taktische Sporenraketen auf Spieler-Gebäude (Gegenmittel: Taktische Raketenabwehr).</summary>
-        SporenWerfer = 4
+        SporenWerfer = 4,
+        /// <summary>Spielbeender: Sporen-Silo, lädt eigene Sporen-Nukes (Gegenmittel: Strategische Raketenabwehr).</summary>
+        SporenSilo = 5,
+        /// <summary>Spielbeender: Sporen-Kanone, schwere Säure-Artillerie mit 520 m Reichweite.</summary>
+        SporenKanone = 6
     }
 
     /// <summary>
@@ -25,6 +29,11 @@ namespace OutbreakCommander.World
     public class BreedStructure : MonoBehaviour
     {
         public const float GrowSeconds = 35f;
+        public const float KanoneRange = 520f;
+
+        /// <summary>Spielbeender wachsen deutlich länger – Zeit für einen Gegenschlag.</summary>
+        public static float GrowSecondsFor(BreedStructureType t) => t == BreedStructureType.SporenSilo ? 100f : (t == BreedStructureType.SporenKanone ? 120f : GrowSeconds);
+        public static bool IsGameEnder(BreedStructureType t) => t == BreedStructureType.SporenSilo || t == BreedStructureType.SporenKanone;
 
         public int Id { get; private set; }
         public BreedStructureType Type { get; private set; }
@@ -42,9 +51,21 @@ namespace OutbreakCommander.World
         /// <summary>Gehört zur Nest-Festung (Host): zählt nicht gegen das Bau-Limit, wird nachgebaut.</summary>
         public bool IsFortress;
 
-        public float Radius => Type == BreedStructureType.Brutstaette ? 5f : 3.5f;
-        public float AttackRange => Type == BreedStructureType.SporenFlak ? 58f : (Type == BreedStructureType.Saeureturm ? 42f : 0f);
-        public Vector3 MuzzlePosition => transform.position + Vector3.up * (Type == BreedStructureType.SporenFlak ? 11f : 6f);
+        public float Radius => Type == BreedStructureType.Brutstaette || IsGameEnder(Type) ? 5.5f : 3.5f;
+        public float AttackRange => Type switch
+        {
+            BreedStructureType.SporenFlak => 58f,
+            BreedStructureType.Saeureturm => 42f,
+            BreedStructureType.SporenKanone => KanoneRange,
+            _ => 0f
+        };
+        public Vector3 MuzzlePosition => Type switch
+        {
+            BreedStructureType.SporenFlak => transform.position + Vector3.up * 11f,
+            BreedStructureType.SporenKanone => transform.position + (_visual != null ? _visual.rotation * new Vector3(0f, 16.8f, 8.6f) : Vector3.up * 17f),
+            BreedStructureType.SporenSilo => transform.position + Vector3.up * 14f,
+            _ => transform.position + Vector3.up * 6f
+        };
 
         private Transform _visual;
 
@@ -54,6 +75,8 @@ namespace OutbreakCommander.World
             BreedStructureType.SporenFlak => "Sporen-Flak",
             BreedStructureType.Saeureturm => "Säureturm",
             BreedStructureType.SporenWerfer => "Sporen-Werfer",
+            BreedStructureType.SporenSilo => "Sporen-Silo",
+            BreedStructureType.SporenKanone => "Sporen-Kanone",
             _ => "Anti-Nuke-Knoten"
         };
 
@@ -63,6 +86,8 @@ namespace OutbreakCommander.World
             BreedStructureType.SporenFlak => 1700f,
             BreedStructureType.Saeureturm => 2300f,
             BreedStructureType.SporenWerfer => 2100f,
+            BreedStructureType.SporenSilo => 6000f,
+            BreedStructureType.SporenKanone => 7000f,
             _ => 4200f
         };
 
@@ -84,8 +109,9 @@ namespace OutbreakCommander.World
         public bool TickGrowth(float dt)
         {
             if (BuildProgress >= 1f || !IsAlive) return false;
-            BuildProgress = Mathf.Min(1f, BuildProgress + dt / GrowSeconds);
-            CurrentHp = Mathf.Min(MaxHp, CurrentHp + MaxHp * 0.65f * dt / GrowSeconds);
+            float grow = GrowSecondsFor(Type);
+            BuildProgress = Mathf.Min(1f, BuildProgress + dt / grow);
+            CurrentHp = Mathf.Min(MaxHp, CurrentHp + MaxHp * 0.65f * dt / grow);
             ApplyGrowthScale();
             return BuildProgress >= 1f;
         }
@@ -100,6 +126,15 @@ namespace OutbreakCommander.World
                 CombatVfxManager.Instance?.SpawnBridgeExplosion(transform.position);
                 gameObject.SetActive(false);
             }
+        }
+
+        /// <summary>Rohr (Sporen-Kanone) bzw. Werfer zum Ziel drehen – Host beim Feuern, Clients beim Schuss-Ereignis.</summary>
+        public void AimAt(Vector3 target)
+        {
+            if (_visual == null) return;
+            Vector3 d = target - transform.position;
+            d.y = 0f;
+            if (d.sqrMagnitude > 1f) _visual.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
         }
 
         /// <summary>Client: Zustand vom Host übernehmen.</summary>
@@ -159,6 +194,24 @@ namespace OutbreakCommander.World
                     Part(PrimitiveType.Sphere, new Vector3(0f, 4.6f, 0f), new Vector3(2.6f, 2.6f, 2.6f), glow);
                     for (int i = 0; i < 6; i++)
                         Part(PrimitiveType.Cube, new Vector3(Mathf.Cos(i) * 2.4f, 3f, Mathf.Sin(i) * 2.4f), new Vector3(0.4f, 3.2f, 0.4f), spine, new Vector3(25f, i * 60f, 0f));
+                    break;
+                case BreedStructureType.SporenSilo:
+                    // Fleischiger Sockel, hoher Startschacht mit glühender Spore obenauf
+                    Part(PrimitiveType.Sphere, new Vector3(0f, 2f, 0f), new Vector3(10f, 4.5f, 10f), flesh);
+                    Part(PrimitiveType.Cylinder, new Vector3(0f, 7f, 0f), new Vector3(3.4f, 6f, 3.4f), flesh);
+                    Part(PrimitiveType.Cylinder, new Vector3(0f, 13.2f, 0f), new Vector3(2.6f, 0.4f, 2.6f), spine);
+                    Part(PrimitiveType.Sphere, new Vector3(0f, 14.2f, 0f), new Vector3(2.4f, 2.4f, 2.4f), glow);
+                    for (int i = 0; i < 6; i++)
+                        Part(PrimitiveType.Cube, new Vector3(Mathf.Cos(i) * 4.2f, 4.5f, Mathf.Sin(i) * 4.2f), new Vector3(0.5f, 6f, 0.5f), spine, new Vector3(18f, i * 60f, 0f));
+                    break;
+                case BreedStructureType.SporenKanone:
+                    // Massiger Panzer-Leib mit langem, schräg gestelltem Rohr
+                    Part(PrimitiveType.Sphere, new Vector3(0f, 2.6f, 0f), new Vector3(11f, 5.5f, 11f), flesh);
+                    Part(PrimitiveType.Sphere, new Vector3(0f, 6.5f, 0f), new Vector3(6f, 4.5f, 6f), flesh);
+                    Part(PrimitiveType.Cylinder, new Vector3(0f, 12f, 3.6f), new Vector3(1.9f, 7.5f, 1.9f), spine, new Vector3(50f, 0f, 0f));
+                    Part(PrimitiveType.Sphere, new Vector3(0f, 16.8f, 8.6f), new Vector3(2.2f, 2.2f, 2.2f), glow);
+                    for (int i = 0; i < 4; i++)
+                        Part(PrimitiveType.Sphere, new Vector3(Mathf.Cos(i * 1.57f) * 4.6f, 3.4f, Mathf.Sin(i * 1.57f) * 4.6f), new Vector3(2f, 2.4f, 2f), glow);
                     break;
                 case BreedStructureType.SporenWerfer:
                     Part(PrimitiveType.Sphere, new Vector3(0f, 1.6f, 0f), new Vector3(5f, 3.2f, 5f), flesh);
