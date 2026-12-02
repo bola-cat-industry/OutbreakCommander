@@ -71,7 +71,8 @@ namespace OutbreakCommander.Networking
             int spot = isHost ? StartLocations.Clamp(StartLocations.SelectedIndex) : FirstFreeStartSpot();
             if (_pendingSpots.TryGetValue(clientId, out var wantedSpot) && wantedSpot < StartLocations.Count && GetSlotIndexAtStartSpot(wantedSpot) < 0) spot = wantedSpot;
             if (_pendingFactions.TryGetValue(clientId, out var wantedFaction)) factionId = (byte)Mathf.Clamp(wantedFaction, 0, 2);
-            var name = new FixedString32Bytes(isHost && GameSettings.HasCustomName ? CommandValidator.SanitizeName(GameSettings.PlayerName) : $"Commander {nextPid + 1}");
+            string hostName = isHost && GameSettings.HasCustomName ? CommandValidator.SanitizeName(GameSettings.PlayerName) : null;
+            var name = new FixedString32Bytes(string.IsNullOrEmpty(hostName) ? $"Commander {nextPid + 1}" : hostName);
             if (_pendingNames.TryGetValue(clientId, out var wantedName)) name = wantedName;
             _pendingSpots.Remove(clientId);
             _pendingFactions.Remove(clientId);

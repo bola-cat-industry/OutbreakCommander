@@ -40,7 +40,9 @@ namespace OutbreakCommander.Networking
             if (targetIds != null && targetIds.Length > MaxTargetIds) { reason = "too many targets"; return false; }
             if (!IsFinite(worldPos) || !IsFinite(formationRight)) { reason = "non-finite vector"; return false; }
 
-            worldPos = ClampToMap(worldPos);
+            // ShareResources carries mass/energy amounts in WorldPosition, not a map position;
+            // ExecuteShareResources clamps those against the sender's storage itself.
+            if ((CommandType)cmdType != CommandType.ShareResources) worldPos = ClampToMap(worldPos);
             formationRight = Vector3.ClampMagnitude(formationRight, 2f * MaxHorizontal);
             return true;
         }
@@ -59,7 +61,13 @@ namespace OutbreakCommander.Networking
 
         public static void Forget(ulong clientId) => Buckets.Remove(clientId);
 
-        /// <summary>Removes rich-text tags and control characters from a player name and limits its length.</summary>
+        /// <summary>UTF-8 capacity of FixedString32Bytes; a longer string makes its constructor throw.</summary>
+        public const int MaxNameBytes = 29;
+
+        /// <summary>
+        /// Removes rich-text tags and control characters from a player name and limits its length,
+        /// both in characters and in UTF-8 bytes so it always fits into a FixedString32Bytes.
+        /// </summary>
         public static string SanitizeName(string raw, int maxLength = 24)
         {
             if (string.IsNullOrEmpty(raw)) return string.Empty;
@@ -70,7 +78,18 @@ namespace OutbreakCommander.Networking
                 chars.Append(c);
             }
             string s = chars.ToString().Trim();
-            return s.Length > maxLength ? s.Substring(0, maxLength) : s;
+
+            // Cut by characters and bytes without splitting a surrogate pair (emoji).
+            int chars16 = 0, bytes = 0;
+            while (chars16 < s.Length)
+            {
+                int step = char.IsSurrogatePair(s, chars16) ? 2 : 1;
+                int size = System.Text.Encoding.UTF8.GetByteCount(s.Substring(chars16, step));
+                if (chars16 + step > maxLength || bytes + size > MaxNameBytes) break;
+                chars16 += step;
+                bytes += size;
+            }
+            return s.Substring(0, chars16).TrimEnd();
         }
 
         private static bool IsFinite(Vector3 v) =>
