@@ -768,6 +768,25 @@ namespace OutbreakCommander.Units
 
         public static UnitStats Get(UnitArchetype archetype) => Table[archetype];
 
+        /// <summary>True for archetypes that exist in the table (guards values received over the network).</summary>
+        public static bool IsKnown(UnitArchetype archetype) => Table.ContainsKey(archetype);
+
+        /// <summary>Can an engineer or ACU place this as a blueprint? Buildings and experimentals only, never commanders.</summary>
+        public static bool IsEngineerBuildable(UnitArchetype a)
+        {
+            if (!IsKnown(a) || a == UnitArchetype.Commander || a == UnitArchetype.SupportCommander) return false;
+            var s = Table[a];
+            return s.IsBuilding || s.IsExperimental;
+        }
+
+        /// <summary>Can a factory or the quantum gate produce this? Mobile, non-experimental units only, never the ACU.</summary>
+        public static bool IsFactoryProducible(UnitArchetype a)
+        {
+            if (!IsKnown(a) || a == UnitArchetype.Commander) return false;
+            var s = Table[a];
+            return !s.IsBuilding && !s.IsExperimental;
+        }
+
         // ---------------------------------------------------------------------------------
         // Bau-Balance nach Supreme-Commander-Vorbild: Bauzeit hängt an den Massekosten,
         // Sekunden = Bauzeit / Bauleistung. Die Tabelle oben liefert Kosten und Kampfwerte,

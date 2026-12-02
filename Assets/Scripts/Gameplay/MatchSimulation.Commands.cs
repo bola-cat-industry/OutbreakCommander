@@ -15,6 +15,9 @@ namespace OutbreakCommander.Gameplay
     /// <summary>Ausführung der Spielerbefehle (vom CommandBus). Jeder Befehl prüft, dass die Einheiten dem Absender gehören.</summary>
     public partial class MatchSimulation
     {
+        /// <summary>Upper bound per factory; far above normal play, protects against command floods.</summary>
+        private const int MaxProductionQueue = 60;
+
         private void ExecuteCommand(GameCommand cmd)
         {
             switch (cmd.Type)
@@ -217,6 +220,7 @@ namespace OutbreakCommander.Gameplay
             int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
             var fac = GetPlayerFaction(pid);
             var type = (UnitArchetype)cmd.ParamInt;
+            if (!UnitDefinitions.IsEngineerBuildable(type)) return; // only buildings and experimentals from engineers
             var excl = UnitDefinitions.GetExclusiveFaction(type);
             if (excl.HasValue && excl.Value != fac.Id)
             {
@@ -310,6 +314,7 @@ namespace OutbreakCommander.Gameplay
             int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
             var fac = GetPlayerFaction(pid);
             var type = (UnitArchetype)cmd.ParamInt;
+            if (!UnitDefinitions.IsFactoryProducible(type)) return; // no buildings, experimentals or ACUs from factories
             var excl = UnitDefinitions.GetExclusiveFaction(type);
             if (excl.HasValue && excl.Value != fac.Id)
             {
@@ -346,6 +351,11 @@ namespace OutbreakCommander.Gameplay
                 return;
             }
 
+            if (factory.ProductionQueue.Count >= MaxProductionQueue)
+            {
+                NotifyPlayer(pid, $"Bauliste voll ({MaxProductionQueue} Aufträge).", Palette.UiWarning);
+                return;
+            }
             factory.ProductionQueue.Enqueue(type);
             if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayUiClick();
         }
@@ -370,6 +380,7 @@ namespace OutbreakCommander.Gameplay
             int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
             var cmdr = Commanders[pid];
             if (cmdr == null || !cmdr.IsAlive) return;
+            if (!Enum.IsDefined(typeof(AcuUpgradeType), cmd.ParamInt)) return;
             var upType = (AcuUpgradeType)cmd.ParamInt;
             if (cmdr.StartAcuUpgrade(upType))
             {
