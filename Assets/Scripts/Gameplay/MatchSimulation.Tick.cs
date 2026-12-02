@@ -352,20 +352,23 @@ namespace OutbreakCommander.Gameplay
             OriginHive hiveTarget = null;
             BreedStructure structureTarget = null;
             bool ground = (mask & WeaponTargetMask.Ground) != 0;
+            // Nebel des Krieges: Zombies nur in Sicht, Nester/Bauten nur wenn schon entdeckt
+            bool fog = FogOfWar.Active;
+            System.Func<Vector3, bool> visible = fog ? FogOfWar.IsVisible : (System.Func<Vector3, bool>)null;
             if (UnitDefinitions.IsGameEnder(u.Archetype))
             {
                 // Spielbeender: zuerst Breed-Bauten (Silos, Kanonen …), dann Nester, erst dann Zombies
-                structureTarget = ground ? FindNearestBreedStructure(u.transform.position, range + 4f) : null;
-                hiveTarget = structureTarget == null && ground ? FindNearestHive(u.transform.position, range + 6f) : null;
+                structureTarget = ground ? FindNearestBreedStructure(u.transform.position, range + 4f, fog) : null;
+                hiveTarget = structureTarget == null && ground ? FindNearestHive(u.transform.position, range + 6f, fog) : null;
                 zombieTarget = structureTarget == null && hiveTarget == null
-                    ? HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid) : null;
+                    ? HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid, visible) : null;
             }
             else
             {
-                zombieTarget = HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid);
-                hiveTarget = zombieTarget == null && ground ? FindNearestHive(u.transform.position, range + 6f) : null;
+                zombieTarget = HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid, visible);
+                hiveTarget = zombieTarget == null && ground ? FindNearestHive(u.transform.position, range + 6f, fog) : null;
                 structureTarget = zombieTarget == null && hiveTarget == null && ground
-                    ? FindNearestBreedStructure(u.transform.position, range + 4f) : null;
+                    ? FindNearestBreedStructure(u.transform.position, range + 4f, fog) : null;
             }
             if (zombieTarget == null && hiveTarget == null && structureTarget == null) return;
             int pid = Mathf.Clamp(u.PlayerId, 0, MaxCoopPlayers - 1);

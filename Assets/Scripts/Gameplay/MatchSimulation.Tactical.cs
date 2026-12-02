@@ -59,7 +59,7 @@ namespace OutbreakCommander.Gameplay
         private bool TryPickTacticalTarget(Vector3 from, out Vector3 target)
         {
             target = default;
-            var structure = FindNearestBreedStructure(from, TacticalRange);
+            var structure = FindNearestBreedStructure(from, TacticalRange, FogOfWar.Active);
             if (structure != null) { target = structure.transform.position; return true; }
 
             var zs = HordeManager?.ActiveZombies;

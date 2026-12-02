@@ -220,6 +220,11 @@ namespace OutbreakCommander.Networking
         /// <summary>Lobby voll bei so vielen Spielern, wie die Karte Startplätze hat (max. 4).</summary>
         public int LobbyCapacity => Mathf.Min(MatchSimulation.MaxCoopPlayers, MapLibrary.Current.MaxPlayers);
 
+        public void SetLobbyFogOfWar(bool on)
+        {
+            if (IsServer && IsSpawned && NetMatchPhase.Value == 0) NetFogOfWar.Value = on;
+        }
+
         public void SetLobbyDifficulty(Difficulty level)
         {
             if (IsServer && IsSpawned && NetMatchPhase.Value == 0) NetDifficulty.Value = (int)level;
@@ -310,16 +315,17 @@ namespace OutbreakCommander.Networking
             NetMatchPhase.Value = 1;
 
             int hostPid = Mathf.Max(0, GetPlayerIdForClient(NetworkManager.Singleton.LocalClientId));
-            MatchSimulation.Instance.ConfigureCoopMatch(hostPid, count, factions, spots, regionIdx, isClientOnly: false);
+            bool fog = NetFogOfWar.Value;
+            MatchSimulation.Instance.ConfigureCoopMatch(hostPid, count, factions, spots, regionIdx, isClientOnly: false, fogOfWar: fog);
 
             // Zuordnung Spieler-ID → Client direkt mitschicken: die Lobby-Liste (NetworkList) kann beim
             // Client erst nach diesem RPC ankommen.
-            StartMatchClientRpc(regionIdx, count, factionBytes, spotBytes, clientIds, (int)DifficultySettings.Selected, MapLibrary.CurrentIndex);
+            StartMatchClientRpc(regionIdx, count, factionBytes, spotBytes, clientIds, (int)DifficultySettings.Selected, MapLibrary.CurrentIndex, fog);
             return true;
         }
 
         [Rpc(SendTo.NotServer)]
-        private void StartMatchClientRpc(int regionIdx, int playerCount, byte[] factionBytes, byte[] spotBytes, ulong[] clientIds, int difficulty, int mapIndex)
+        private void StartMatchClientRpc(int regionIdx, int playerCount, byte[] factionBytes, byte[] spotBytes, ulong[] clientIds, int difficulty, int mapIndex, bool fogOfWar)
         {
             DifficultySettings.Selected = (Difficulty)difficulty;
             if (mapIndex != MapLibrary.CurrentIndex) BattlefieldBootstrap.Instance?.LoadMap(mapIndex);
@@ -337,7 +343,7 @@ namespace OutbreakCommander.Networking
                 Debug.LogWarning("[Multiplayer] Kein Lobby-Slot für diesen Client – Match-Start ignoriert.");
                 return;
             }
-            MatchSimulation.Instance.ConfigureCoopMatch(myPid, playerCount, factions, spots, regionIdx, isClientOnly: true);
+            MatchSimulation.Instance.ConfigureCoopMatch(myPid, playerCount, factions, spots, regionIdx, isClientOnly: true, fogOfWar: fogOfWar);
         }
     }
 }

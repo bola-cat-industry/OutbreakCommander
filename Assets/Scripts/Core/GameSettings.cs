@@ -49,6 +49,13 @@ namespace OutbreakCommander.Core
             }
         }
 
+        /// <summary>Nebel des Krieges im nächsten Match (Solo; im Koop gilt die Wahl des Hosts).</summary>
+        public static bool FogOfWar
+        {
+            get => PlayerPrefs.GetInt("oc.fog", 0) == 1;
+            set => PlayerPrefs.SetInt("oc.fog", value ? 1 : 0);
+        }
+
         public static int LastMap
         {
             get => PlayerPrefs.GetInt("oc.map", 0);

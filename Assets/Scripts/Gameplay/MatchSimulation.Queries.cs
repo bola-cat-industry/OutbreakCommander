@@ -218,7 +218,7 @@ namespace OutbreakCommander.Gameplay
             return best;
         }
 
-        private OriginHive FindNearestHive(Vector3 pos, float maxDist)
+        private OriginHive FindNearestHive(Vector3 pos, float maxDist, bool onlyKnown = false)
         {
             OriginHive best = null;
             float bestSqr = maxDist * maxDist;
@@ -226,6 +226,7 @@ namespace OutbreakCommander.Gameplay
             {
                 var h = Hives[i];
                 if (h == null || !h.IsAlive) continue;
+                if (onlyKnown && !FogOfWar.IsKnown(h)) continue;
                 float sqr = (h.transform.position - pos).sqrMagnitude;
                 if (sqr < bestSqr) { bestSqr = sqr; best = h; }
             }

@@ -25,6 +25,8 @@ namespace OutbreakCommander.Gameplay
             UnitActor.LocalViewerId = 0;
             FactionDefinitions.SelectedFaction = factionId;
             PlayerStartSpots[0] = StartLocations.Clamp(StartLocations.SelectedIndex);
+            FogOfWar.EnabledThisMatch = GameSettings.FogOfWar;
+            FogOfWar.Ensure();
 
             ClearAllPlayerUnits();
             for (int i = 0; i < MaxCoopPlayers; i++)
@@ -48,8 +50,10 @@ namespace OutbreakCommander.Gameplay
             Notice?.Invoke($"BREED-AUSBRUCH AUF {OutbreakIslandName.ToUpper()} — Baue T1 Masse, Energie & Fabrik mit deinem ACU!", Palette.HiveCore);
         }
 
-        public void ConfigureCoopMatch(int localPlayerId, int playerCount, FactionId[] factions, int[] startSpots, int outbreakRegionIndex, bool isClientOnly)
+        public void ConfigureCoopMatch(int localPlayerId, int playerCount, FactionId[] factions, int[] startSpots, int outbreakRegionIndex, bool isClientOnly, bool fogOfWar)
         {
+            FogOfWar.EnabledThisMatch = fogOfWar;
+            FogOfWar.Ensure();
             IsNetworkClientOnly = isClientOnly;
             LocalPlayerId = Mathf.Clamp(localPlayerId, 0, MaxCoopPlayers - 1);
             ActivePlayerCount = Mathf.Clamp(playerCount, 1, MaxCoopPlayers);
