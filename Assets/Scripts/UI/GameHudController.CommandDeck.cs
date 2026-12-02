@@ -719,7 +719,7 @@ namespace OutbreakCommander.UI
             }
 
             _contextHeaderText = CreateLabel(ctxPanel, "ContextHeader", new Vector2(408f, -6f), new Vector2(560f, 22f),
-                "SUPREME COMMANDER BAUMENÜ", 12, Palette.EnergyAccent, TextAlignmentOptions.Left);
+                "BAUMENÜ", 12, Palette.EnergyAccent, TextAlignmentOptions.Left);
 
             // Live Clickable Builder/Factory Order Queue Strip on top-right of ContextCommandArea
             var qGo = new GameObject("QueueStrip");

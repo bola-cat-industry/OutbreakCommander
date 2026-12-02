@@ -56,11 +56,11 @@ namespace OutbreakCommander.UI
             card.sizeDelta = new Vector2(960f, 570f);
 
             var hdr = CreateLabel(card, "HelpHdr", new Vector2(24f, -14f), new Vector2(912f, 34f),
-                "SUPREME COMMANDER STEUERUNG — OUTBREAK 2120 [F1]", 22, Palette.PlayerPrimary, TextAlignmentOptions.Center);
+                "STEUERUNG — OUTBREAK COMMANDER 2120 [F1]", 22, Palette.PlayerPrimary, TextAlignmentOptions.Center);
             hdr.fontStyle = FontStyles.Bold;
 
             string leftCol =
-                "<b><color=#4DD2FF>KAMERA (SUPCOM)</color></b>\n" +
+                "<b><color=#4DD2FF>KAMERA</color></b>\n" +
                 "• <b>Pfeiltasten / Mittlere Maus</b>: Kamera verschieben\n" +
                 "• <b>Mausrad / Q / W</b>: Rein- & Rauszoomen (<b>+Shift</b> schnell)\n" +
                 "• <b>Leertaste + Maus</b>: Kamera frei drehen\n" +

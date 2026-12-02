@@ -118,7 +118,7 @@ namespace OutbreakCommander.UI
             title.fontStyle = FontStyles.Bold;
             title.textWrappingMode = TextWrappingModes.NoWrap;
             CreateLabel(header, "Subtitle", new Vector2(122f, -70f), new Vector2(770f, 30f),
-                $"ZOMBIE-RTS IM SUPREME-COMMANDER-STIL  •  SOLO ODER KOOP BIS 4 SPIELER  •  {Changelog.CurrentVersion}", 14, Palette.UiTextLight, TextAlignmentOptions.Left);
+                $"KOOP-ECHTZEITSTRATEGIE GEGEN DIE BREED  •  SOLO ODER KOOP BIS 4 SPIELER  •  {Changelog.CurrentVersion}", 14, Palette.UiTextLight, TextAlignmentOptions.Left);
         }
 
         // ------------------------------------------------------------------ Hauptmenü
