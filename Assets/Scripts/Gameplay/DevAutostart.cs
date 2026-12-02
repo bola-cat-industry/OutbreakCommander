@@ -59,7 +59,7 @@ namespace OutbreakCommander.Gameplay
                 Units.UnitArchetype.GatlingBotT2, Units.UnitArchetype.HeavyTankT2, Units.UnitArchetype.FlameTank,
                 Units.UnitArchetype.SiegeMech, Units.UnitArchetype.SniperBotT3, Units.UnitArchetype.MobileArtillery,
                 Units.UnitArchetype.ExpTitanAegis, Units.UnitArchetype.Gunship, Units.UnitArchetype.AirScoutT1,
-                Units.UnitArchetype.MassStorage, Units.UnitArchetype.EnergyStorage, Units.UnitArchetype.PowerGenerator
+                Units.UnitArchetype.MassStorage, Units.UnitArchetype.EnergyStorage, Units.UnitArchetype.PowerGenerator, Units.UnitArchetype.DefenseTurret
             };
             Vector3 c = sim.PlayerSpawnPoint;
             for (int i = 0; i < row.Length; i++)

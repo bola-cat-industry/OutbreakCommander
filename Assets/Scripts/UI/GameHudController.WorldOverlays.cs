@@ -141,12 +141,16 @@ namespace OutbreakCommander.UI
                     float tierScale = tier >= 4 ? 1.45f : (tier == 3 ? 1.2f : (tier == 2 ? 1.0f : 0.82f));
                     float baseSize = u.Archetype == UnitArchetype.Commander ? 34f : 24f * tierScale;
                     if (minor) baseSize = 11f;
+                    // Wirtschaft (Extraktoren, Generatoren, Masse-Konverter) kleiner und blasser als Armee und Abwehr
+                    bool economy = !minor && u.Archetype != UnitArchetype.SolarSunCore && (u.Archetype == UnitArchetype.AlloyExtractor || u.IsMassFabricator || u.IsPowerGenerator);
+                    if (economy) baseSize *= 0.72f;
                     Color tint = u.IsSelected ? Palette.SelectionRing
                         : (u.Archetype == UnitArchetype.AlloyExtractor || u.Archetype == UnitArchetype.MassStorage || u.IsMassFabricator ? Palette.CivilianAccent
                         : (u.IsPowerGenerator || u.Archetype == UnitArchetype.EnergyStorage ? Palette.EnergyAccent
                         : (u.IsNukeSilo ? Palette.UiDanger
                         : (UnitActor.ShowTeamColors ? Palette.TeamColor(u.PlayerId) : sim.GetPlayerFaction(u.PlayerId).PrimaryColor))));
                     if (minor && !u.IsSelected) tint.a *= 0.55f;
+                    else if (economy && !u.IsSelected) tint.a *= 0.8f;
                     PlaceIcon(u.transform.position + Vector3.up * (heightLift + (u.Stats.IsAir ? 6f : 0f)), StrategicIconAtlas.GetUnitIcon(u.Archetype, tier), tint, baseSize * iconMult);
                 }
 
