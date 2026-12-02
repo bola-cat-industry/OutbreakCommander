@@ -40,8 +40,15 @@ namespace OutbreakCommander.Networking
             RpcParams rpcParams = default)
         {
             if (MatchSimulation.Instance == null) return;
-            int senderPid = GetPlayerIdForClient(rpcParams.Receive.SenderClientId);
+            ulong sender = rpcParams.Receive.SenderClientId;
+            int senderPid = GetPlayerIdForClient(sender);
             if (senderPid < 0 || senderPid >= MatchSimulation.Instance.ActivePlayerCount) return;
+            if (!CommandValidator.AllowCommand(sender, Time.unscaledTime)) return;
+            if (!CommandValidator.TryValidate(cmdType, targetIds, ref worldPos, ref formRight, out string reason))
+            {
+                Debug.LogWarning($"[Multiplayer] Rejected command from player {senderPid + 1}: {reason}");
+                return;
+            }
             MatchSimulation.Instance.CommandBus.Submit(new GameCommand
             {
                 PlayerId = senderPid,
