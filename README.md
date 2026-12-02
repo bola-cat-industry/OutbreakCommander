@@ -15,7 +15,7 @@
 |---|---|---|
 | ![Hauptmenü mit Versionsverlauf](docs/screenshots/hauptmenue.png) | ![Kartenwahl, Startpunkt und Fraktionen](docs/screenshots/einzelspieler.png) | ![Mehrspieler-Lobby mit Spielerliste](docs/screenshots/lobby.png) |
 
-<sub>Screenshots aus dem Spiel. Aktuelle Version: 9.1.1.</sub>
+<sub>Screenshots aus dem Spiel. Aktuelle Version: 9.1.2.</sub>
 
 ## Inhalt
 
