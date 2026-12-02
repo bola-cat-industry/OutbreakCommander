@@ -85,6 +85,7 @@ namespace OutbreakCommander.Networking
                 FactionId = factionId,
                 PlayerName = name,
                 IsHost = isHost,
+                IsReady = isHost,
                 StartSpot = (byte)spot
             });
         }
@@ -210,7 +211,9 @@ namespace OutbreakCommander.Networking
                 if (used.Contains(spot))
                     for (int s = 0; s < StartLocations.Count; s++) if (!used.Contains(s)) { spot = s; break; }
                 used.Add(spot);
-                if (spot != slot.StartSpot) { slot.StartSpot = (byte)spot; LobbySlots[i] = slot; }
+                // Neue Karte: Gäste müssen erneut bestätigen, damit niemand auf einer ungesehenen Karte startet.
+                bool ready = slot.IsHost;
+                if (spot != slot.StartSpot || ready != slot.IsReady) { slot.StartSpot = (byte)spot; slot.IsReady = ready; LobbySlots[i] = slot; }
             }
         }
 
@@ -222,9 +225,55 @@ namespace OutbreakCommander.Networking
             if (IsServer && IsSpawned && NetMatchPhase.Value == 0) NetDifficulty.Value = (int)level;
         }
 
-        public void HostStartMatch()
+        /// <summary>Bereit-Status des lokalen Spielers (Host immer bereit).</summary>
+        public bool IsLocalReady()
         {
-            if (!IsServer || !IsSpawned) return;
+            if (!IsSpawned || NetworkManager.Singleton == null) return false;
+            ulong me = NetworkManager.Singleton.LocalClientId;
+            for (int i = 0; i < LobbySlots.Count; i++)
+                if (LobbySlots[i].ClientId == me) return LobbySlots[i].IsReady;
+            return false;
+        }
+
+        /// <summary>Wie viele Spieler sind bereit (Host zählt immer)?</summary>
+        public int ReadyCount
+        {
+            get
+            {
+                int n = 0;
+                for (int i = 0; i < LobbySlots.Count; i++) if (LobbySlots[i].IsReady) n++;
+                return n;
+            }
+        }
+
+        public bool AllReady => LobbySlots.Count > 0 && ReadyCount == LobbySlots.Count;
+
+        public void RequestLocalReady(bool ready)
+        {
+            if (!IsSpawned || IsServer) return;
+            RequestReadyServerRpc(ready);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void RequestReadyServerRpc(bool ready, RpcParams rpcParams = default)
+        {
+            if (NetMatchPhase.Value != 0) return;
+            ulong sender = rpcParams.Receive.SenderClientId;
+            for (int i = 0; i < LobbySlots.Count; i++)
+            {
+                if (LobbySlots[i].ClientId != sender || LobbySlots[i].IsHost) continue;
+                var slot = LobbySlots[i];
+                slot.IsReady = ready;
+                LobbySlots[i] = slot;
+                return;
+            }
+        }
+
+        /// <summary>Startet das Koop-Match für alle. Nur wenn alle Gäste bereit sind; sonst false.</summary>
+        public bool HostStartMatch()
+        {
+            if (!IsServer || !IsSpawned || NetMatchPhase.Value != 0) return false;
+            if (!AllReady) return false;
 
             // Spieler-IDs lückenlos machen (0..n-1). Hat z. B. Spieler 2 die Lobby verlassen, würde
             // Spieler 3 sonst außerhalb von ActivePlayerCount liegen und nie simuliert.
@@ -266,6 +315,7 @@ namespace OutbreakCommander.Networking
             // Zuordnung Spieler-ID → Client direkt mitschicken: die Lobby-Liste (NetworkList) kann beim
             // Client erst nach diesem RPC ankommen.
             StartMatchClientRpc(regionIdx, count, factionBytes, spotBytes, clientIds, (int)DifficultySettings.Selected, MapLibrary.CurrentIndex);
+            return true;
         }
 
         [Rpc(SendTo.NotServer)]

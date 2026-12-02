@@ -96,12 +96,9 @@ namespace OutbreakCommander.Gameplay
             var kb = Keyboard.current;
             var mouse = Mouse.current;
 
-            if (loop.State == GameState.Title)
-            {
-                if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame))
-                    MatchSimulation.Instance?.SelectFactionAndDeploy(FactionDefinitions.SelectedFaction);
-                return;
-            }
+            // Titelbildschirm: Tastatur-Start übernimmt GameHudController (kennt die aktive Seite:
+            // Enter startet dort nur auf der Einzelspieler-Seite bzw. als Host in der Lobby).
+            if (loop.State == GameState.Title) return;
 
             if (kb != null && kb.escapeKey.wasPressedThisFrame)
             {

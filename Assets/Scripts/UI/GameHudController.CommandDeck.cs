@@ -534,14 +534,34 @@ namespace OutbreakCommander.UI
         }
 
         /// <summary>Untere Befehlsleiste: Auswahl-Info, Befehle und Bau-/Aktionsraster.</summary>
+        /// <summary>Untere Leiste: intern 182 px hoch gebaut, auf dem Bildschirm verkleinert dargestellt.</summary>
+        private const float DeckHeight = 182f;
+        private const float DeckScale = 0.78f;
+        private const float DeckBottom = 8f;
+        /// <summary>Oberkante der Leiste auf dem Bildschirm; Minimap und Meldungen sitzen darüber.</summary>
+        private const float DeckTop = DeckBottom + DeckHeight * DeckScale;
+        private RectTransform _bottomDeck;
+
+        /// <summary>Breite der verkleinerten Leiste nachführen, damit sie trotz Skalierung die volle Breite füllt.</summary>
+        private void FitBottomDeck()
+        {
+            if (_bottomDeck == null || !(_bottomDeck.parent is RectTransform parent)) return;
+            float w = parent.rect.width;
+            float dx = (w - 24f) / DeckScale - w;
+            if (Mathf.Abs(_bottomDeck.sizeDelta.x - dx) > 0.5f) _bottomDeck.sizeDelta = new Vector2(dx, DeckHeight);
+        }
+
         private void BuildCommandDeck(RectTransform hudRect)
         {
             var deck = CreatePanel("BottomCommandDeck", hudRect, Palette.UiPanel, Palette.PlayerPrimary);
             deck.anchorMin = new Vector2(0f, 0f);
             deck.anchorMax = new Vector2(1f, 0f);
             deck.pivot = new Vector2(0.5f, 0f);
-            deck.anchoredPosition = new Vector2(0f, 8f);
-            deck.sizeDelta = new Vector2(-24f, 182f);
+            deck.anchoredPosition = new Vector2(0f, DeckBottom);
+            deck.sizeDelta = new Vector2(-24f, DeckHeight);
+            deck.localScale = new Vector3(DeckScale, DeckScale, 1f);
+            _bottomDeck = deck;
+            FitBottomDeck();
 
             // ZONE 1 (Left, 364px): Compact Selection Header + Tier Badge + HP/Shield Bars + Info + 6 Tactical Orders
             var infoPanel = CreatePanel("SelectionPanel", deck, Palette.UiPanelAlt, Palette.UiBorder);

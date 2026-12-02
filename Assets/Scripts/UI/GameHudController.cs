@@ -115,7 +115,9 @@ namespace OutbreakCommander.UI
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
-            scaler.matchWidthOrHeight = 0f; // Match Width so 16:10 MacBooks & narrow windows NEVER clip the right HUD edge!
+            // Expand: die 1920x1080-Fläche passt immer ganz aufs Bild. Bei 16:10 wie bisher nach Breite,
+            // bei breiten Fenstern (z. B. mit Taskleiste oder 21:9) nach Höhe, damit unten nichts abgeschnitten wird.
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
 
             canvasGo.AddComponent<GraphicRaycaster>();
 
@@ -199,6 +201,7 @@ namespace OutbreakCommander.UI
                 if (_radioTimer <= 0f) _radioPanel.SetActive(false);
             }
 
+            FitBottomDeck();
             UpdateTopBar();
             UpdateSelectionInfo();
             UpdateMultiSelectGrid();
