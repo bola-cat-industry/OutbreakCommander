@@ -140,9 +140,15 @@ namespace OutbreakCommander.Audio
             return _currentTrack;
         }
 
+        /// <summary>Ansagen, die tatsächlich gesprochen werden: „Strategischer Start geortet“.</summary>
+        private static readonly HashSet<string> SpokenVoices = new HashSet<string> { "nuke_detected" };
+
         /// <summary>Sprachansage abspielen (z. B. "nuke_detected"). Gleiche Ansage nicht doppelt einreihen.</summary>
         public void PlayVoice(string id)
         {
+            // Nur die wirklich kritische Ansage wird gesprochen; alles andere (Mutationen, Wellen, Nachschub …)
+            // steht ohnehin als Banner/Meldung auf dem Bildschirm.
+            if (!SpokenVoices.Contains(id)) return;
             if (string.IsNullOrEmpty(id) || !Core.GameSettings.VoiceEnabled || _voiceQueue.Contains(id) || _voiceQueue.Count > 3) return;
             _voiceQueue.Enqueue(id);
         }

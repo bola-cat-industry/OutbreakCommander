@@ -43,7 +43,10 @@ namespace OutbreakCommander.UI
         ZombieFast,
         ZombieHeavy,
         ZombieAir,
-        ZombieHive
+        ZombieHive,
+        Bot,
+        Sniper,
+        Flame
     }
 
     /// <summary>
@@ -134,6 +137,9 @@ namespace OutbreakCommander.UI
                     role = StrategicRole.Artillery;
                     break;
                 case UnitArchetype.TacticalMissileDefense:
+                    shape = StrategicShape.BuildingSquare;
+                    role = StrategicRole.AntiNuke; // Raketenabwehr wie die Anti-Nuke, nur T2
+                    break;
                 case UnitArchetype.AntiAirTurret:
                 case UnitArchetype.FlakTurretT2:
                 case UnitArchetype.SamLauncherT3:
@@ -187,7 +193,7 @@ namespace OutbreakCommander.UI
                     break;
                 case UnitArchetype.ExpValkyrie:
                     shape = StrategicShape.HeroDiamond;
-                    role = StrategicRole.AntiAir;
+                    role = StrategicRole.AirGunship;
                     clampedTier = 4;
                     break;
                 case UnitArchetype.LandScoutT1:
@@ -255,7 +261,25 @@ namespace OutbreakCommander.UI
                     shape = StrategicShape.NavalBoat;
                     role = StrategicRole.Artillery;
                     break;
-                default:
+                // Bots (zweibeinig) vs. Panzer (Kanone) unterscheidbar
+                case UnitArchetype.RifleSquad:
+                case UnitArchetype.GatlingBotT2:
+                case UnitArchetype.ViperSpiderBot:
+                case UnitArchetype.SiegeMech:
+                case UnitArchetype.HeavyAssaultBotT3:
+                case UnitArchetype.HeraldHoverBotT3:
+                    shape = StrategicShape.LandCircle;
+                    role = StrategicRole.Bot;
+                    break;
+                case UnitArchetype.SniperBotT3:
+                    shape = StrategicShape.LandCircle;
+                    role = StrategicRole.Sniper;
+                    break;
+                case UnitArchetype.FlameTank:
+                    shape = StrategicShape.LandCircle;
+                    role = StrategicRole.Flame;
+                    break;
+                default: // Panzer: LightTank, HeavyTankT2, AmphibiousTankT2, ColossusTankT3, PrismHoverTank
                     shape = StrategicShape.LandCircle;
                     role = StrategicRole.DirectFire;
                     break;
@@ -574,6 +598,25 @@ namespace OutbreakCommander.UI
                 case StrategicRole.ZombieHeavy:
                     RectPx(p, n, 18, 21, 29, 32, c);
                     break;
+
+                case StrategicRole.Bot:
+                    RectPx(p, n, 19, 27, 28, 34, c); // Rumpf
+                    RectPx(p, n, 18, 18, 21, 26, c); // Beine
+                    RectPx(p, n, 26, 18, 29, 26, c);
+                    break;
+
+                case StrategicRole.Sniper:
+                    RectPx(p, n, 13, 25, 34, 27, c); // langer Lauf
+                    RectPx(p, n, 16, 21, 22, 30, c); // Schaft
+                    RectPx(p, n, 27, 28, 29, 31, c); // Zielfernrohr
+                    break;
+
+                case StrategicRole.Flame:
+                    RectPx(p, n, 17, 18, 30, 22, c); // Flamme, nach oben schmaler
+                    RectPx(p, n, 19, 23, 28, 27, c);
+                    RectPx(p, n, 21, 28, 26, 32, c);
+                    RectPx(p, n, 23, 33, 24, 36, c);
+                    break;
             }
         }
 
@@ -585,25 +628,26 @@ namespace OutbreakCommander.UI
                 RectPx(p, n, x0, y0, x1, y1, c);
             }
 
+            // Größere Balken (5 px hoch): T1 = 1, T2 = 2, T3 = 3, T4 = durchgehend
             if (tier >= 4)
             {
-                PipBar(11, 2, 36, 5);
+                PipBar(8, 1, 39, 5);
                 return;
             }
             if (tier == 1)
             {
-                PipBar(20, 2, 27, 5);
+                PipBar(19, 1, 28, 5);
             }
             else if (tier == 2)
             {
-                PipBar(14, 2, 21, 5);
-                PipBar(26, 2, 33, 5);
+                PipBar(12, 1, 21, 5);
+                PipBar(26, 1, 35, 5);
             }
             else
             {
-                PipBar(10, 2, 16, 5);
-                PipBar(20, 2, 27, 5);
-                PipBar(31, 2, 37, 5);
+                PipBar(7, 1, 15, 5);
+                PipBar(19, 1, 28, 5);
+                PipBar(32, 1, 40, 5);
             }
         }
     }

@@ -65,7 +65,8 @@ namespace OutbreakCommander.Gameplay
                 impact.y = MapGrid.SampleSurfaceY(impact, true) + 0.3f;
             }
 
-            float flight = profile.Speed <= 0f ? 0f : Mathf.Max(profile.MinFlight, dist / profile.Speed);
+            float speed = UnitDefinitions.IsGameEnder(u.Archetype) && profile.Speed > 0f ? Mathf.Max(profile.Speed, GameEnderShellSpeed) : profile.Speed;
+            float flight = speed <= 0f ? 0f : Mathf.Max(profile.MinFlight, dist / speed);
             float splash = u.EffectiveSplashRadius;
             var p = new Projectile
             {

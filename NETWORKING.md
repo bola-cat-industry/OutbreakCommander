@@ -71,6 +71,7 @@ open -n Builds/macOS/OutbreakCommander.app --args \
 | `-join CODE` | tritt direkt der Online-Lobby bei |
 | `-lan IP` | verbindet direkt per LAN |
 | `-profile NAME` | eigener anonymer Spieler. **Pflicht** für eine zweite Instanz auf demselben Rechner, sonst teilen sich Editor und Build dieselbe Spieler-ID |
+| `-autostart [-fog] [-iconsample] [-shots ORDNER]` | startet ohne Klicken ein Solo-Spiel (optional mit Nebel des Krieges und einer Reihe T1–T4-Testeinheiten), speichert Bilder nah und aus der Draufsicht in ORDNER und beendet sich. Verändert keine gespeicherten Einstellungen |
 | `-netdebug` | schreibt alle 5 s den Zustand ins Player.log; ein Client prüft einmal automatisch den Befehlsweg (ACU-Bewegung) und speichert `coop-client.png` neben das Log |
 
 Player.log auf dem Mac: `~/Library/Logs/DefaultCompany/Outbreak Commander 2120/Player.log`

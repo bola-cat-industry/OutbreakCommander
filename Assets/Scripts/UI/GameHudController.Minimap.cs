@@ -142,6 +142,25 @@ namespace OutbreakCommander.UI
                 }
             }
 
+            // Nebel des Krieges: unerforscht dunkel, ohne aktuelle Sicht abgedunkelt
+            if (FogOfWar.Active)
+            {
+                for (int z = 0; z < h; z++)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        Vector3 wp = grid.CellToWorld(x, z);
+                        int k = z * w + x;
+                        if (!FogOfWar.IsExplored(wp)) _minimapPixels[k] = new Color32(10, 14, 22, 255);
+                        else if (!FogOfWar.IsVisible(wp))
+                        {
+                            var c0 = _minimapPixels[k];
+                            _minimapPixels[k] = new Color32((byte)(c0.r / 2), (byte)(c0.g / 2), (byte)(c0.b / 2), 255);
+                        }
+                    }
+                }
+            }
+
             void Dot(Vector3 pos, Color32 col, int r)
             {
                 var c = grid.WorldToCell(pos);
@@ -171,15 +190,16 @@ namespace OutbreakCommander.UI
             Color32 cZombie = Palette.ZombieRunner;
             var zs = sim.HordeManager?.ActiveZombies;
             if (zs != null)
-                for (int i = 0; i < zs.Count; i++) Dot(zs[i].Position, cZombie, 1);
+                for (int i = 0; i < zs.Count; i++)
+                    if (FogOfWar.IsVisible(zs[i].Position)) Dot(zs[i].Position, cZombie, 1);
 
             for (int i = 0; i < sim.BreedStructures.Count; i++)
-                if (sim.BreedStructures[i] != null && sim.BreedStructures[i].IsAlive)
+                if (sim.BreedStructures[i] != null && sim.BreedStructures[i].IsAlive && FogOfWar.IsKnown(sim.BreedStructures[i]))
                     Dot(sim.BreedStructures[i].transform.position, Palette.ZombieMutant, 2);
 
             Color32 cHive = Palette.HiveCore;
             for (int i = 0; i < sim.Hives.Count; i++)
-                if (sim.Hives[i] != null && sim.Hives[i].IsAlive)
+                if (sim.Hives[i] != null && sim.Hives[i].IsAlive && FogOfWar.IsKnown(sim.Hives[i]))
                     Dot(sim.Hives[i].transform.position, cHive, sim.Hives[i].IsPrimary ? 4 : 3);
 
             // Blinking Red Cross on Minimap when a Breed Spore-Nuke is inbound!

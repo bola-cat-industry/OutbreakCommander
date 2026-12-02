@@ -45,6 +45,8 @@ namespace OutbreakCommander.UI
         private readonly Image[] _factionCardBorders = new Image[3];
         private readonly Image[] _factionPortraitImgs = new Image[3];
         private Image[] _difficultyImgs;
+        private Image _fogToggleImg;
+        private TextMeshProUGUI _fogToggleLabel;
         private TextMeshProUGUI[] _difficultyLabels;
 
         // Lobby
@@ -64,6 +66,11 @@ namespace OutbreakCommander.UI
         private TextMeshProUGUI _voiceToggleText, _fullscreenToggleText;
 
         private const float PreviewSize = 560f;
+
+        // Kurzer Hinweis unten im Menü (ShowNotice auf dem Titelbildschirm)
+        private string _titleNotice;
+        private Color _titleNoticeColor;
+        private float _titleNoticeUntil;
 
         private void BuildTitleScreen(Transform root)
         {
@@ -265,6 +272,13 @@ namespace OutbreakCommander.UI
             BuildLobbyBlock(lb);
 
             BuildDifficultyRow(right, new Vector2(16f, -520f));
+
+            // Nebel des Krieges (Solo: eigene Wahl, Lobby: der Host)
+            var fogBtn = CreateButton(right, "FogToggle", string.Empty, Palette.UiPanelAlt, Palette.UiTextLight, ToggleFogOfWar);
+            TopLeft(fogBtn.GetComponent<RectTransform>(), new Vector2(16f, -636f), new Vector2(816f, 52f));
+            _fogToggleImg = fogBtn.GetComponent<Image>();
+            _fogToggleLabel = fogBtn.GetComponentInChildren<TextMeshProUGUI>();
+            _fogToggleLabel.fontSize = 15;
 
             // Untere Knopfleisten
             _setupSoloBar = new GameObject("SoloBar");
@@ -651,6 +665,20 @@ namespace OutbreakCommander.UI
             CoopNetworkBridge.Instance?.RequestLocalFactionChange((byte)index);
         }
 
+        private void ToggleFogOfWar()
+        {
+            var bridge = CoopNetworkBridge.Instance;
+            bool inLobby = bridge != null && bridge.IsSpawned;
+            if (inLobby && !bridge.IsServer)
+            {
+                ShowNotice("Den Nebel des Krieges legt der Host fest.", Palette.UiWarning);
+                return;
+            }
+            GameSettings.FogOfWar = !GameSettings.FogOfWar;
+            if (inLobby) bridge.SetLobbyFogOfWar(GameSettings.FogOfWar);
+            SynthAudioManager.Instance?.PlayUiClick();
+        }
+
         private void SelectDifficulty(Difficulty level)
         {
             var bridge = CoopNetworkBridge.Instance;
@@ -751,7 +779,12 @@ namespace OutbreakCommander.UI
 
             if (_titlePromptText != null)
             {
-                if (sess != null && !string.IsNullOrEmpty(sess.LastError))
+                if (!string.IsNullOrEmpty(_titleNotice) && Time.unscaledTime < _titleNoticeUntil)
+                {
+                    _titlePromptText.text = _titleNotice;
+                    _titlePromptText.color = _titleNoticeColor;
+                }
+                else if (sess != null && !string.IsNullOrEmpty(sess.LastError))
                 {
                     _titlePromptText.text = sess.LastError;
                     _titlePromptText.color = Palette.UiDanger;
@@ -840,6 +873,16 @@ namespace OutbreakCommander.UI
             var bridge = CoopNetworkBridge.Instance;
             bool clientInLobby = bridge != null && bridge.IsSpawned && !bridge.IsServer;
             int current = clientInLobby ? bridge.NetDifficulty.Value : (int)DifficultySettings.Selected;
+
+            if (_fogToggleLabel != null)
+            {
+                bool fog = clientInLobby ? bridge.NetFogOfWar.Value : GameSettings.FogOfWar;
+                _fogToggleLabel.text = fog
+                    ? "<b>NEBEL DES KRIEGES: AN</b>  <size=12>– ihr seht nur, was eure Einheiten, Aufklärer und Radare sehen</size>"
+                    : "<b>NEBEL DES KRIEGES: AUS</b>  <size=12>– die ganze Karte ist sichtbar (klicken zum Einschalten)</size>";
+                _fogToggleImg.color = fog ? Palette.PlayerDark : Palette.UiPanelAlt;
+                _fogToggleLabel.color = fog ? Palette.EnergyAccent : Palette.UiTextLight;
+            }
             for (int i = 0; i < _difficultyImgs.Length; i++)
             {
                 var p = DifficultySettings.All[i];

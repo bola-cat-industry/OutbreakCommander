@@ -18,7 +18,7 @@ namespace OutbreakCommander.World
         SporenWerfer = 4,
         /// <summary>Spielbeender: Sporen-Silo, lädt eigene Sporen-Nukes (Gegenmittel: Strategische Raketenabwehr).</summary>
         SporenSilo = 5,
-        /// <summary>Spielbeender: Sporen-Kanone, schwere Säure-Artillerie mit 520 m Reichweite.</summary>
+        /// <summary>Spielbeender: Sporen-Kanone, schwere Säure-Artillerie, erreicht die ganze Karte.</summary>
         SporenKanone = 6
     }
 
@@ -29,7 +29,7 @@ namespace OutbreakCommander.World
     public class BreedStructure : MonoBehaviour
     {
         public const float GrowSeconds = 35f;
-        public const float KanoneRange = 520f;
+        public const float KanoneRange = OutbreakCommander.Units.UnitDefinitions.GameEnderRange;
 
         /// <summary>Spielbeender wachsen deutlich länger – Zeit für einen Gegenschlag.</summary>
         public static float GrowSecondsFor(BreedStructureType t) => t == BreedStructureType.SporenSilo ? 100f : (t == BreedStructureType.SporenKanone ? 120f : GrowSeconds);

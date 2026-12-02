@@ -645,7 +645,7 @@ namespace OutbreakCommander.Zombies
         public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange)
             => FindNearestZombie(origin, maxRange, WeaponTargetMask.All, null);
 
-        public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange, WeaponTargetMask mask, MapGrid grid)
+        public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange, WeaponTargetMask mask, MapGrid grid, System.Func<Vector3, bool> canTarget = null)
         {
             ZombieEntity best = null;
             float bestSqr = maxRange * maxRange;
@@ -653,6 +653,7 @@ namespace OutbreakCommander.Zombies
             {
                 var z = _zombies[i];
                 if (z.Hp <= 0f) continue;
+                if (canTarget != null && !canTarget(z.Position)) continue;
 
                 WeaponTargetMask zDomain;
                 if (z.IsAir) zDomain = WeaponTargetMask.Air;

@@ -115,7 +115,7 @@ namespace OutbreakCommander.Units
         ExpArachnoKraken,
         ExpValkyrie,
         ExpHellfire,
-        ExpArtillery,      // T4 Sonnenbrecher (550m Spielbeender-Artillerie!)
+        ExpArtillery,      // T4 Sonnenbrecher (kartenweite Spielbeender-Artillerie)
 
         // v7.1 SupCom Complete Unit List Expansion (+24 Archetypes)
         // Shared Structures
@@ -149,8 +149,8 @@ namespace OutbreakCommander.Units
         SolarAegisTower,   // Solaris T2 Bldg: Aegis-Schildturm
         HeavyAssaultBotT3,   // Helix T3 Land: Sturmbrecher (amphibischer Belagerungs-Bot)
         HeraldHoverBotT3, // Solaris T3 Land: Herold (Hover-Kampfbot)
-        ExpOrbitalLance,    // Directorate T4 Bldg: Orbital-Lanze (460m Orbitalschlag)
-        ExpHailstormArty,    // Helix T4 Bldg: Hagelsturm Schnellfeuer-Artillerie (380m)
+        ExpOrbitalLance,    // Directorate T4 Bldg: Orbital-Lanze (kartenweiter Orbitalschlag)
+        ExpHailstormArty,    // Helix T4 Bldg: Hagelsturm Schnellfeuer-Artillerie (kartenweit)
         TacticalMissileDefense // T2 Taktische Raketenabwehr (fängt Sporenraketen ab) – immer hinten anhängen
     }
 
@@ -310,7 +310,7 @@ namespace OutbreakCommander.Units
             [UnitArchetype.AntiAirTurret] = new UnitStats(
                 UnitArchetype.AntiAirTurret, "T1 Flak (AA)", 1, 0, 0f, UnitDomain.Amphibious,
                 true, false, false, false,
-                680f, 0f, 0f, 46f, 42f, 0.36f, 3.2f, 0f,
+                680f, 0f, 0f, 46f, 27f, 0.36f, 3.2f, 0f,
                 60f, 1300f, 165f, 0f, 0f, 6f, 1.5f),
 
             [UnitArchetype.TorpedoLauncher] = new UnitStats(
@@ -379,7 +379,7 @@ namespace OutbreakCommander.Units
             [UnitArchetype.LightTank] = new UnitStats(
                 UnitArchetype.LightTank, "T1 Kampfpanzer", 1, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
-                420f, 0f, 11.8f, 26f, 38f, 0.95f, 1.2f, 0f,
+                560f, 0f, 11.8f, 26f, 50f, 0.95f, 1.2f, 0f,
                 55f, 420f, 84f, 0f, 0f, 0f, 1.5f),
 
             [UnitArchetype.FlameTank] = new UnitStats(
@@ -391,13 +391,13 @@ namespace OutbreakCommander.Units
             [UnitArchetype.SiegeMech] = new UnitStats(
                 UnitArchetype.SiegeMech, "T3 Sturm-Mech", 3, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
-                1950f, 420f, 9.6f, 36f, 105f, 0.68f, 3.0f, 0f,
+                2700f, 600f, 9.6f, 36f, 175f, 0.68f, 3.0f, 0f,
                 220f, 4800f, 720f, 0f, 0f, 0f, 2.2f),
 
             [UnitArchetype.MobileArtillery] = new UnitStats(
                 UnitArchetype.MobileArtillery, "T3 Artillerie", 3, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
-                920f, 0f, 8.2f, 78f, 210f, 2.5f, 9.5f, 45f,
+                920f, 0f, 8.2f, 110f, 210f, 2.5f, 9.5f, 45f,
                 240f, 5400f, 820f, 0f, 0f, 0f, 2.1f),
 
             // Air Units
@@ -435,30 +435,30 @@ namespace OutbreakCommander.Units
             [UnitArchetype.BattleCruiser] = new UnitStats(
                 UnitArchetype.BattleCruiser, "T3 Schlachtkreuzer", 3, 0, 0f, UnitDomain.Naval,
                 false, false, false, false,
-                3600f, 900f, 10.5f, 140f, 260f, 1.8f, 8.5f, 50f,
+                5000f, 900f, 10.5f, 140f, 420f, 1.8f, 8.5f, 50f,
                 340f, 11500f, 1450f, 0f, 0f, 0f, 3.6f),
 
             // T4 Experimentals (built directly on terrain/coast by T3 Engineers or T3 ACU!)
             [UnitArchetype.ExpTitanAegis] = new UnitStats(
-                UnitArchetype.ExpTitanAegis, "EXP Purifier Colossus", 4, 0, 0f, UnitDomain.Land,
+                UnitArchetype.ExpTitanAegis, "T4 Reiniger-Titan", 4, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
                 15500f, 5000f, 7.6f, 50f, 360f, 0.70f, 7.5f, 0f,
                 680f, 95000f, 7000f, 0f, 0f, 0f, 4.2f),
 
             [UnitArchetype.ExpArachnoKraken] = new UnitStats(
-                UnitArchetype.ExpArachnoKraken, "EXP Arachno-Kraken", 4, 0, 0f, UnitDomain.Amphibious,
+                UnitArchetype.ExpArachnoKraken, "T4 Arachno-Kraken", 4, 0, 0f, UnitDomain.Amphibious,
                 false, false, false, false,
                 13500f, 3600f, 10.2f, 50f, 310f, 0.50f, 6.5f, 0f,
                 680f, 92000f, 6600f, 0f, 0f, 0f, 4.2f),
 
             [UnitArchetype.ExpValkyrie] = new UnitStats(
-                UnitArchetype.ExpValkyrie, "EXP Celestial Halo", 4, 0, 0f, UnitDomain.Air,
+                UnitArchetype.ExpValkyrie, "T4 Sternen-Halo", 4, 0, 0f, UnitDomain.Air,
                 false, false, false, false,
                 11000f, 3600f, 14.5f, 55f, 295f, 0.48f, 7.0f, 0f,
                 720f, 100000f, 7200f, 0f, 0f, 0f, 4.6f),
 
             [UnitArchetype.ExpHellfire] = new UnitStats(
-                UnitArchetype.ExpHellfire, "EXP Hellfire Sovereign", 4, 0, 0f, UnitDomain.Land,
+                UnitArchetype.ExpHellfire, "T4 Höllenfeuer", 4, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
                 10000f, 2200f, 6.0f, 140f, 680f, 2.4f, 15.0f, 220f,
                 760f, 105000f, 7600f, 0f, 0f, 0f, 4.0f),
@@ -466,7 +466,7 @@ namespace OutbreakCommander.Units
             [UnitArchetype.ExpArtillery] = new UnitStats(
                 UnitArchetype.ExpArtillery, "T4 Sonnenbrecher Arty", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
-                4800f, 0f, 0f, 550f, 1800f, 8.0f, 18.0f, 2000f,
+                4800f, 0f, 0f, GameEnderRange, 1800f, 8.0f, 18.0f, 2000f,
                 900f, 220000f, 14000f, 0f, 0f, 80f, 4.5f),
 
             // --- v7.0 SupCom Roster Extensions ---
@@ -626,7 +626,7 @@ namespace OutbreakCommander.Units
             [UnitArchetype.FlakTurretT2] = new UnitStats(
                 UnitArchetype.FlakTurretT2, "T2 Flak-Batterie", 2, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
-                980f, 0f, 0f, 68f, 62f, 0.45f, 5.5f, 0f,
+                980f, 0f, 0f, 68f, 80f, 0.45f, 5.5f, 0f,
                 55f, 1800f, 240f, 0f, 0f, 0f, 1.7f),
 
             [UnitArchetype.TorpedoDefenseT2] = new UnitStats(
@@ -756,17 +756,27 @@ namespace OutbreakCommander.Units
             [UnitArchetype.ExpOrbitalLance] = new UnitStats(
                 UnitArchetype.ExpOrbitalLance, "♦ T4 Orbital-Lanze", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
-                6200f, 2200f, 0f, 460f, 1450f, 5.2f, 12.0f, 950f,
+                6200f, 2200f, 0f, GameEnderRange, 1450f, 5.2f, 12.0f, 950f,
                 720f, 145000f, 11500f, 0f, 0f, 120f, 4.2f),
 
             [UnitArchetype.ExpHailstormArty] = new UnitStats(
                 UnitArchetype.ExpHailstormArty, "♦ T4 Hagelsturm-Arty", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
-                5400f, 1400f, 0f, 380f, 460f, 1.15f, 9.5f, 380f,
+                5400f, 1400f, 0f, GameEnderRange, 460f, 1.15f, 9.5f, 380f,
                 680f, 135000f, 11000f, 0f, 0f, 90f, 4.0f)
         };
 
         public static UnitStats Get(UnitArchetype archetype) => Table[archetype];
+
+        /// <summary>
+        /// Reichweite der Spielbeender (stationäre T4-Artillerie der Spieler und Sporen-Kanone der Breed):
+        /// die Karte ist 1000 × 1000 m, die Diagonale gut 1414 m. 1500 m erreichen von überall jeden Punkt.
+        /// </summary>
+        public const float GameEnderRange = 1500f;
+
+        /// <summary>Stationäre T4-Artillerie der Spieler: kartenweit, zielt zuerst auf Breed-Bauten und Nester.</summary>
+        public static bool IsGameEnder(UnitArchetype a) =>
+            a == UnitArchetype.ExpArtillery || a == UnitArchetype.ExpOrbitalLance || a == UnitArchetype.ExpHailstormArty;
 
         /// <summary>True for archetypes that exist in the table (guards values received over the network).</summary>
         public static bool IsKnown(UnitArchetype archetype) => Table.ContainsKey(archetype);

@@ -62,6 +62,8 @@ namespace OutbreakCommander.Networking
         public readonly NetworkVariable<int> NetOutbreakRegionIndex = new NetworkVariable<int>(4);
         /// <summary>Vom Host gewählte Karte (Index in MapLibrary). Clients bauen die Welt bei Änderung neu.</summary>
         public readonly NetworkVariable<int> NetMapIndex = new NetworkVariable<int>(0);
+        /// <summary>Nebel des Krieges, vom Host in der Lobby gewählt.</summary>
+        public readonly NetworkVariable<bool> NetFogOfWar = new NetworkVariable<bool>(false);
         public readonly NetworkVariable<float> NetMatchElapsed = new NetworkVariable<float>(0f);
         public readonly NetworkVariable<int> NetZombiesKilled = new NetworkVariable<int>(0);
         public readonly NetworkVariable<FixedString128Bytes> NetEndReason = new NetworkVariable<FixedString128Bytes>();
@@ -104,6 +106,7 @@ namespace OutbreakCommander.Networking
                 NetMatchPhase.Value = 0;
                 NetDifficulty.Value = (int)DifficultySettings.Selected;
                 NetMapIndex.Value = MapLibrary.CurrentIndex;
+                NetFogOfWar.Value = GameSettings.FogOfWar;
                 LobbySlots.Clear();
                 AddSlotForClient(NetworkManager.Singleton.LocalClientId, (byte)FactionDefinitions.SelectedFaction, isHost: true);
 

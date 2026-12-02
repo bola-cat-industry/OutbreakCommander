@@ -204,7 +204,7 @@ namespace OutbreakCommander.Gameplay
                 SpawnBreedStructure(_nextBreedId++, type, pos, startComplete: false);
                 if (BreedStructure.IsGameEnder(type))
                 {
-                    string what = type == BreedStructureType.SporenSilo ? "ein SPOREN-SILO (eigene Nukes)" : $"eine SPOREN-KANONE ({BreedStructure.KanoneRange:0} m Reichweite)";
+                    string what = type == BreedStructureType.SporenSilo ? "ein SPOREN-SILO (eigene Nukes)" : "eine SPOREN-KANONE (erreicht die ganze Karte)";
                     BannerToAll($"SPIELBEENDER! Die Breed baut {what} — zerstört es in {BreedStructure.GrowSecondsFor(type):0} s!", Palette.UiDanger);
                     PlayVoiceToAll("game_ender");
                 }
@@ -244,7 +244,8 @@ namespace OutbreakCommander.Gameplay
         }
 
         /// <summary>Für Spieler-Einheiten: nächstes Breed-Gebäude in Reichweite.</summary>
-        public BreedStructure FindNearestBreedStructure(Vector3 pos, float range)
+        /// <param name="onlyKnown">Mit Nebel des Krieges: nur Bauten, die man schon gesehen hat.</param>
+        public BreedStructure FindNearestBreedStructure(Vector3 pos, float range, bool onlyKnown = false, bool onlyGameEnders = false)
         {
             BreedStructure best = null;
             float bestSqr = range * range;
@@ -252,6 +253,8 @@ namespace OutbreakCommander.Gameplay
             {
                 var s = BreedStructures[i];
                 if (s == null || !s.IsAlive) continue;
+                if (onlyKnown && !FogOfWar.IsKnown(s)) continue;
+                if (onlyGameEnders && !BreedStructure.IsGameEnder(s.Type)) continue;
                 float d = (s.transform.position - pos).sqrMagnitude - s.Radius * s.Radius;
                 if (d < bestSqr) { bestSqr = d; best = s; }
             }
