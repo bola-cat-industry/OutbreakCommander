@@ -223,7 +223,7 @@ namespace OutbreakCommander.UI
                 {
                     var sigExp = sim.LocalFaction.SignatureExperimental;
                     AddBuildCard($"♦ {sim.LocalFaction.ExperimentalName}", "Fraktions-T4", sigExp, Palette.PlayerDark, sim.LocalFaction.AccentColor, 4);
-                    AddBuildCard("T4 HELLFIRE", "115m · 3.8kM", UnitArchetype.ExpHellfire, Palette.PlayerDark, Palette.AlloyAccent, 4);
+                    AddBuildCard("T4 HELLFIRE", "140m · 7.6kM", UnitArchetype.ExpHellfire, Palette.PlayerDark, Palette.AlloyAccent, 4);
                     AddBuildCard("T4 SONNENBR.", "KARTENWEIT · 14kM", UnitArchetype.ExpArtillery, Palette.PlayerDark, Palette.UiDanger, 4);
                     if (sim.LocalFaction.Id == FactionId.Directorate)
                         AddBuildCard("♦ ORBITAL-LANZE", "Laser kartenweit · 11.5kM", UnitArchetype.ExpOrbitalLance, Palette.EnergyAccent, Palette.ShadowDeep, 4);
@@ -318,7 +318,7 @@ namespace OutbreakCommander.UI
                         AddProdCard("T3 RAIL-SNIPER", "74m Präzis. · 780M", UnitArchetype.SniperBotT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
                         AddProdCard("T3 MOBILER SAM", "Luft 84m · 420M", UnitArchetype.MobileSamT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
                         if (sim.LocalFaction.Id == FactionId.Directorate)
-                            AddProdCard("♦ BELAGER.-KOLOSS", "900S · 980M", UnitArchetype.ColossusTankT3, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
+                            AddProdCard("♦ BELAGER.-KOLOSS", "900S · 840M", UnitArchetype.ColossusTankT3, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
                         else if (sim.LocalFaction.Id == FactionId.Helix)
                             AddProdCard("♦ STURMBRECHER", "Amphib. 3.4kHP · 740M", UnitArchetype.HeavyAssaultBotT3, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
                         else if (sim.LocalFaction.Id == FactionId.Solaris)
@@ -360,16 +360,16 @@ namespace OutbreakCommander.UI
                     else if (_activeTechTab == 2)
                     {
                         AddProdCard("T2 TECHNIKER", "Amphib. · 130M", UnitArchetype.EngineerT2, Palette.PlayerDark, Palette.AlloyAccent, 2);
-                        AddProdCard("T2 ZERSTÖRER", "68m Dual · 580M", UnitArchetype.DestroyerT2, Palette.PlayerDark, Palette.BuildingGlass, 2);
-                        AddProdCard("T2 AA-KREUZER", "Luft 66m · 620M", UnitArchetype.CruiserT2, Palette.PlayerDark, Palette.EnergyAccent, 2);
+                        AddProdCard("T2 ZERSTÖRER", "82m Dual · 580M", UnitArchetype.DestroyerT2, Palette.PlayerDark, Palette.BuildingGlass, 2);
+                        AddProdCard("T2 AA-KREUZER", "Luft 85m · 620M", UnitArchetype.CruiserT2, Palette.PlayerDark, Palette.EnergyAccent, 2);
                         AddProdCard("T2 SCHILD-BOOT", "24m Kuppel · 420M", UnitArchetype.ShieldBoatT2, Palette.PlayerDark, Palette.SelectionRing, 2);
                         AddProdCard("T2 FREGATTE", "480M · 3.6kE", UnitArchetype.MissileFrigate, Palette.PlayerDark, Palette.SelectionRing, 2);
                     }
                     else if (_activeTechTab == 3)
                     {
                         AddProdCard("T3 TECHNIKER", "Amphib. · 310M", UnitArchetype.EngineerT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
-                        AddProdCard("T3 SCHLACHTSCH.", "110m 460D · 2.2kM", UnitArchetype.BattleshipT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
-                        AddProdCard("T3 RAKETEN-UB", "130m 410D · 1.85kM", UnitArchetype.MissileSubT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
+                        AddProdCard("T3 SCHLACHTSCH.", "175m 600D · 2.6kM", UnitArchetype.BattleshipT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                        AddProdCard("T3 RAKETEN-UB", "190m 410D · 1.85kM", UnitArchetype.MissileSubT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
                         AddProdCard("T3 KREUZER", "1450M · 11.5kE", UnitArchetype.BattleCruiser, Palette.PlayerDark, Palette.EnergyAccent, 3);
                     }
                 }

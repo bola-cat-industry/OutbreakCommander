@@ -56,7 +56,7 @@ namespace OutbreakCommander.World
             icon.transform.SetParent(transform, false);
             icon.transform.localPosition = new Vector3(0f, 6.5f, 0f);
             icon.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
-            icon.transform.localScale = new Vector3(4.2f, 0.35f, 4.2f);
+            icon.transform.localScale = new Vector3(2.4f, 0.3f, 2.4f); // dezent: wichtig, aber nicht das Wichtigste auf der Karte
             icon.GetComponent<Renderer>().sharedMaterial = MaterialLibrary.GetUnlit("AlloyNodeIcon", Palette.AlloyAccent);
             _strategicIcon = icon.transform;
 

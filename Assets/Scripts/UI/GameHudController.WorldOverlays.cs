@@ -132,13 +132,21 @@ namespace OutbreakCommander.UI
                 {
                     var u = sim.Units[i];
                     if (u == null || !u.IsAlive || !u.IsVisibleToLocalPlayer) continue;
-                    int tier = u.Archetype == UnitArchetype.Commander ? u.AcuEngineeringTier : u.UpgradeTier;
-                    float baseSize = (u.Archetype == UnitArchetype.Commander || u.Stats.IsExperimental) ? 32f : (u.Stats.IsBuilding ? 24f : 23f);
+                    // Tech-Stufe: Grundstufe der Einheit, bei aufgerüsteten Gebäuden die Upgrade-Stufe
+                    int tier = u.Archetype == UnitArchetype.Commander ? u.AcuEngineeringTier : Mathf.Max(u.Stats.TechTier, u.UpgradeTier);
+                    // Nebensachen (Speicher, Mauern) aus der Draufsicht klein bzw. gar nicht
+                    bool minor = u.Archetype == UnitArchetype.MassStorage || u.Archetype == UnitArchetype.EnergyStorage;
+                    if (u.Archetype == UnitArchetype.WallSegment && iconMode) continue;
+                    // Größe nach Tech-Stufe, damit T1 … T4 sofort zu unterscheiden sind
+                    float tierScale = tier >= 4 ? 1.45f : (tier == 3 ? 1.2f : (tier == 2 ? 1.0f : 0.82f));
+                    float baseSize = u.Archetype == UnitArchetype.Commander ? 34f : 24f * tierScale;
+                    if (minor) baseSize = 11f;
                     Color tint = u.IsSelected ? Palette.SelectionRing
                         : (u.Archetype == UnitArchetype.AlloyExtractor || u.Archetype == UnitArchetype.MassStorage || u.IsMassFabricator ? Palette.CivilianAccent
                         : (u.IsPowerGenerator || u.Archetype == UnitArchetype.EnergyStorage ? Palette.EnergyAccent
                         : (u.IsNukeSilo ? Palette.UiDanger
                         : (UnitActor.ShowTeamColors ? Palette.TeamColor(u.PlayerId) : sim.GetPlayerFaction(u.PlayerId).PrimaryColor))));
+                    if (minor && !u.IsSelected) tint.a *= 0.55f;
                     PlaceIcon(u.transform.position + Vector3.up * (heightLift + (u.Stats.IsAir ? 6f : 0f)), StrategicIconAtlas.GetUnitIcon(u.Archetype, tier), tint, baseSize * iconMult);
                 }
 
@@ -146,7 +154,7 @@ namespace OutbreakCommander.UI
                 for (int i = 0; i < sim.Hives.Count; i++)
                 {
                     var h = sim.Hives[i];
-                    if (h != null && h.IsAlive)
+                    if (h != null && h.IsAlive && FogOfWar.IsKnown(h))
                         PlaceIcon(h.transform.position + Vector3.up * 4.5f, StrategicIconAtlas.GetHiveIcon(), Palette.HiveCore, (h.IsPrimary ? 34f : 26f) * iconMult);
                 }
 
@@ -154,7 +162,7 @@ namespace OutbreakCommander.UI
                 for (int i = 0; i < sim.BreedStructures.Count; i++)
                 {
                     var bs = sim.BreedStructures[i];
-                    if (bs != null && bs.IsAlive)
+                    if (bs != null && bs.IsAlive && FogOfWar.IsKnown(bs))
                         PlaceIcon(bs.transform.position + Vector3.up * 4f, StrategicIconAtlas.GetHiveIcon(), bs.IsActive ? Palette.ZombieMutant : Palette.UiWarning, 20f * iconMult);
                 }
 
@@ -165,7 +173,7 @@ namespace OutbreakCommander.UI
                     for (int i = 0; i < zombies.Count; i++)
                     {
                         var z = zombies[i];
-                        if (z.Hp <= 0f) continue;
+                        if (z.Hp <= 0f || !FogOfWar.IsVisible(z.Position)) continue;
                         float size = z.Kind == ZombieKind.Behemoth ? 28f : (z.Kind == ZombieKind.Brute || z.Kind == ZombieKind.Flyer ? 21f : 16f);
                         Color zc = z.Kind == ZombieKind.Flyer ? Palette.ZombieMutant : Palette.HiveCore;
                         PlaceIcon(z.Position + Vector3.up * heightLift, StrategicIconAtlas.GetZombieIcon(z.Kind), zc, size * iconMult);
