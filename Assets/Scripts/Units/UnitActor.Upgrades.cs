@@ -12,6 +12,18 @@ namespace OutbreakCommander.Units
     /// <summary>Bau-Fortschritt sowie Tech-Upgrades von Gebäuden und ACU.</summary>
     public partial class UnitActor
     {
+        /// <summary>Name mit aktueller Tech-Stufe: eine auf T3 aufgerüstete „T1 Punkt-Abwehr“ heißt „T3 Punkt-Abwehr“.</summary>
+        public string TieredName
+        {
+            get
+            {
+                string n = Stats.DisplayName;
+                if (UpgradeTier > Stats.TechTier && n.StartsWith($"T{Stats.TechTier} "))
+                    return $"T{UpgradeTier} " + n.Substring(3);
+                return n;
+            }
+        }
+
         public bool CanUpgradeTier()
         {
             if (!IsConstructed || IsUpgrading || UpgradeTier >= 3) return false;
@@ -144,6 +156,7 @@ namespace OutbreakCommander.Units
                     UpgradeTier++;
                     MaxHp *= 1.5f;
                     CurrentHp = MaxHp;
+                    ContinueAutoUpgrade();
                     if (Archetype == UnitArchetype.ShieldGenerator && UpgradeTier >= 3)
                     {
                         MaxShield = 5500f * Faction.ShieldMultiplier;
@@ -192,7 +205,16 @@ namespace OutbreakCommander.Units
                 UpdateBuildScale();
                 SynthAudioManager.Instance?.PlayBuildComplete();
                 CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 1.5f, Faction.AccentColor, 14, 7f, 0.8f);
+                ContinueAutoUpgrade();
             }
+        }
+
+        /// <summary>Gewünschte Endstufe (z. B. „T3 Masse-Extraktor“ direkt gebaut). 0 = keine.</summary>
+        public int AutoUpgradeToTier { get; set; }
+
+        private void ContinueAutoUpgrade()
+        {
+            if (AutoUpgradeToTier > UpgradeTier && !IsUpgrading) StartStructureTierUpgrade();
         }
     }
 }

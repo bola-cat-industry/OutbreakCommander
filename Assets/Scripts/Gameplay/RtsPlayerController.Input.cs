@@ -137,6 +137,9 @@ namespace OutbreakCommander.Gameplay
 
                 if (SelectedUnits.Count > 0)
                 {
+                    // Rechtsklick auf Feind = gezielter Angriff
+                    if (TryRightClickAttack(screenPos))
+                        return;
                     if (GetHighestSelectedBuilderTier() > 0 && TryRightClickContextOrder(screenPos, queueHeld))
                         return;
 
@@ -315,6 +318,7 @@ namespace OutbreakCommander.Gameplay
                         var cam = Camera.main;
                         if (cam != null && Physics.Raycast(cam.ScreenPointToRay(screenPos), out var recHit, 2400f))
                             _reclaimClickedProp = recHit.collider.GetComponentInParent<ReclaimableProp>();
+                        if (_reclaimClickedProp == null) _reclaimClickedProp = PickPropAt(screenPos);
                     }
                     return;
                 }
@@ -325,6 +329,22 @@ namespace OutbreakCommander.Gameplay
                     {
                         var sim = MatchSimulation.Instance;
                         Vector3 snappedPos = sim != null ? sim.ComputeSnappedBuildPosition(PendingBuildArchetype.Value, rawBuildPos) : rawBuildPos;
+
+                        // Geplantes Gebäude wird verschoben (Shift + Klick darauf): neue Stelle setzen, fertig
+                        if (_movingBlueprint != null)
+                        {
+                            if (_movingBlueprint.IsAlive && _movingBlueprint.IsPlanned)
+                                sim?.SubmitLocalCommand(new GameCommand
+                                {
+                                    PlayerId = MatchSimulation.LocalPlayerId,
+                                    Type = CommandType.MoveBlueprint,
+                                    TargetIds = new[] { _movingBlueprint.UnitId },
+                                    WorldPosition = snappedPos
+                                });
+                            CancelModes();
+                            return;
+                        }
+
                         var stats = UnitDefinitions.Get(PendingBuildArchetype.Value);
                         if (!stats.RequiresAlloyDeposit && !stats.RequiresCoastWater)
                         {
@@ -339,6 +359,21 @@ namespace OutbreakCommander.Gameplay
                         }
                     }
                     return;
+                }
+
+                // Shift + Klick auf einen eigenen, noch nicht begonnenen Bauplan: aufnehmen und verschieben
+                if (IsShiftHeld)
+                {
+                    var plan = PickUnitAt(screenPos, ownOnly: true);
+                    if (plan != null && plan.IsPlanned)
+                    {
+                        CancelModes();
+                        PendingBuildArchetype = plan.Archetype;
+                        _movingBlueprint = plan;
+                        GameHudController.Instance?.ShowNotice("Bauplan verschieben: neue Stelle anklicken (Rechtsklick bricht ab).", Palette.CivilianAccent);
+                        SynthAudioManager.Instance?.PlayUiClick();
+                        return;
+                    }
                 }
 
                 IsBoxSelecting = true;
@@ -412,7 +447,8 @@ namespace OutbreakCommander.Gameplay
                 Type = CommandType.BuildStructure,
                 TargetIds = GetSelectedIds(),
                 WorldPosition = buildPos,
-                ParamInt = (int)arch,
+                // Untere 16 Bit: Gebäudetyp, darüber die gewünschte Endstufe (direkt T2/T3-Masse-Extraktor)
+                ParamInt = (int)arch | (Mathf.Clamp(PendingBuildTier, 0, 3) << 16),
                 QueueShift = queueChain
             });
         }
@@ -474,6 +510,7 @@ namespace OutbreakCommander.Gameplay
             }
 
             var prop = rayHit ? hit.collider.GetComponentInParent<ReclaimableProp>() : null;
+            if (prop == null) prop = PickPropAt(screenPos);
             if (prop != null && !prop.IsDepleted)
             {
                 MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand

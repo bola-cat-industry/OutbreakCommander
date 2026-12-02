@@ -36,7 +36,9 @@ namespace OutbreakCommander.Core
         LaunchTactical,
         ShareResources,
         GiveUnits,
-        CancelAllBuildOrders
+        CancelAllBuildOrders,
+        MoveBlueprint,   // geplantes, noch nicht begonnenes Gebäude verschieben (Shift + Klick)
+        AttackTarget     // gezielter Angriffsbefehl auf Zombie/Nest/Breed-Bau (ParamInt = Ziel, siehe AttackTargetKind)
     }
 
     public enum AcuUpgradeType

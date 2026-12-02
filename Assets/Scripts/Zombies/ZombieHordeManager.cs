@@ -16,7 +16,8 @@ namespace OutbreakCommander.Zombies
         Runner,
         Brute,
         Flyer,
-        Behemoth
+        Behemoth,
+        Kraken      // Seezombie: schwimmt nur im Wasser und greift Küsten und Flotten an
     }
 
     public sealed class ZombieEntity
@@ -68,6 +69,7 @@ namespace OutbreakCommander.Zombies
         private float _cityNestTimer = 30f;
         private float _danceTimer = 20f;
         private float _meteorTimer = 65f;
+        private float _navyTimer = 75f;
 
         public IReadOnlyList<ZombieEntity> ActiveZombies => _zombies;
         public int ActiveCount => _zombies.Count;
@@ -103,6 +105,7 @@ namespace OutbreakCommander.Zombies
                 ZombieKind.Brute => 210f,
                 ZombieKind.Flyer => 86f,
                 ZombieKind.Behemoth => 1100f,
+                ZombieKind.Kraken => 320f,
                 _ => 68f
             };
             float baseSpeed = kind switch
@@ -111,6 +114,7 @@ namespace OutbreakCommander.Zombies
                 ZombieKind.Brute => 4.2f,
                 ZombieKind.Flyer => 9.6f,
                 ZombieKind.Behemoth => 3.8f,
+                ZombieKind.Kraken => 7.4f,
                 _ => 5.1f
             };
             float baseDmg = kind switch
@@ -119,13 +123,15 @@ namespace OutbreakCommander.Zombies
                 ZombieKind.Brute => 26f,
                 ZombieKind.Flyer => 18f,
                 ZombieKind.Behemoth => 72f,
+                ZombieKind.Kraken => 30f,
                 _ => 9f
             };
 
             bool isAir = kind == ZombieKind.Flyer;
             bool hasAcid = evo != null && evo.Has(EvolutionId.AcidSpitters);
-            float range = hasAcid && kind != ZombieKind.Runner ? 17f : (kind == ZombieKind.Behemoth ? 6.0f : 2.9f);
-            float radius = kind == ZombieKind.Behemoth ? 2.6f : (kind == ZombieKind.Brute ? 1.4f : 0.9f);
+            float range = kind == ZombieKind.Kraken ? 10f // Tentakel reichen vom Wasser an die Küste
+                : hasAcid && kind != ZombieKind.Runner ? 17f : (kind == ZombieKind.Behemoth ? 6.0f : 2.9f);
+            float radius = RadiusFor(kind);
 
             var root = BuildZombieVisual(kind, pos, out var icon);
 
@@ -269,7 +275,7 @@ namespace OutbreakCommander.Zombies
                         MaxHp = 100f,
                         Hp = Mathf.Max(1f, hpRatios[i] / 255f * 100f),
                         IsAir = kind == ZombieKind.Flyer,
-                        Radius = kind == ZombieKind.Behemoth ? 2.6f : (kind == ZombieKind.Brute ? 1.4f : 0.9f),
+                        Radius = RadiusFor(kind),
                         BobPhase = Random.Range(0f, Mathf.PI * 2f)
                     };
                     _zombies.Add(found);
@@ -362,6 +368,17 @@ namespace OutbreakCommander.Zombies
                 {
                     _meteorTimer = 48f;
                     LaunchSporeMeteor(districts, evo);
+                }
+            }
+
+            // Seezombies: ab Minute 4 tauchen regelmäßig Kraken vor den Küsten bei Spielerbasen auf
+            if (!inGrace && elapsed - BuildupGraceSeconds > 240f)
+            {
+                _navyTimer -= dt * DifficultySettings.Current.SpawnRate * ThreatSpawnMultiplier;
+                if (_navyTimer <= 0f)
+                {
+                    _navyTimer = Mathf.Clamp(70f - (elapsed - BuildupGraceSeconds) * 0.02f, 32f, 70f);
+                    SpawnNavyPack(grid, playerUnits, evo);
                 }
             }
 
@@ -470,7 +487,11 @@ namespace OutbreakCommander.Zombies
                     }
                 }
 
-                if (!attacked)
+                if (!attacked && z.Kind == ZombieKind.Kraken)
+                {
+                    MoveKraken(z, dt, grid, playerUnits);
+                }
+                else if (!attacked)
                 {
                     Vector3 moveDir;
                     if (z.IsAir)
@@ -508,7 +529,12 @@ namespace OutbreakCommander.Zombies
                     else if (grid.IsWalkableGround(nextPos, amphibious))
                     {
                         float zr = Mathf.Max(0.5f, z.Radius);
-                        if (!ObstacleMap.Blocks(z.Position, nextPos, zr, out var blocker))
+                        var simC = MatchSimulation.Instance;
+                        if (simC != null && simC.IsBlockedByGroundUnit(z.Position, nextPos, zr))
+                        {
+                            // Eine Einheit steht im Weg: nicht hindurchlaufen (angegriffen wird über die Zielsuche)
+                        }
+                        else if (!ObstacleMap.Blocks(z.Position, nextPos, zr, out var blocker))
                         {
                             z.Position = nextPos;
                             z.BlockedTime = 0f;
@@ -551,8 +577,70 @@ namespace OutbreakCommander.Zombies
                 z.BobPhase += dt * (z.Kind == ZombieKind.Runner ? 12f : 6.5f);
                 float groundY = grid.SampleSurfaceY(z.Position, false);
                 float yPos = z.IsAir ? (groundY + 7.5f + Mathf.Sin(z.BobPhase * 0.7f) * 0.45f)
+                    : z.Kind == ZombieKind.Kraken ? grid.WaterLevel - 0.9f + Mathf.Sin(z.BobPhase * 0.5f) * 0.25f
                     : (grid.GetTerrainAt(z.Position) == CellTerrain.Ocean ? grid.WaterLevel - 0.35f : groundY + Mathf.Abs(Mathf.Sin(z.BobPhase)) * 0.22f);
                 z.Root.position = new Vector3(z.Position.x, yPos, z.Position.z);
+            }
+
+            SeparateZombies(dt, grid, amphibious);
+        }
+
+        private readonly Dictionary<long, List<ZombieEntity>> _zBuckets = new Dictionary<long, List<ZombieEntity>>(512);
+        private readonly Stack<List<ZombieEntity>> _zPool = new Stack<List<ZombieEntity>>();
+
+        /// <summary>Bodenzombies stehen nicht ineinander: sanft auseinanderschieben (Raster 4 m).</summary>
+        private void SeparateZombies(float dt, MapGrid grid, bool amphibious)
+        {
+            const float cell = 4f;
+            foreach (var kv in _zBuckets) { kv.Value.Clear(); _zPool.Push(kv.Value); }
+            _zBuckets.Clear();
+            for (int i = 0; i < _zombies.Count; i++)
+            {
+                var z = _zombies[i];
+                if (z.Hp <= 0f || z.IsAir) continue;
+                long key = ((long)Mathf.FloorToInt(z.Position.x / cell) << 32) ^ (uint)Mathf.FloorToInt(z.Position.z / cell);
+                if (!_zBuckets.TryGetValue(key, out var list))
+                {
+                    list = _zPool.Count > 0 ? _zPool.Pop() : new List<ZombieEntity>(8);
+                    _zBuckets[key] = list;
+                }
+                list.Add(z);
+            }
+
+            float maxPush = 4f * dt;
+            foreach (var kv in _zBuckets)
+            {
+                var list = kv.Value;
+                int cx = (int)(kv.Key >> 32), cz = (int)(uint)kv.Key;
+                for (int a = 0; a < list.Count; a++)
+                {
+                    var za = list[a];
+                    Vector3 push = Vector3.zero;
+                    int checkedCount = 0;
+                    for (int dz = -1; dz <= 1 && checkedCount < 24; dz++)
+                        for (int dx = -1; dx <= 1 && checkedCount < 24; dx++)
+                        {
+                            if (!_zBuckets.TryGetValue(((long)(cx + dx) << 32) ^ (uint)(cz + dz), out var other)) continue;
+                            for (int b = 0; b < other.Count && checkedCount < 24; b++)
+                            {
+                                var zb = other[b];
+                                if (zb == za) continue;
+                                checkedCount++; // bei dichten Haufen nicht alles mit allem vergleichen
+                                Vector3 d = za.Position - zb.Position;
+                                d.y = 0f;
+                                float min = (za.Radius + zb.Radius) * 0.8f;
+                                float sq = d.sqrMagnitude;
+                                if (sq >= min * min) continue;
+                                float dist = Mathf.Sqrt(sq);
+                                Vector3 n = dist > 0.01f ? d / dist : (za.ZombieId < zb.ZombieId ? Vector3.left : Vector3.right);
+                                push += n * ((min - dist) * 0.5f);
+                            }
+                        }
+                    if (push.sqrMagnitude < 0.0001f) continue;
+                    Vector3 np = za.Position + Vector3.ClampMagnitude(push, maxPush);
+                    if (grid.IsWalkableGround(np, amphibious) && !ObstacleMap.Blocks(za.Position, np, Mathf.Max(0.5f, za.Radius), out _))
+                        za.Position = np;
+                }
             }
         }
 
@@ -588,7 +676,7 @@ namespace OutbreakCommander.Zombies
                 dropPos + Vector3.up,
                 Palette.ZombieMutant, 0.9f, 0.45f);
             CombatVfxManager.Instance?.SpawnBridgeExplosion(dropPos);
-            SynthAudioManager.Instance?.PlayExplosion(0.75f);
+            SynthAudioManager.Instance?.PlayExplosion(0.75f, dropPos);
 
             for (int k = 0; k < 4; k++)
             {
@@ -684,6 +772,22 @@ namespace OutbreakCommander.Zombies
         public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange)
             => FindNearestZombie(origin, maxRange, WeaponTargetMask.All, null);
 
+        public ZombieEntity FindZombieById(int id)
+        {
+            for (int i = 0; i < _zombies.Count; i++)
+                if (_zombies[i].ZombieId == id) return _zombies[i];
+            return null;
+        }
+
+        /// <summary>Kann eine Waffe mit dieser Maske den Zombie treffen (Luft / Wasser / Boden)?</summary>
+        public static bool MaskHits(ZombieEntity z, WeaponTargetMask mask, MapGrid grid)
+        {
+            WeaponTargetMask d = z.IsAir ? WeaponTargetMask.Air
+                : z.Kind == ZombieKind.Kraken ? WeaponTargetMask.GroundAndWater
+                : (grid != null && grid.GetTerrainAt(z.Position) == CellTerrain.Ocean ? WeaponTargetMask.Water : WeaponTargetMask.Ground);
+            return (mask & d) != 0;
+        }
+
         public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange, WeaponTargetMask mask, MapGrid grid, System.Func<Vector3, bool> canTarget = null)
         {
             ZombieEntity best = null;
@@ -696,6 +800,7 @@ namespace OutbreakCommander.Zombies
 
                 WeaponTargetMask zDomain;
                 if (z.IsAir) zDomain = WeaponTargetMask.Air;
+                else if (z.Kind == ZombieKind.Kraken) zDomain = WeaponTargetMask.GroundAndWater; // taucht auf: auch Küstengeschütze treffen
                 else if (grid != null && grid.GetTerrainAt(z.Position) == CellTerrain.Ocean) zDomain = WeaponTargetMask.Water;
                 else zDomain = WeaponTargetMask.Ground;
 
@@ -723,11 +828,74 @@ namespace OutbreakCommander.Zombies
             }
         }
 
+        /// <summary>Kraken schwimmt zur nächsten Spielereinheit, betritt aber nie Land.</summary>
+        private void MoveKraken(ZombieEntity z, float dt, MapGrid grid, IReadOnlyList<UnitActor> playerUnits)
+        {
+            UnitActor target = FindNearestUnit(z.Position, playerUnits, 200f);
+            Vector3 goal = target != null ? target.transform.position : z.Position + new Vector3(Mathf.Sin(z.BobPhase * 0.05f), 0f, Mathf.Cos(z.BobPhase * 0.05f)) * 10f;
+            Vector3 dir = goal - z.Position;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) return;
+            dir.Normalize();
+            float step = z.Speed * dt;
+            float side = (z.ZombieId & 1) == 0 ? 1f : -1f;
+            for (int a = 0; a < 7; a++)
+            {
+                float ang = a == 0 ? 0f : (a + 1) / 2 * 40f * ((a & 1) == 1 ? side : -side);
+                Vector3 d = Quaternion.Euler(0f, ang, 0f) * dir;
+                Vector3 np = z.Position + d * step;
+                if (!grid.IsNavigableWater(np)) continue;
+                z.Position = np;
+                if (z.Root != null) z.Root.rotation = Quaternion.Slerp(z.Root.rotation, Quaternion.LookRotation(d, Vector3.up), Mathf.Clamp01(dt * 5f));
+                return;
+            }
+        }
+
+        /// <summary>Ein Rudel Kraken im Küstenwasser 60–120 m vor einem zufälligen Spielergebäude.</summary>
+        private void SpawnNavyPack(MapGrid grid, IReadOnlyList<UnitActor> playerUnits, ZombieEvolutionManager evo)
+        {
+            if (grid == null || playerUnits == null || playerUnits.Count == 0) return;
+            UnitActor anchor = null;
+            for (int tries = 0; tries < 12 && anchor == null; tries++)
+            {
+                var u = playerUnits[Random.Range(0, playerUnits.Count)];
+                if (u != null && u.IsAlive && u.PlayerId >= 0 && u.Stats.IsBuilding) anchor = u;
+            }
+            if (anchor == null) return;
+            for (int tries = 0; tries < 40; tries++)
+            {
+                float ang = Random.Range(0f, Mathf.PI * 2f);
+                float dist = Random.Range(60f, 120f);
+                Vector3 p = anchor.transform.position + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist);
+                if (!grid.IsNavigableWater(p) || !grid.IsCoastalWater(p, 40f)) continue;
+                int count = 1 + ThreatLevel / 3;
+                for (int k = 0; k < count; k++)
+                {
+                    Vector3 jp = p + new Vector3(Random.Range(-6f, 6f), 0f, Random.Range(-6f, 6f));
+                    jp.y = grid.WaterLevel - 0.9f; // Clients setzen die Figur auf diese Höhe
+                    if (grid.IsNavigableWater(jp)) SpawnZombie(ZombieKind.Kraken, jp, evo);
+                }
+                return;
+            }
+        }
+
+        private static float RadiusFor(ZombieKind kind) => kind switch
+        {
+            ZombieKind.Behemoth => 2.6f,
+            ZombieKind.Kraken => 1.8f,
+            ZombieKind.Brute => 1.4f,
+            _ => 0.9f
+        };
+
         private static ZombieKind PickSpawnKind(ZombieEvolutionManager evo, float elapsed)
         {
             float r = Random.value;
-            if (evo != null && evo.Has(EvolutionId.ApexBehemoths) && r < 0.08f) return ZombieKind.Behemoth;
-            if (evo != null && evo.Has(EvolutionId.WingedFlyers) && r < 0.24f) return ZombieKind.Flyer;
+            float behemoth = evo != null && evo.Has(EvolutionId.ApexBehemoths) ? 0.08f : 0f;
+            if (r < behemoth) return ZombieKind.Behemoth;
+            // Flieger gibt es jetzt auch ohne Evolution: ab Minute 2,5 langsam steigend bis 18 %, mit „Geflügelte“ 24 %
+            float air = evo != null && evo.Has(EvolutionId.WingedFlyers) ? 0.24f
+                : (elapsed > 150f ? Mathf.Min(0.18f, 0.05f + (elapsed - 150f) / 4000f) : 0f);
+            if (r < behemoth + air) return ZombieKind.Flyer;
             if (elapsed > 35f && r < 0.42f) return ZombieKind.Brute;
             if (r < 0.72f) return ZombieKind.Runner;
             return ZombieKind.Walker;
@@ -782,6 +950,7 @@ namespace OutbreakCommander.Zombies
                 ZombieKind.Brute => MaterialLibrary.GetLit("ZombieBrute", Palette.ZombieBrute, 0.22f, 0.15f),
                 ZombieKind.Flyer => MaterialLibrary.GetLit("ZombieFlyer", Palette.ZombieMutant, 0.4f, 0.1f, Palette.ZombieMutant, 1.4f),
                 ZombieKind.Behemoth => MaterialLibrary.GetLit("ZombieBehemoth", Palette.HiveCore, 0.35f, 0.2f, Palette.HiveCore, 1.5f),
+                ZombieKind.Kraken => MaterialLibrary.GetLit("ZombieKraken", Palette.Hex("#2E5C55"), 0.55f, 0.1f, Palette.ZombieMutant, 0.6f),
                 _ => MaterialLibrary.GetLit("ZombieWalker", Palette.ZombiePrimary, 0.25f, 0.1f)
             };
             var eyeMat = MaterialLibrary.GetLit("ZombieEye", Palette.ZombieMutant, 0.5f, 0f, Palette.ZombieMutant, 2.4f);
@@ -792,6 +961,7 @@ namespace OutbreakCommander.Zombies
                 ZombieKind.Brute => 1.55f,
                 ZombieKind.Flyer => 1.15f,
                 ZombieKind.Behemoth => 2.85f,
+                ZombieKind.Kraken => 1.9f,
                 _ => 1.0f
             };
 
@@ -825,6 +995,21 @@ namespace OutbreakCommander.Zombies
                 wing.transform.localPosition = new Vector3(0f, 1.2f * scale, -0.1f);
                 wing.transform.localScale = new Vector3(3.6f * scale, 0.16f, 0.9f * scale);
                 wing.GetComponent<Renderer>().sharedMaterial = bodyMat;
+            }
+            else if (kind == ZombieKind.Kraken)
+            {
+                // Tentakel rund um den Körper, ragen schräg aus dem Wasser
+                for (int t = 0; t < 6; t++)
+                {
+                    var arm = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                    Destroy(arm.GetComponent<Collider>());
+                    arm.transform.SetParent(go.transform, false);
+                    float a = t * 60f;
+                    arm.transform.localRotation = Quaternion.Euler(0f, a, 0f) * Quaternion.Euler(55f, 0f, 0f);
+                    arm.transform.localPosition = Quaternion.Euler(0f, a, 0f) * new Vector3(0f, 0.9f * scale, 0.9f * scale);
+                    arm.transform.localScale = new Vector3(0.32f * scale, 1.1f * scale, 0.32f * scale);
+                    arm.GetComponent<Renderer>().sharedMaterial = bodyMat;
+                }
             }
             else if (kind == ZombieKind.Behemoth)
             {

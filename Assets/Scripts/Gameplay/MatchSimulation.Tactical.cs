@@ -101,7 +101,7 @@ namespace OutbreakCommander.Gameplay
             });
             ProjectileVfx.Instance?.Spawn(WeaponKind.TacticalMissile, muzzle, target, flight, true);
             RecordShot(launcher.UnitId, target, WeaponKind.TacticalMissile, flight, true);
-            SynthAudioManager.Instance?.PlayShot(true);
+            SynthAudioManager.Instance?.PlayShot(true, launcher.transform.position);
         }
 
         /// <summary>Befehl: alle ausgewählten TML in Reichweite feuern je eine Rakete auf den Punkt.</summary>

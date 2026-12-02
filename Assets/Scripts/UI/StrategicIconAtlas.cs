@@ -296,6 +296,7 @@ namespace OutbreakCommander.UI
                 ZombieKind.Runner => GetOrBuild(StrategicShape.LandCircle, StrategicRole.ZombieFast, 1),
                 ZombieKind.Brute => GetOrBuild(StrategicShape.LandCircle, StrategicRole.ZombieHeavy, 2),
                 ZombieKind.Behemoth => GetOrBuild(StrategicShape.HeroDiamond, StrategicRole.ZombieHeavy, 4),
+                ZombieKind.Kraken => GetOrBuild(StrategicShape.NavalBoat, StrategicRole.ZombieHeavy, 2),
                 _ => GetOrBuild(StrategicShape.LandCircle, StrategicRole.ZombieBasic, 1)
             };
         }

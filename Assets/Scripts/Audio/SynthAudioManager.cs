@@ -119,6 +119,30 @@ namespace OutbreakCommander.Audio
             _uiSource.PlayOneShot(_buildCompleteClip, 0.65f * sfxVolume);
         }
 
+        /// <summary>
+        /// Liegt der Punkt im Kamerabild (mit etwas Rand)? Schüsse und Explosionen außerhalb hört man nicht,
+        /// sonst klingt die ganze Karte gleichzeitig.
+        /// </summary>
+        public static bool IsAudibleAt(Vector3 worldPos)
+        {
+            var cam = Camera.main;
+            if (cam == null) return true;
+            Vector3 vp = cam.WorldToViewportPoint(worldPos);
+            return vp.z > 0f && vp.x > -0.12f && vp.x < 1.12f && vp.y > -0.12f && vp.y < 1.12f;
+        }
+
+        public void PlayShot(bool heavy, Vector3 at)
+        {
+            if (!IsAudibleAt(at)) return;
+            PlayShot(heavy);
+        }
+
+        public void PlayExplosion(float intensity, Vector3 at)
+        {
+            if (!IsAudibleAt(at)) return;
+            PlayExplosion(intensity);
+        }
+
         public void PlayShot(bool heavy)
         {
             if (_sfxSource == null) return;
