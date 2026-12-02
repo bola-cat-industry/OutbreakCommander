@@ -45,6 +45,7 @@ namespace OutbreakCommander.Networking
             _pendingNames.Remove(clientId);
             _pendingFactions.Remove(clientId);
             _pendingSpots.Remove(clientId);
+            CommandValidator.Forget(clientId);
             for (int i = LobbySlots.Count - 1; i >= 0; i--)
             {
                 if (LobbySlots[i].ClientId == clientId)
@@ -70,7 +71,7 @@ namespace OutbreakCommander.Networking
             int spot = isHost ? StartLocations.Clamp(StartLocations.SelectedIndex) : FirstFreeStartSpot();
             if (_pendingSpots.TryGetValue(clientId, out var wantedSpot) && wantedSpot < StartLocations.Count && GetSlotIndexAtStartSpot(wantedSpot) < 0) spot = wantedSpot;
             if (_pendingFactions.TryGetValue(clientId, out var wantedFaction)) factionId = (byte)Mathf.Clamp(wantedFaction, 0, 2);
-            var name = new FixedString32Bytes(isHost && GameSettings.HasCustomName ? GameSettings.PlayerName : $"Commander {nextPid + 1}");
+            var name = new FixedString32Bytes(isHost && GameSettings.HasCustomName ? CommandValidator.SanitizeName(GameSettings.PlayerName) : $"Commander {nextPid + 1}");
             if (_pendingNames.TryGetValue(clientId, out var wantedName)) name = wantedName;
             _pendingSpots.Remove(clientId);
             _pendingFactions.Remove(clientId);
@@ -178,9 +179,9 @@ namespace OutbreakCommander.Networking
         private void RequestNameServerRpc(FixedString32Bytes name, RpcParams rpcParams = default)
         {
             ulong sender = rpcParams.Receive.SenderClientId;
-            string clean = name.ToString().Trim();
+            string clean = CommandValidator.SanitizeName(name.ToString());
             if (string.IsNullOrEmpty(clean)) return;
-            var fixedName = new FixedString32Bytes(clean.Length > 24 ? clean.Substring(0, 24) : clean);
+            var fixedName = new FixedString32Bytes(clean);
             for (int i = 0; i < LobbySlots.Count; i++)
             {
                 if (LobbySlots[i].ClientId != sender) continue;
