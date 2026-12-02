@@ -67,6 +67,11 @@ namespace OutbreakCommander.UI
 
         private const float PreviewSize = 560f;
 
+        // Kurzer Hinweis unten im Menü (ShowNotice auf dem Titelbildschirm)
+        private string _titleNotice;
+        private Color _titleNoticeColor;
+        private float _titleNoticeUntil;
+
         private void BuildTitleScreen(Transform root)
         {
             _titleScreen = new GameObject("TitleScreen");
@@ -774,7 +779,12 @@ namespace OutbreakCommander.UI
 
             if (_titlePromptText != null)
             {
-                if (sess != null && !string.IsNullOrEmpty(sess.LastError))
+                if (!string.IsNullOrEmpty(_titleNotice) && Time.unscaledTime < _titleNoticeUntil)
+                {
+                    _titlePromptText.text = _titleNotice;
+                    _titlePromptText.color = _titleNoticeColor;
+                }
+                else if (sess != null && !string.IsNullOrEmpty(sess.LastError))
                 {
                     _titlePromptText.text = sess.LastError;
                     _titlePromptText.color = Palette.UiDanger;

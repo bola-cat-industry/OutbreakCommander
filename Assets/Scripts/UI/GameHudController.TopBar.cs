@@ -371,6 +371,14 @@ namespace OutbreakCommander.UI
         /// <summary>Kurzer Hinweis unten (verschwindet nach 3,5 s, neuer Hinweis ersetzt den alten).</summary>
         public void ShowNotice(string message, Color accent)
         {
+            // Auf dem Titelbildschirm ist die Spiel-Oberfläche ausgeblendet: Hinweis unten im Menü zeigen
+            if (_titleScreen != null && _titleScreen.activeInHierarchy)
+            {
+                _titleNotice = message;
+                _titleNoticeColor = accent;
+                _titleNoticeUntil = Time.unscaledTime + 3.5f;
+                return;
+            }
             if (_noticePanel == null) return;
             if (_noticeRoutine != null) StopCoroutine(_noticeRoutine);
             _noticeRoutine = StartCoroutine(PlayNotice(message, accent));
