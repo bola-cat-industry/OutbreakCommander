@@ -92,11 +92,11 @@ namespace OutbreakCommander.Gameplay
             if (radar > 0f)
             {
                 // Radare brauchen Strom: pausiert oder bei Energiemangel nur normale Gebäudesicht
-                // (Effizienz aus der Spieler-Wirtschaft: die steht auch bei Koop-Gästen per Snapshot bereit)
                 var eco = MatchSimulation.Instance?.Economies;
                 int pid = Mathf.Clamp(u.PlayerId, 0, eco != null ? eco.Length - 1 : 0);
-                float eff = eco != null && eco[pid] != null ? eco[pid].Efficiency : 1f;
-                return u.IsPaused || eff < 0.45f ? BuildingVision : radar;
+                // Nur Strommangel zählt, Massemangel nicht (Speicher, Einnahmen und Verbrauch kommen per Snapshot)
+                bool noPower = eco != null && eco[pid] != null && eco[pid].IsEnergyStalled;
+                return u.IsPaused || noPower ? BuildingVision : radar;
             }
             switch (u.Archetype)
             {
