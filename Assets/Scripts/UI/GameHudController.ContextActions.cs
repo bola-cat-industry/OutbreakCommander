@@ -165,7 +165,7 @@ namespace OutbreakCommander.UI
                 AddBuildCard("MAUER T1", "1800 HP · 20M", UnitArchetype.WallSegment, Palette.UiPanel, Palette.AlloyAccent, 1);
                 AddBuildCard("FLAK (AA)", "Land/See · 165M", UnitArchetype.AntiAirTurret, Palette.UiPanel, Palette.EnergyAccent, 1);
                 AddBuildCard("TORPEDO", "Wasser · 210M", UnitArchetype.TorpedoLauncher, Palette.UiPanel, Palette.BuildingGlass, 1);
-                AddBuildCard("BIO-RADAR", "Intel · 110M", UnitArchetype.BioScanner, Palette.UiPanel, Palette.CivilianAccent, 1);
+                AddBuildCard("BIO-RADAR", "Sicht 200m · 110M", UnitArchetype.BioScanner, Palette.UiPanel, Palette.CivilianAccent, 1);
                 if (hasAcu)
                     AddSlot("OVERCH. [O]", "Plasma · 2kE", Palette.PlayerDark, Palette.EnergyAccent, () => ctrl.BeginOverchargeTargeting(), BuildCardIconAtlas.GetActionIcon("overcharge"));
             }
@@ -207,7 +207,7 @@ namespace OutbreakCommander.UI
                     AddBuildCard("T3 SCHILD", "42m Kuppel · 1.65kM", UnitArchetype.ShieldGeneratorT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
                     AddBuildCard("T3 SAM-FLAK", "95m Luft · 950M", UnitArchetype.SamLauncherT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
                     AddBuildCard("T3 SCHW. ARTY", "290m Arty · 2.6kM", UnitArchetype.HeavyArtilleryT3, Palette.PlayerDark, Palette.AlloyAccent, 3);
-                    AddBuildCard("T3 OMNI-RADAR", "+10% Turm 90m · 1.1kM", UnitArchetype.OmniRadarT3, Palette.PlayerDark, Palette.CivilianAccent, 3);
+                    AddBuildCard("T3 OMNI-RADAR", "Sicht 400m · 1.1kM", UnitArchetype.OmniRadarT3, Palette.PlayerDark, Palette.CivilianAccent, 3);
                     AddBuildCard("QUANTEN-PORTAL", "Baut SACUs · 1.9kM", UnitArchetype.SupportCommandGate, Palette.PlayerDark, Palette.SelectionRing, 3);
                     AddBuildCard("T3 NUKE-SILO", "12kM · 180kE", UnitArchetype.NukeSilo, Palette.PlayerDark, Palette.UiDanger, 3);
                     AddBuildCard("T3 ANTI-NUKE", "90m Schutz · 2.4kM", UnitArchetype.AntiNukeDefense, Palette.PlayerDark, Palette.CivilianAccent, 3);
@@ -289,7 +289,7 @@ namespace OutbreakCommander.UI
                     if (_activeTechTab == 1)
                     {
                         AddProdCard("T1 TECHNIKER", "Baut T1 · 52M", UnitArchetype.Pioneer, Palette.UiPanel, Palette.AlloyAccent, 1);
-                        AddProdCard("T1 AUFKLÄRER", "24.5 Spd · 32M", UnitArchetype.LandScoutT1, Palette.UiPanel, Palette.CivilianAccent, 1);
+                        AddProdCard("T1 AUFKLÄRER", "Sicht 110m · 32M", UnitArchetype.LandScoutT1, Palette.UiPanel, Palette.CivilianAccent, 1);
                         AddProdCard("T1 PULS-BOTS", "48M · 240E", UnitArchetype.RifleSquad, Palette.UiPanel, Palette.PlayerSecondary, 1);
                         AddProdCard("T1 KAMPFPANZER", "84M · 420E", UnitArchetype.LightTank, Palette.UiPanel, Palette.PlayerPrimary, 1);
                         AddProdCard("T1 MÖRSER-BOT", "Arty 52m · 78M", UnitArchetype.MobileArtilleryT1, Palette.UiPanel, Palette.EnergyAccent, 1);
@@ -330,7 +330,7 @@ namespace OutbreakCommander.UI
                     if (_activeTechTab == 1)
                     {
                         AddProdCard("T1 TECHNIKER", "52M · 260E", UnitArchetype.Pioneer, Palette.UiPanel, Palette.AlloyAccent, 1);
-                        AddProdCard("T1 LUFTAUFKL.", "34 Spd · 36M", UnitArchetype.AirScoutT1, Palette.UiPanel, Palette.CivilianAccent, 1);
+                        AddProdCard("T1 LUFTAUFKL.", "Sicht 150m · 36M", UnitArchetype.AirScoutT1, Palette.UiPanel, Palette.CivilianAccent, 1);
                         AddProdCard("T1 ABFANG-DR.", "70M · 650E", UnitArchetype.ScoutDrone, Palette.UiPanel, Palette.SelectionRing, 1);
                         AddProdCard("T1 TAKT.-BOMBER", "Fläche · 95M", UnitArchetype.T1Bomber, Palette.UiPanel, Palette.AlloyAccent, 1);
                     }

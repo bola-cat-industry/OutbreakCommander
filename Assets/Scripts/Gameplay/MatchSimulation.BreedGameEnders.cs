@@ -88,10 +88,10 @@ namespace OutbreakCommander.Gameplay
             s.Cooldown = Mathf.Lerp(9f, 5f, (int)DifficultySettings.Selected / 4f);
             s.AimAt(target.transform.position);
 
-            // Streuung wie echte Fernartillerie: ~2 % der Entfernung
+            // Streuung wie echte Fernartillerie: ~2 % der Entfernung, höchstens 14 m (sonst trifft sie kartenweit kaum)
             Vector3 muzzle = s.MuzzlePosition;
             float dist = Vector3.Distance(muzzle, target.transform.position);
-            Vector2 scatter = Random.insideUnitCircle * (dist * 0.02f);
+            Vector2 scatter = Random.insideUnitCircle * Mathf.Min(dist * 0.02f, 14f);
             Vector3 aim = target.transform.position + new Vector3(scatter.x, 0f, scatter.y);
             aim.y = MapGrid.SampleSurfaceY(aim, MapGrid.IsNavigableWater(aim)) + 0.5f;
             float flight = Mathf.Max(2.5f, dist / GameEnderShellSpeed);

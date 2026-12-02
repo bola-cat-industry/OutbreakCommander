@@ -358,7 +358,10 @@ namespace OutbreakCommander.Gameplay
             if (UnitDefinitions.IsGameEnder(u.Archetype))
             {
                 // Spielbeender: zuerst Breed-Bauten (Silos, Kanonen …), dann Nester, erst dann Zombies
-                structureTarget = ground ? FindNearestBreedStructure(u.transform.position, range + 4f, fog) : null;
+                structureTarget = ground
+                    ? (FindNearestBreedStructure(u.transform.position, range + 4f, fog, onlyGameEnders: true)
+                       ?? FindNearestBreedStructure(u.transform.position, range + 4f, fog))
+                    : null;
                 hiveTarget = structureTarget == null && ground ? FindNearestHive(u.transform.position, range + 6f, fog) : null;
                 zombieTarget = structureTarget == null && hiveTarget == null
                     ? HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid, visible) : null;

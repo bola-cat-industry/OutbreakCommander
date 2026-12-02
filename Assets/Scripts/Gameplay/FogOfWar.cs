@@ -86,19 +86,36 @@ namespace OutbreakCommander.Gameplay
         /// <summary>Sichtweite einer Spielereinheit in Metern.</summary>
         public static float VisionRadius(UnitActor u)
         {
+            // Baustellen sehen nur ihre direkte Umgebung (sonst deckt ein angefangenes Radar die Karte auf)
+            if (u.Stats.IsBuilding && !u.IsConstructed) return ConstructionSiteVision;
+            float radar = RadarVision(u.Archetype);
+            if (radar > 0f)
+            {
+                // Radare brauchen Strom: pausiert oder bei Energiemangel nur normale Gebäudesicht
+                // (Effizienz aus der Spieler-Wirtschaft: die steht auch bei Koop-Gästen per Snapshot bereit)
+                var eco = MatchSimulation.Instance?.Economies;
+                int pid = Mathf.Clamp(u.PlayerId, 0, eco != null ? eco.Length - 1 : 0);
+                float eff = eco != null && eco[pid] != null ? eco[pid].Efficiency : 1f;
+                return u.IsPaused || eff < 0.45f ? BuildingVision : radar;
+            }
             switch (u.Archetype)
             {
                 case UnitArchetype.Commander: return 60f;
                 case UnitArchetype.SupportCommander: return 50f;
                 case UnitArchetype.LandScoutT1: return 110f;
                 case UnitArchetype.AirScoutT1: return 150f;
-                case UnitArchetype.BioScanner: return 200f;
-                case UnitArchetype.OmniRadarT3: return 400f;
             }
-            float r = u.Stats.IsAir ? 70f : (u.Stats.IsBuilding ? 30f : 38f);
+            float r = u.Stats.IsAir ? 70f : (u.Stats.IsBuilding ? BuildingVision : 38f);
             // Wer weit schießt, sieht etwas weiter – aber Artillerie braucht trotzdem Aufklärung.
             return Mathf.Max(r, Mathf.Min(u.Stats.AttackRange + 6f, 90f));
         }
+
+        private const float BuildingVision = 30f;
+        private const float ConstructionSiteVision = 20f;
+
+        /// <summary>Sichtweite eines Radar-Gebäudes (0 = kein Radar). Auch für die Platzierungsvorschau.</summary>
+        public static float RadarVision(UnitArchetype a) =>
+            a == UnitArchetype.OmniRadarT3 ? 400f : (a == UnitArchetype.BioScanner ? 200f : 0f);
 
         // ------------------------------------------------------------------ Ablauf
 

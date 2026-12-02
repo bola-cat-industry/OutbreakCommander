@@ -245,7 +245,7 @@ namespace OutbreakCommander.Gameplay
 
         /// <summary>Für Spieler-Einheiten: nächstes Breed-Gebäude in Reichweite.</summary>
         /// <param name="onlyKnown">Mit Nebel des Krieges: nur Bauten, die man schon gesehen hat.</param>
-        public BreedStructure FindNearestBreedStructure(Vector3 pos, float range, bool onlyKnown = false)
+        public BreedStructure FindNearestBreedStructure(Vector3 pos, float range, bool onlyKnown = false, bool onlyGameEnders = false)
         {
             BreedStructure best = null;
             float bestSqr = range * range;
@@ -254,6 +254,7 @@ namespace OutbreakCommander.Gameplay
                 var s = BreedStructures[i];
                 if (s == null || !s.IsAlive) continue;
                 if (onlyKnown && !FogOfWar.IsKnown(s)) continue;
+                if (onlyGameEnders && !BreedStructure.IsGameEnder(s.Type)) continue;
                 float d = (s.transform.position - pos).sqrMagnitude - s.Radius * s.Radius;
                 if (d < bestSqr) { bestSqr = d; best = s; }
             }
