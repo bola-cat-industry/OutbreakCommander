@@ -68,3 +68,17 @@ crashlytics-build.properties
 # OS files
 .DS_Store
 Thumbs.db
+
+# Secrets and local data (never commit)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.sqlite*
+*.db
+
+# macOS
+.DS_Store
