@@ -508,7 +508,12 @@ namespace OutbreakCommander.Zombies
                     else if (grid.IsWalkableGround(nextPos, amphibious))
                     {
                         float zr = Mathf.Max(0.5f, z.Radius);
-                        if (!ObstacleMap.Blocks(z.Position, nextPos, zr, out var blocker))
+                        var simC = MatchSimulation.Instance;
+                        if (simC != null && simC.IsBlockedByGroundUnit(z.Position, nextPos, zr))
+                        {
+                            // Eine Einheit steht im Weg: nicht hindurchlaufen (angegriffen wird über die Zielsuche)
+                        }
+                        else if (!ObstacleMap.Blocks(z.Position, nextPos, zr, out var blocker))
                         {
                             z.Position = nextPos;
                             z.BlockedTime = 0f;
@@ -553,6 +558,67 @@ namespace OutbreakCommander.Zombies
                 float yPos = z.IsAir ? (groundY + 7.5f + Mathf.Sin(z.BobPhase * 0.7f) * 0.45f)
                     : (grid.GetTerrainAt(z.Position) == CellTerrain.Ocean ? grid.WaterLevel - 0.35f : groundY + Mathf.Abs(Mathf.Sin(z.BobPhase)) * 0.22f);
                 z.Root.position = new Vector3(z.Position.x, yPos, z.Position.z);
+            }
+
+            SeparateZombies(dt, grid, amphibious);
+        }
+
+        private readonly Dictionary<long, List<ZombieEntity>> _zBuckets = new Dictionary<long, List<ZombieEntity>>(512);
+        private readonly Stack<List<ZombieEntity>> _zPool = new Stack<List<ZombieEntity>>();
+
+        /// <summary>Bodenzombies stehen nicht ineinander: sanft auseinanderschieben (Raster 4 m).</summary>
+        private void SeparateZombies(float dt, MapGrid grid, bool amphibious)
+        {
+            const float cell = 4f;
+            foreach (var kv in _zBuckets) { kv.Value.Clear(); _zPool.Push(kv.Value); }
+            _zBuckets.Clear();
+            for (int i = 0; i < _zombies.Count; i++)
+            {
+                var z = _zombies[i];
+                if (z.Hp <= 0f || z.IsAir) continue;
+                long key = ((long)Mathf.FloorToInt(z.Position.x / cell) << 32) ^ (uint)Mathf.FloorToInt(z.Position.z / cell);
+                if (!_zBuckets.TryGetValue(key, out var list))
+                {
+                    list = _zPool.Count > 0 ? _zPool.Pop() : new List<ZombieEntity>(8);
+                    _zBuckets[key] = list;
+                }
+                list.Add(z);
+            }
+
+            float maxPush = 4f * dt;
+            foreach (var kv in _zBuckets)
+            {
+                var list = kv.Value;
+                int cx = (int)(kv.Key >> 32), cz = (int)(uint)kv.Key;
+                for (int a = 0; a < list.Count; a++)
+                {
+                    var za = list[a];
+                    Vector3 push = Vector3.zero;
+                    int checkedCount = 0;
+                    for (int dz = -1; dz <= 1 && checkedCount < 24; dz++)
+                        for (int dx = -1; dx <= 1 && checkedCount < 24; dx++)
+                        {
+                            if (!_zBuckets.TryGetValue(((long)(cx + dx) << 32) ^ (uint)(cz + dz), out var other)) continue;
+                            for (int b = 0; b < other.Count && checkedCount < 24; b++)
+                            {
+                                var zb = other[b];
+                                if (zb == za) continue;
+                                checkedCount++; // bei dichten Haufen nicht alles mit allem vergleichen
+                                Vector3 d = za.Position - zb.Position;
+                                d.y = 0f;
+                                float min = (za.Radius + zb.Radius) * 0.8f;
+                                float sq = d.sqrMagnitude;
+                                if (sq >= min * min) continue;
+                                float dist = Mathf.Sqrt(sq);
+                                Vector3 n = dist > 0.01f ? d / dist : (za.ZombieId < zb.ZombieId ? Vector3.left : Vector3.right);
+                                push += n * ((min - dist) * 0.5f);
+                            }
+                        }
+                    if (push.sqrMagnitude < 0.0001f) continue;
+                    Vector3 np = za.Position + Vector3.ClampMagnitude(push, maxPush);
+                    if (grid.IsWalkableGround(np, amphibious) && !ObstacleMap.Blocks(za.Position, np, Mathf.Max(0.5f, za.Radius), out _))
+                        za.Position = np;
+                }
             }
         }
 

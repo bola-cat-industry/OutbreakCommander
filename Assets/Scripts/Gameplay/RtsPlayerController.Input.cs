@@ -318,6 +318,7 @@ namespace OutbreakCommander.Gameplay
                         var cam = Camera.main;
                         if (cam != null && Physics.Raycast(cam.ScreenPointToRay(screenPos), out var recHit, 2400f))
                             _reclaimClickedProp = recHit.collider.GetComponentInParent<ReclaimableProp>();
+                        if (_reclaimClickedProp == null) _reclaimClickedProp = PickPropAt(screenPos);
                     }
                     return;
                 }
@@ -509,6 +510,7 @@ namespace OutbreakCommander.Gameplay
             }
 
             var prop = rayHit ? hit.collider.GetComponentInParent<ReclaimableProp>() : null;
+            if (prop == null) prop = PickPropAt(screenPos);
             if (prop != null && !prop.IsDepleted)
             {
                 MatchSimulation.Instance?.SubmitLocalCommand(new GameCommand

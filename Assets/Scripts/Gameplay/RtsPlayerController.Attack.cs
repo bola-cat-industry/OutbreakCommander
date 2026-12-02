@@ -60,6 +60,25 @@ namespace OutbreakCommander.Gameplay
             return kind != 0;
         }
 
+        /// <summary>Baum, Fels oder Wrack unter dem Mauszeiger (Fangzone nach Bildschirmgröße, mindestens 14 px).</summary>
+        private ReclaimableProp PickPropAt(Vector2 screenPos)
+        {
+            var cam = Camera.main;
+            var sim = MatchSimulation.Instance;
+            if (cam == null || sim == null) return null;
+            ReclaimableProp best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < sim.Reclaimables.Count; i++)
+            {
+                var p = sim.Reclaimables[i];
+                if (p == null || p.IsDepleted) continue;
+                float pick = Mathf.Max(14f, ScreenRadius(cam, p.transform.position, 1.6f) * 1.2f);
+                float d = ScreenDist(cam, p.transform.position + Vector3.up, screenPos);
+                if (d <= pick && d / pick < bestScore) { bestScore = d / pick; best = p; }
+            }
+            return best;
+        }
+
         private static float ScreenDist(Camera cam, Vector3 world, Vector2 screenPos)
         {
             Vector3 sp = cam.WorldToScreenPoint(world);

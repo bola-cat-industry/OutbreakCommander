@@ -414,9 +414,15 @@ namespace OutbreakCommander.Gameplay
             if (u.Stats.ShotEnergyCost > 0f && !eco.TrySpendInstant(u.Stats.ShotEnergyCost, 0f))
                 return;
 
-            Vector3 targetPos = zombieTarget != null ? zombieTarget.Position + Vector3.up * 1.1f
+            Vector3 targetPos = zombieTarget != null ? zombieTarget.Position + Vector3.up * (zombieTarget.IsAir ? 7.5f : 1.1f)
                 : hiveTarget != null ? hiveTarget.transform.position + Vector3.up * 3.5f
                 : structureTarget.transform.position + Vector3.up * 3f;
+            // Einschlag auf der Außenseite des Modells statt in dessen Mitte (Hitbox = Körpergröße)
+            float hitRadius = zombieTarget != null ? zombieTarget.Radius * 0.7f : hiveTarget != null ? 5f : structureTarget.Radius * 0.85f;
+            Vector3 fromShooter = targetPos - u.transform.position;
+            fromShooter.y = 0f;
+            if (fromShooter.sqrMagnitude > hitRadius * hitRadius * 4f)
+                targetPos -= fromShooter.normalized * hitRadius;
             u.AimAndRecordFire(targetPos);
 
             // Geschoss mit Flugzeit und Trefferchance (Schaden beim Einschlag, siehe MatchSimulation.Projectiles)
