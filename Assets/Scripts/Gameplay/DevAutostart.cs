@@ -35,6 +35,7 @@ namespace OutbreakCommander.Gameplay
             MatchSimulation.Instance?.SelectFactionAndDeploy(FactionDefinitions.SelectedFaction);
             FogOfWar.EnabledThisMatch = fog; // nur für dieses Match, gespeicherte Einstellung bleibt unberührt
             if (Array.IndexOf(args, "-iconsample") >= 0) SpawnIconSample();
+            if (Array.IndexOf(args, "-collisiontest") >= 0) { yield return CollisionTest(dir); Application.Quit(); yield break; }
             Debug.Log($"[DevAutostart] Solo-Start, Nebel: {fog}");
 
             yield return new WaitForSecondsRealtime(6f);
@@ -68,6 +69,50 @@ namespace OutbreakCommander.Gameplay
                 p.y = sim.MapGrid.SampleHeight(p.x, p.z);
                 sim.SpawnUnit(0, row[i], p, constructed: true);
             }
+        }
+
+        /// <summary>
+        /// 8 Panzer übereinander, eine Fabrik im Weg, Fahrbefehl hindurch: prüft Ausweichen und Auseinanderschieben.
+        /// Ergebnis steht im Log ([DevAutostart] Kollision …).
+        /// </summary>
+        private static IEnumerator CollisionTest(string dir)
+        {
+            var sim = MatchSimulation.Instance;
+            if (sim == null) yield break;
+            Vector3 c = sim.PlayerSpawnPoint + new Vector3(60f, 0f, 0f);
+            Vector3 fabPos = c + new Vector3(0f, 0f, 22f);
+            fabPos.y = sim.MapGrid.SampleHeight(fabPos.x, fabPos.z);
+            var fab = sim.SpawnUnit(0, Units.UnitArchetype.LandFactory, fabPos, constructed: true);
+            var tanks = new System.Collections.Generic.List<Units.UnitActor>();
+            Vector3 start = c; start.y = sim.MapGrid.SampleHeight(start.x, start.z);
+            for (int i = 0; i < 8; i++) tanks.Add(sim.SpawnUnit(0, Units.UnitArchetype.LightTank, start, constructed: true));
+            yield return new WaitForSecondsRealtime(1f);
+            Vector3 goal = c + new Vector3(0f, 0f, 50f);
+            foreach (var t in tanks) t.IssueMove(goal, false);
+            StrategicCameraController.Instance?.FocusOn(fabPos, 70f);
+            for (int sec = 0; sec < 18; sec++)
+            {
+                yield return new WaitForSecondsRealtime(1f);
+                var sb = new System.Text.StringBuilder($"[DevAutostart] t={sec + 1}s");
+                foreach (var t in tanks)
+                {
+                    Vector3 rel = t.transform.position - c;
+                    sb.Append($" ({rel.x:0.0},{rel.z:0.0}{(t.CurrentMoveTarget.HasValue ? "" : " fertig")})");
+                }
+                Debug.Log(sb.ToString());
+            }
+            if (dir != null) yield return Shot(Path.Combine(dir, "collision.png"));
+
+            float minPair = float.MaxValue; int insideFab = 0; float maxFromGoal = 0f;
+            for (int i = 0; i < tanks.Count; i++)
+            {
+                Vector3 p = tanks[i].transform.position;
+                if (Mathf.Abs(p.x - fabPos.x) < fab.Stats.Radius && Mathf.Abs(p.z - fabPos.z) < fab.Stats.Radius) insideFab++;
+                maxFromGoal = Mathf.Max(maxFromGoal, Vector2.Distance(new Vector2(p.x, p.z), new Vector2(goal.x, goal.z)));
+                for (int j = i + 1; j < tanks.Count; j++)
+                    minPair = Mathf.Min(minPair, Vector2.Distance(new Vector2(p.x, p.z), new Vector2(tanks[j].transform.position.x, tanks[j].transform.position.z)));
+            }
+            Debug.Log($"[DevAutostart] Kollision: in Fabrik={insideFab}, kleinster Abstand={minPair:0.0} m, weitester vom Ziel={maxFromGoal:0.0} m, Körperradius={tanks[0].BodyRadius:0.0} m");
         }
 
         private static IEnumerator Shot(string path)

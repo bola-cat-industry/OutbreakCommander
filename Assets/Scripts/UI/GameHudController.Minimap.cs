@@ -188,10 +188,14 @@ namespace OutbreakCommander.UI
             }
 
             Color32 cZombie = Palette.ZombieRunner;
+            Color32 cRadar = new Color32(255, 170, 170, 150);
             var zs = sim.HordeManager?.ActiveZombies;
             if (zs != null)
                 for (int i = 0; i < zs.Count; i++)
+                {
                     if (FogOfWar.IsVisible(zs[i].Position)) Dot(zs[i].Position, cZombie, 1);
+                    else if (FogOfWar.IsRadarOnly(zs[i].Position)) Dot(zs[i].Position, cRadar, 1); // Radar-Kontakt
+                }
 
             for (int i = 0; i < sim.BreedStructures.Count; i++)
                 if (sim.BreedStructures[i] != null && sim.BreedStructures[i].IsAlive && FogOfWar.IsKnown(sim.BreedStructures[i]))

@@ -62,6 +62,9 @@ namespace OutbreakCommander.Gameplay
         private int _idleFacCycleIndex;
         private float _lastClickTime;
         private UnitActor _lastClickedUnit;
+        private float _lastRightClickTime;
+        private UnitActor _lastRightClickedUnit;
+        private UnitActor _hoveredUnit;
 
         public static bool IsShiftHeld
         {
@@ -78,6 +81,19 @@ namespace OutbreakCommander.Gameplay
             return kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed
                 || kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed
                 || kb.leftCommandKey.isPressed || kb.rightCommandKey.isPressed;
+        }
+
+        /// <summary>Eigene Einheit unter dem Mauszeiger leuchtet auf, damit man sieht, was ein Klick trifft.</summary>
+        private void UpdateHover(Mouse mouse)
+        {
+            UnitActor now = null;
+            if (mouse != null && !IsBoxSelecting && !PendingBuildArchetype.HasValue
+                && (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject()))
+                now = PickUnitAt(mouse.position.ReadValue(), ownOnly: true);
+            if (now == _hoveredUnit) return;
+            if (_hoveredUnit != null) _hoveredUnit.SetHovered(false);
+            _hoveredUnit = now;
+            if (_hoveredUnit != null) _hoveredUnit.SetHovered(true);
         }
 
         private void Awake()
@@ -132,6 +148,7 @@ namespace OutbreakCommander.Gameplay
             HandleHotkeys(kb);
             HandleMouse(mouse, kb);
             UpdatePlacementGhost(mouse);
+            UpdateHover(mouse);
         }
     }
 }

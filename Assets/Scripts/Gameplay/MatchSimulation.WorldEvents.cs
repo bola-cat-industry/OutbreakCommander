@@ -45,6 +45,8 @@ namespace OutbreakCommander.Gameplay
             if (goals.Count == 0)
                 goals.Add(PlayerSpawnPoint);
 
+            ObstacleMap.Rebuild(this);
+            ObstacleMap.MarkCells(MapGrid, MapGrid.ObstacleCost, wallCost: 14, buildingCost: 6);
             MapGrid.RebuildFlowFields(goals);
         }
 

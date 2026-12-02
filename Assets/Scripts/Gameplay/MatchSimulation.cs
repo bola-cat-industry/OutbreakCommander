@@ -99,9 +99,9 @@ namespace OutbreakCommander.Gameplay
             UnitActor.AutoReclaimFinder = FindNearestReclaimableInArea;
             UnitActor.BomberTargetFinder = (pos, range) =>
             {
-                // Nebel: Bomber suchen sich nur gesichtete Ziele
+                // Nebel: Bomber suchen sich nur gesichtete oder per Radar erfasste Ziele
                 var z = HordeManager?.FindNearestZombie(pos, range, WeaponTargetMask.GroundAndWater, MapGrid,
-                    FogOfWar.Active ? FogOfWar.IsVisible : (System.Func<Vector3, bool>)null);
+                    FogOfWar.Active ? FogOfWar.IsDetected : (System.Func<Vector3, bool>)null);
                 return z != null ? z.Position : (Vector3?)null;
             };
 
@@ -270,7 +270,9 @@ namespace OutbreakCommander.Gameplay
             }
 
             CommandBus.ProcessPending();
+            ObstacleMap.Rebuild(this);
             TickEconomyAndUnits(dt);
+            SeparateGroundUnits(dt);
             TickProjectiles(dt);
             PruneDepletedWrecks(dt);
 

@@ -41,6 +41,8 @@ namespace OutbreakCommander.Zombies
         public bool IsKevin;
         public bool Revived;
         public float DanceTimer;
+        // Kollision: wie lange schon von einem Gebäude aufgehalten
+        public float BlockedTime;
     }
 
     /// <summary>
@@ -496,11 +498,48 @@ namespace OutbreakCommander.Zombies
 
                     bool inOcean = !z.IsAir && grid.GetTerrainAt(z.Position) == CellTerrain.Ocean;
                     float terrainMult = inOcean ? 0.58f : 1f;
-                    Vector3 nextPos = z.Position + moveDir * (z.Speed * terrainMult * dt);
+                    float step = z.Speed * terrainMult * dt;
+                    Vector3 nextPos = z.Position + moveDir * step;
 
-                    if (z.IsAir || grid.IsWalkableGround(nextPos, amphibious))
+                    if (z.IsAir)
                     {
                         z.Position = nextPos;
+                    }
+                    else if (grid.IsWalkableGround(nextPos, amphibious))
+                    {
+                        float zr = Mathf.Max(0.5f, z.Radius);
+                        if (!ObstacleMap.Blocks(z.Position, nextPos, zr, out var blocker))
+                        {
+                            z.Position = nextPos;
+                            z.BlockedTime = 0f;
+                        }
+                        else
+                        {
+                            // Erst seitlich am Hindernis vorbei; wer länger festhängt, beißt sich durch
+                            z.BlockedTime += dt;
+                            bool slid = false;
+                            if (z.BlockedTime < 3f || !(blocker is UnitActor))
+                            {
+                                for (int a = 0; a < 4 && !slid; a++)
+                                {
+                                    float ang = (a < 2 ? 50f : 95f) * ((a & 1) == 0 ? 1f : -1f) * ((z.ZombieId & 1) == 0 ? 1f : -1f);
+                                    Vector3 sd = Quaternion.Euler(0f, ang, 0f) * moveDir;
+                                    Vector3 sp = z.Position + sd * step;
+                                    if (grid.IsWalkableGround(sp, amphibious) && !ObstacleMap.Blocks(z.Position, sp, zr, out _))
+                                    {
+                                        z.Position = sp;
+                                        slid = true;
+                                    }
+                                }
+                            }
+                            if (!slid && blocker is UnitActor wall && wall.IsAlive && wall.PlayerId >= 0 && z.Cooldown <= 0f)
+                            {
+                                z.Cooldown = 1.0f;
+                                float dmg = z.Damage;
+                                if (wreckingBall) dmg *= 2f;
+                                wall.TakeDamage(dmg);
+                            }
+                        }
                     }
 
                     if (moveDir.sqrMagnitude > 0.01f)
@@ -702,6 +741,7 @@ namespace OutbreakCommander.Zombies
             {
                 var u = units[i];
                 if (u == null || !u.IsAlive || u.IsPlanned) continue; // reine Baupläne sind keine Ziele
+                if (u.Archetype == UnitArchetype.WallSegment) continue; // Mauern nur, wenn sie den Weg versperren (siehe Bewegung)
                 float sqr = (u.transform.position - origin).sqrMagnitude;
                 if (sqr < bestSqr)
                 {

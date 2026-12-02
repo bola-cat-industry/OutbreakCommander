@@ -287,7 +287,16 @@ namespace OutbreakCommander.Units
         public void SetSelected(bool selected)
         {
             IsSelected = selected;
-            if (_selectionRing != null) _selectionRing.gameObject.SetActive(selected);
+            if (_selectionRing != null) _selectionRing.gameObject.SetActive(selected || _hovered);
+        }
+
+        private bool _hovered;
+
+        /// <summary>Maus darüber: Auswahlring als Vorschau zeigen.</summary>
+        public void SetHovered(bool hovered)
+        {
+            _hovered = hovered;
+            if (_selectionRing != null) _selectionRing.gameObject.SetActive(IsSelected || hovered);
         }
 
         /// <summary>Artillerie-Gebäude: Kraftwerke daneben erhöhen die Feuerrate stark (wie in Supreme Commander).</summary>
@@ -361,6 +370,8 @@ namespace OutbreakCommander.Units
                     return UpgradeTier switch { 2 => 9f, 3 => 54f, _ => 2f };
                 if (IsMassFabricator && IsPaused)
                     return 0f;
+                if (Archetype == UnitArchetype.BioScanner)
+                    return (UpgradeTier switch { 2 => 45f, 3 => 110f, _ => Stats.EnergyUpkeep }) * EnergyDrainDiscount;
                 return Stats.EnergyUpkeep * EnergyDrainDiscount;
             }
         }
@@ -714,21 +725,20 @@ namespace OutbreakCommander.Units
                 else
                 {
                     Vector3 dir = toTarget / dist;
-                    Vector3 candidate = transform.position + dir * (EffectiveMoveSpeed * dt);
-                    candidate.y = grid.SampleSurfaceY(candidate, Stats.IsNaval);
-
-                    if (CanMoveTo(grid, candidate))
+                    float step = EffectiveMoveSpeed * dt;
+                    Vector3 moved = SteerAround(grid, dir, step, target, out bool arrivedAtObstacle);
+                    if (moved.sqrMagnitude > 0.0001f)
                     {
-                        transform.position = candidate;
+                        Vector3 np = transform.position + moved;
+                        np.y = grid.SampleSurfaceY(np, Stats.IsNaval);
+                        transform.position = np;
+                        dir = moved.normalized;
                     }
-                    else
+                    // Ziel liegt in einem Gebäude (z. B. Klick auf eine Fabrik): davor stehen bleiben
+                    if (arrivedAtObstacle)
                     {
-                        Vector3 slideX = transform.position + new Vector3(dir.x, 0f, 0f) * (EffectiveMoveSpeed * dt);
-                        slideX.y = grid.SampleSurfaceY(slideX, Stats.IsNaval);
-                        Vector3 slideZ = transform.position + new Vector3(0f, 0f, dir.z) * (EffectiveMoveSpeed * dt);
-                        slideZ.y = grid.SampleSurfaceY(slideZ, Stats.IsNaval);
-                        if (CanMoveTo(grid, slideZ)) transform.position = slideZ;
-                        else if (CanMoveTo(grid, slideX)) transform.position = slideX;
+                        if (_waypoints.Count > 0) _currentMoveTarget = _waypoints.Dequeue();
+                        else if (!IsPatrolling) _currentMoveTarget = null;
                     }
 
                     Quaternion targetRot = Quaternion.LookRotation(dir, Vector3.up);
@@ -841,6 +851,78 @@ namespace OutbreakCommander.Units
             if (Stats.IsAir) return true;
             if (Stats.IsNaval) return grid.IsNavigableWater(pos);
             return grid.IsWalkableGround(pos, amphibious: CanCrossWater);
+        }
+
+        /// <summary>Kollisionsradius gegen Gebäude und andere Einheiten.</summary>
+        public float BodyRadius => Mathf.Clamp(Stats.Radius * 0.7f, 0.6f, 3f);
+
+        private int _avoidSide = 1;
+        private bool _avoidSideSet;
+        private static readonly float[] SteerAngles = { 35f, 70f, 105f, 140f };
+
+        /// <summary>
+        /// Schritt Richtung <paramref name="dir"/>; versperren Gebäude oder Gelände den Weg, wird seitlich ausgewichen
+        /// (bevorzugt zur Seite, die zuletzt geklappt hat, damit Einheiten nicht hin- und herzittern).
+        /// </summary>
+        private Vector3 SteerAround(MapGrid grid, Vector3 dir, float step, Vector3 target, out bool arrivedAtObstacle)
+        {
+            arrivedAtObstacle = false;
+            if (Stats.IsAir) return dir * step;
+            Vector3 from = transform.position;
+            float r = BodyRadius;
+            if (StepFree(grid, from, dir * step, r, out var blocker)) return dir * step;
+
+            // Ziel im Hindernis und schon dicht dran: angekommen
+            if (blocker != null && Gameplay.ObstacleMap.FindBlocker(target, 0.1f) == blocker
+                && (new Vector2(target.x - from.x, target.z - from.z)).magnitude < Stats.Radius + 14f)
+            {
+                arrivedAtObstacle = true;
+                return Vector3.zero;
+            }
+
+            // Seite nach Lage zum Hindernis wählen: wer links von dessen Mitte steht, weicht links aus.
+            // So drängen sich nebeneinander fahrende Einheiten nicht gegenseitig zurück.
+            if (blocker != null)
+            {
+                Vector3 toObs = blocker.transform.position - from;
+                float lateral = dir.z * toObs.x - dir.x * toObs.z;
+                if (Mathf.Abs(lateral) > 0.4f) _avoidSide = lateral > 0f ? -1 : 1;
+                else if (!_avoidSideSet) _avoidSide = (UnitId & 1) == 0 ? 1 : -1;
+                _avoidSideSet = true;
+            }
+
+            for (int a = 0; a < SteerAngles.Length; a++)
+            {
+                for (int s = 0; s < 2; s++)
+                {
+                    int side = s == 0 ? _avoidSide : -_avoidSide;
+                    Vector3 d = Quaternion.Euler(0f, SteerAngles[a] * side, 0f) * dir;
+                    if (StepFree(grid, from, d * step, r, out _))
+                    {
+                        _avoidSide = side;
+                        return d * step;
+                    }
+                }
+            }
+            return Vector3.zero;
+        }
+
+        private bool StepFree(MapGrid grid, Vector3 from, Vector3 delta, float r, out Component blocker)
+        {
+            blocker = null;
+            Vector3 to = from + delta;
+            if (!CanMoveTo(grid, to)) return false;
+            return !Gameplay.ObstacleMap.Blocks(from, to, r, out blocker, this);
+        }
+
+        /// <summary>Von anderen Einheiten weggeschoben werden (nur wenn dort frei ist).</summary>
+        public void Nudge(MapGrid grid, Vector3 delta)
+        {
+            if (Stats.IsAir || Stats.IsBuilding) return;
+            if (!StepFree(grid, transform.position, delta, BodyRadius, out _)) return;
+            Vector3 np = transform.position + delta;
+            np.y = grid.SampleSurfaceY(np, Stats.IsNaval);
+            transform.position = np;
         }
 
         public bool IsReadyToFire => IsConstructed && IsAlive && !IsUpgrading && EmpDisabledTimer <= 0f && Stats.AttackDamage > 0f && _attackTimer <= 0f;

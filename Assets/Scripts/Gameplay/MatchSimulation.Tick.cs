@@ -352,9 +352,10 @@ namespace OutbreakCommander.Gameplay
             OriginHive hiveTarget = null;
             BreedStructure structureTarget = null;
             bool ground = (mask & WeaponTargetMask.Ground) != 0;
-            // Nebel des Krieges: Zombies nur in Sicht, Nester/Bauten nur wenn schon entdeckt
+            // Nebel des Krieges: Zombies nur in Sicht oder auf dem Radar, Nester/Bauten nur wenn schon entdeckt
             bool fog = FogOfWar.Active;
-            System.Func<Vector3, bool> visible = fog ? FogOfWar.IsVisible : (System.Func<Vector3, bool>)null;
+            // Radar reicht zum Beschießen (wichtig für Artillerie), Sicht ist für Einzelheiten
+            System.Func<Vector3, bool> visible = fog ? FogOfWar.IsDetected : (System.Func<Vector3, bool>)null;
             if (UnitDefinitions.IsGameEnder(u.Archetype))
             {
                 // Spielbeender: zuerst Breed-Bauten (Silos, Kanonen …), dann Nester, erst dann Zombies

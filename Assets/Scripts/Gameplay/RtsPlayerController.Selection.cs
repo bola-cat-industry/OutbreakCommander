@@ -288,10 +288,11 @@ namespace OutbreakCommander.Gameplay
             if (!additive) ClearSelection();
 
             var ray = cam.ScreenPointToRay(screenPos);
-            if (Physics.Raycast(ray, out var hit, 2400f))
+            bool rayHit = Physics.Raycast(ray, out var hit, 2400f);
             {
-                var unit = hit.collider.GetComponentInParent<UnitActor>();
-                if (unit != null && unit.IsAlive && unit.PlayerId == MatchSimulation.LocalPlayerId)
+                // Einheit unter dem Mauszeiger: großzügige Fangzone, kleine Gebäude (Masse!) und Einheiten zuerst
+                var unit = PickUnitAt(screenPos, ownOnly: true);
+                if (unit != null)
                 {
                     // Double-click selects all visible units of the same Archetype (SupCom classic!)
                     bool isDoubleClick = _lastClickedUnit == unit && (Time.unscaledTime - _lastClickTime) < 0.35f;
@@ -325,37 +326,59 @@ namespace OutbreakCommander.Gameplay
                     return;
                 }
 
-                var bridge = hit.collider.GetComponentInParent<BridgeStructure>();
-                if (bridge != null) { SelectedBridge = bridge; SynthAudioManager.Instance?.PlayUiClick(); return; }
+                if (rayHit)
+                {
+                    var bridge = hit.collider.GetComponentInParent<BridgeStructure>();
+                    if (bridge != null) { SelectedBridge = bridge; SynthAudioManager.Instance?.PlayUiClick(); return; }
 
-                var district = hit.collider.GetComponentInParent<CityDistrict>();
-                if (district != null) { SelectedDistrict = district; SynthAudioManager.Instance?.PlayUiClick(); return; }
+                    var district = hit.collider.GetComponentInParent<CityDistrict>();
+                    if (district != null) { SelectedDistrict = district; SynthAudioManager.Instance?.PlayUiClick(); return; }
+                }
             }
+        }
 
-            // 2D Screen-Space Strategic Icon Fallback Selection (makes zoomed-out SupCom Icons clickable!)
-            if (sim != null)
+        /// <summary>
+        /// Einheit an dieser Bildschirmstelle. Jede Einheit hat eine Fangzone aus ihrer Bildschirmgröße (mindestens
+        /// 18 px, in der Draufsicht so groß wie das Icon). Treffer per Strahl auf das Modell zählen zuerst.
+        /// Bei Überlappung gewinnt, wer näher an seiner Mitte getroffen wurde; Einheiten vor Gebäuden.
+        /// </summary>
+        public UnitActor PickUnitAt(Vector2 screenPos, bool ownOnly)
+        {
+            var cam = Camera.main;
+            var sim = MatchSimulation.Instance;
+            if (cam == null || sim == null) return null;
+
+            bool iconMode = StrategicCameraController.Instance != null && StrategicCameraController.Instance.IsStrategicIconMode;
+            float minPick = iconMode ? 16f : 18f;
+            UnitActor best = null;
+            float bestScore = float.MaxValue;
+            for (int i = 0; i < sim.Units.Count; i++)
             {
-                UnitActor iconPick = null;
-                float bestDistSqr = 22f * 22f;
-                for (int i = 0; i < sim.Units.Count; i++)
-                {
-                    var u = sim.Units[i];
-                    if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId) continue;
-                    Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * 2f);
-                    if (sp.z <= 0f) continue;
-                    float dSqr = (new Vector2(sp.x, sp.y) - screenPos).sqrMagnitude;
-                    if (dSqr < bestDistSqr)
-                    {
-                        bestDistSqr = dSqr;
-                        iconPick = u;
-                    }
-                }
-                if (iconPick != null)
-                {
-                    AddSelected(iconPick);
-                    SynthAudioManager.Instance?.PlayUiClick();
-                }
+                var u = sim.Units[i];
+                if (u == null || !u.IsAlive || !u.IsVisibleToLocalPlayer) continue;
+                if (ownOnly ? u.PlayerId != MatchSimulation.LocalPlayerId : u.PlayerId < 0) continue;
+                if (u.IsPlanned && u.PlayerId != MatchSimulation.LocalPlayerId) continue;
+                Vector3 wp = u.transform.position + Vector3.up * (u.Stats.IsAir ? 6f : 1f);
+                Vector3 sp = cam.WorldToScreenPoint(wp);
+                if (sp.z <= 0f) continue;
+                Vector3 edge = cam.WorldToScreenPoint(wp + cam.transform.right * Mathf.Max(1f, u.Stats.Radius));
+                float pick = Mathf.Max(minPick, Vector2.Distance(new Vector2(sp.x, sp.y), new Vector2(edge.x, edge.y)) * 1.15f);
+                float d = Vector2.Distance(new Vector2(sp.x, sp.y), screenPos);
+                if (d > pick) continue;
+                float score = d / pick + (u.Stats.IsBuilding ? 0.25f : 0f);
+                if (score < bestScore) { bestScore = score; best = u; }
             }
+            if (best != null) return best;
+
+            // Großes Modell, Klick weit weg von der Mitte (z. B. Rand einer Fabrik): Strahl entscheidet
+            var ray = cam.ScreenPointToRay(screenPos);
+            if (Physics.Raycast(ray, out var hit, 2400f))
+            {
+                var unit = hit.collider.GetComponentInParent<UnitActor>();
+                if (unit != null && unit.IsAlive && (ownOnly ? unit.PlayerId == MatchSimulation.LocalPlayerId : unit.PlayerId >= 0))
+                    return unit;
+            }
+            return null;
         }
 
         private void SelectInBox(Vector2 start, Vector2 end, bool additive)
@@ -373,8 +396,11 @@ namespace OutbreakCommander.Gameplay
             {
                 var u = sim.Units[i];
                 if (u == null || !u.IsAlive || u.PlayerId != MatchSimulation.LocalPlayerId) continue;
-                Vector3 sp = cam.WorldToScreenPoint(u.transform.position);
-                if (sp.z > 0f && rect.Contains(new Vector2(sp.x, sp.y)))
+                if (!u.IsVisibleToLocalPlayer) continue;
+                // Flieger auf Flughöhe messen; kleiner Rand, damit Einheiten am Rahmen mitgenommen werden
+                Vector3 sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * (u.Stats.IsAir ? 6f : 1f));
+                Rect grown = new Rect(rect.x - 6f, rect.y - 6f, rect.width + 12f, rect.height + 12f);
+                if (sp.z > 0f && grown.Contains(new Vector2(sp.x, sp.y)))
                 {
                     candidates.Add(u);
                     if (!u.Stats.IsBuilding) foundMobile = true;

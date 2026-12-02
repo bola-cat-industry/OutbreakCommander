@@ -45,7 +45,11 @@ namespace OutbreakCommander.World
             _groundFlow = new Vector2[total];
             _amphibiousFlow = new Vector2[total];
             _distBuffer = new int[total];
+            ObstacleCost = new byte[total];
         }
+
+        /// <summary>Zusatzkosten je Feld für die Zombie-Wegfindung (Gebäude, Mauern). 0 = frei.</summary>
+        public readonly byte[] ObstacleCost;
 
         public void AttachTerrain(Terrain terrain)
         {
@@ -240,7 +244,9 @@ namespace OutbreakCommander.World
                     if (!amphibious && (t == CellTerrain.Ocean || t == CellTerrain.BridgeDestroyed))
                         continue;
 
-                    int stepCost = (t == CellTerrain.Ocean || t == CellTerrain.BridgeDestroyed) ? 3 : 1;
+                    // Gebäude und Mauern sind teuer, aber nicht unpassierbar: gibt es einen Weg drumherum,
+                    // nimmt die Horde ihn; sonst läuft sie hindurch und muss sich durchbeißen.
+                    int stepCost = ((t == CellTerrain.Ocean || t == CellTerrain.BridgeDestroyed) ? 3 : 1) + ObstacleCost[nIdx];
                     int nextDist = curDist + stepCost;
                     if (nextDist < _distBuffer[nIdx])
                     {
