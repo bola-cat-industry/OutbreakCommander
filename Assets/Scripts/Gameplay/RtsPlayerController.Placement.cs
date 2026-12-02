@@ -174,7 +174,7 @@ namespace OutbreakCommander.Gameplay
                     valid = false;
             }
 
-            if (valid && sim != null && sim.IsBuildFootprintBlocked(snapPos, stats.Radius))
+            if (valid && sim != null && sim.IsBuildFootprintBlocked(snapPos, stats.Radius, -1, _movingBlueprint))
                 valid = false;
 
             _placementGhost.SetActive(true);

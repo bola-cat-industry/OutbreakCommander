@@ -24,6 +24,8 @@ namespace OutbreakCommander.Gameplay
             {
                 case CommandType.MoveUnits: ExecuteMoveCommand(cmd); break;
                 case CommandType.BuildStructure: ExecuteBuildCommand(cmd); break;
+                case CommandType.MoveBlueprint: ExecuteMoveBlueprint(cmd); break;
+                case CommandType.AttackTarget: ExecuteAttackTarget(cmd); break;
                 case CommandType.QueueUnit: ExecuteQueueUnitCommand(cmd); break;
                 case CommandType.UpgradeStructure: ExecuteUpgradeStructureCommand(cmd); break;
                 case CommandType.AcuSelfUpgrade: ExecuteAcuSelfUpgrade(cmd); break;
@@ -248,8 +250,31 @@ namespace OutbreakCommander.Gameplay
                 return;
             }
 
-            Vector3 buildPos = ComputeSnappedBuildPosition(type, cmd.WorldPosition, pid);
-            AlloyDeposit deposit = null;
+            if (!TryResolveBuildSite(pid, type, cmd.WorldPosition, quiet: cmd.QueueShift, ignore: null, out Vector3 buildPos, out AlloyDeposit deposit))
+                return;
+
+            // Spawn as Blueprint (constructed: false) and queue onto selected builders!
+            var blueprint = SpawnUnit(pid, type, buildPos, constructed: false, fac);
+            blueprint.ClaimedDeposit = deposit;
+            blueprint.SetPlanned(true);
+            // Direkt T2/T3: nach dem Bau rüstet der Extraktor sich selbst auf (Techniker in der Nähe helfen mit)
+            if (autoTier > 1) blueprint.AutoUpgradeToTier = autoTier;
+
+            for (int i = 0; i < builders.Count; i++)
+                builders[i].QueueBlueprint(blueprint, append: cmd.QueueShift);
+
+            if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayConfirmBlip();
+            CombatVfxManager.Instance?.SpawnBurst(blueprint.transform.position + Vector3.up, fac.AccentColor, 8, 5f, 0.6f);
+        }
+
+        /// <summary>
+        /// Bauplatz prüfen und einrasten (Masse-Knoten, Wasser, Land, belegt). Meldet Fehler dem Spieler, außer <paramref name="quiet"/>.
+        /// </summary>
+        private bool TryResolveBuildSite(int pid, UnitArchetype type, Vector3 rawPos, bool quiet, UnitActor ignore, out Vector3 buildPos, out AlloyDeposit deposit)
+        {
+            var stats = UnitDefinitions.Get(type);
+            buildPos = ComputeSnappedBuildPosition(type, rawPos, pid);
+            deposit = null;
             var rule = UnitDefinitions.GetPlacementRule(type);
 
             if (rule == BuildingPlacementRule.MassDeposit)
@@ -258,7 +283,7 @@ namespace OutbreakCommander.Gameplay
                 if (deposit == null)
                 {
                     NotifyPlayer(pid, "Masse-Extraktoren gehen nur auf leuchtenden Masse-Knoten!", Palette.UiWarning);
-                    return;
+                    return false;
                 }
                 buildPos = deposit.transform.position;
                 // Erst belegen, wenn ein Techniker wirklich anfängt (siehe TryActivatePlannedBlueprint)
@@ -273,7 +298,7 @@ namespace OutbreakCommander.Gameplay
                     NotifyPlayer(pid, type == UnitArchetype.TorpedoLauncher
                         ? "Torpedo-Werfer kann nur im Wasser gebaut werden!"
                         : "Marine-Werft muss im Küstenwasser nahe am Ufer gebaut werden!", Palette.UiWarning);
-                    return;
+                    return false;
                 }
             }
             else if (rule == BuildingPlacementRule.LandOrWater)
@@ -281,35 +306,61 @@ namespace OutbreakCommander.Gameplay
                 if (!MapGrid.IsWalkableGround(buildPos, amphibious: true))
                 {
                     NotifyPlayer(pid, "Hier nicht baubar!", Palette.UiWarning);
-                    return;
+                    return false;
                 }
             }
             else if (!stats.IsAir && !stats.IsNaval && !MapGrid.IsWalkableGround(buildPos, amphibious: stats.IsAmphibious))
             {
                 NotifyPlayer(pid, "Dieses Gebäude kann nur auf festem Land gebaut werden!", Palette.UiWarning);
-                return;
+                return false;
             }
 
-            if (IsBuildFootprintBlocked(buildPos, stats.Radius, pid))
+            if (IsBuildFootprintBlocked(buildPos, stats.Radius, pid, ignore))
             {
                 if (deposit != null) deposit.IsClaimed = false;
-                if (!cmd.QueueShift)
+                if (!quiet)
                     NotifyPlayer(pid, "Bauplatz blockiert — Gebäude dürfen nicht aufeinander gebaut werden!", Palette.UiWarning);
-                return;
+                return false;
             }
+            return true;
+        }
 
-            // Spawn as Blueprint (constructed: false) and queue onto selected builders!
-            var blueprint = SpawnUnit(pid, type, buildPos, constructed: false, fac);
-            blueprint.ClaimedDeposit = deposit;
-            blueprint.SetPlanned(true);
-            // Direkt T2/T3: nach dem Bau rüstet der Extraktor sich selbst auf (Techniker in der Nähe helfen mit)
-            if (autoTier > 1) blueprint.AutoUpgradeToTier = autoTier;
+        /// <summary>Art des Ziels beim Angriffsbefehl (steht in FormationRight.x).</summary>
+        public const int AttackKindZombie = 1, AttackKindHive = 2, AttackKindStructure = 3;
 
-            for (int i = 0; i < builders.Count; i++)
-                builders[i].QueueBlueprint(blueprint, append: cmd.QueueShift);
+        /// <summary>Ausgewählte Einheiten greifen genau dieses Ziel an (ParamInt = Ziel-ID bzw. Nest-Index).</summary>
+        private void ExecuteAttackTarget(GameCommand cmd)
+        {
+            int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
+            if (cmd.TargetIds == null) return;
+            int kind = Mathf.RoundToInt(cmd.FormationRight.x);
+            Zombies.ZombieEntity zombie = null;
+            Component structure = null;
+            if (kind == AttackKindZombie) zombie = HordeManager?.FindZombieById(cmd.ParamInt);
+            else if (kind == AttackKindHive && cmd.ParamInt >= 0 && cmd.ParamInt < Hives.Count) structure = Hives[cmd.ParamInt];
+            else if (kind == AttackKindStructure) structure = FindBreedStructureById(cmd.ParamInt);
+            if (zombie == null && structure == null) return;
 
+            for (int i = 0; i < cmd.TargetIds.Length; i++)
+            {
+                var u = FindUnitById(cmd.TargetIds[i]);
+                if (u == null || !u.IsAlive || u.PlayerId != pid || u.Stats.AttackDamage <= 0f) continue;
+                u.SetForcedTarget(zombie, structure);
+            }
+        }
+
+        /// <summary>Geplantes, noch nicht begonnenes Gebäude an eine neue Stelle verschieben.</summary>
+        private void ExecuteMoveBlueprint(GameCommand cmd)
+        {
+            int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
+            if (cmd.TargetIds == null || cmd.TargetIds.Length == 0) return;
+            var bp = FindUnitById(cmd.TargetIds[0]);
+            if (bp == null || !bp.IsAlive || !bp.IsPlanned || bp.PlayerId != pid) return;
+            if (!TryResolveBuildSite(pid, bp.Archetype, cmd.WorldPosition, quiet: false, ignore: bp, out Vector3 pos, out AlloyDeposit deposit))
+                return;
+            bp.transform.position = pos;
+            bp.ClaimedDeposit = deposit;
             if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayConfirmBlip();
-            CombatVfxManager.Instance?.SpawnBurst(blueprint.transform.position + Vector3.up, fac.AccentColor, 8, 5f, 0.6f);
         }
 
         private void ExecuteQueueUnitCommand(GameCommand cmd)

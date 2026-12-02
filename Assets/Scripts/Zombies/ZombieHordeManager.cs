@@ -684,6 +684,21 @@ namespace OutbreakCommander.Zombies
         public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange)
             => FindNearestZombie(origin, maxRange, WeaponTargetMask.All, null);
 
+        public ZombieEntity FindZombieById(int id)
+        {
+            for (int i = 0; i < _zombies.Count; i++)
+                if (_zombies[i].ZombieId == id) return _zombies[i];
+            return null;
+        }
+
+        /// <summary>Kann eine Waffe mit dieser Maske den Zombie treffen (Luft / Wasser / Boden)?</summary>
+        public static bool MaskHits(ZombieEntity z, WeaponTargetMask mask, MapGrid grid)
+        {
+            WeaponTargetMask d = z.IsAir ? WeaponTargetMask.Air
+                : (grid != null && grid.GetTerrainAt(z.Position) == CellTerrain.Ocean ? WeaponTargetMask.Water : WeaponTargetMask.Ground);
+            return (mask & d) != 0;
+        }
+
         public ZombieEntity FindNearestZombie(Vector3 origin, float maxRange, WeaponTargetMask mask, MapGrid grid, System.Func<Vector3, bool> canTarget = null)
         {
             ZombieEntity best = null;

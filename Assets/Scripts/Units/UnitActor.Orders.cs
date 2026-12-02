@@ -13,6 +13,41 @@ namespace OutbreakCommander.Units
     /// <summary>Befehle einer Einheit: Bewegen, Patrouille, Bauaufträge, Assist, Reparieren, Bergen.</summary>
     public partial class UnitActor
     {
+        // ---------------- Gezieltes Angriffsziel (Rechtsklick auf Zombie / Nest / Breed-Bau) ----------------
+
+        /// <summary>Befohlenes Zombie-Ziel (nur auf dem Host gesetzt).</summary>
+        public Zombies.ZombieEntity ForcedZombie { get; private set; }
+        /// <summary>Befohlenes Nest oder Breed-Gebäude (nur auf dem Host gesetzt).</summary>
+        public Component ForcedStructure { get; private set; }
+        public bool HasForcedTarget => ForcedZombie != null || ForcedStructure != null;
+
+        public void SetForcedTarget(Zombies.ZombieEntity zombie, Component structure)
+        {
+            ForcedZombie = zombie;
+            ForcedStructure = structure;
+            IsPatrolling = false;
+            IsAttackMoving = false;
+            _waypoints.Clear();
+        }
+
+        public void ClearForcedTarget()
+        {
+            ForcedZombie = null;
+            ForcedStructure = null;
+        }
+
+        /// <summary>Zum befohlenen Ziel fahren, bis es in Reichweite ist; dann stehen bleiben und feuern.</summary>
+        public void ChaseForcedTarget(Vector3 targetPos, float stopDistance)
+        {
+            if (Stats.IsBuilding) return;
+            Vector2 d = new Vector2(targetPos.x - transform.position.x, targetPos.z - transform.position.z);
+            _currentMoveTarget = d.magnitude > stopDistance ? targetPos : (Vector3?)null;
+        }
+
+        /// <summary>Wohin zuletzt gefeuert wurde (für die Ziellinie ausgewählter Einheiten, auch bei Koop-Gästen).</summary>
+        public Vector3 LastAimPos { get; private set; }
+        public float LastAimTime { get; private set; } = -99f;
+
         public void IssueMove(Vector3 target, bool queueShift, bool attackMove = false)
         {
             _walkingToBuildSite = false;
@@ -25,6 +60,7 @@ namespace OutbreakCommander.Units
 
             if (!queueShift)
             {
+                ClearForcedTarget();
                 IsPatrolling = false;
                 IsAttackMoving = attackMove;
                 BuildQueue.Clear();
@@ -67,6 +103,7 @@ namespace OutbreakCommander.Units
 
         public void StopAllOrders()
         {
+            ClearForcedTarget();
             AreaReclaimCenter = null;
             IsPatrolling = false;
             IsAttackMoving = false;

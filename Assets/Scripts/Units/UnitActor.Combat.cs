@@ -172,6 +172,8 @@ namespace OutbreakCommander.Units
 
         public void AimAndRecordFire(Vector3 targetPos)
         {
+            LastAimPos = targetPos;
+            LastAimTime = Time.time;
             _attackTimer = Stats.AttackCooldown / Mathf.Max(1f, FireRateAdjacencyBonus);
             Vector3 flat = targetPos - transform.position;
             flat.y = 0f;
