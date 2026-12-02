@@ -412,7 +412,8 @@ namespace OutbreakCommander.Gameplay
                 Type = CommandType.BuildStructure,
                 TargetIds = GetSelectedIds(),
                 WorldPosition = buildPos,
-                ParamInt = (int)arch,
+                // Untere 16 Bit: Gebäudetyp, darüber die gewünschte Endstufe (direkt T2/T3-Masse-Extraktor)
+                ParamInt = (int)arch | (Mathf.Clamp(PendingBuildTier, 0, 3) << 16),
                 QueueShift = queueChain
             });
         }

@@ -162,7 +162,7 @@ namespace OutbreakCommander.Gameplay
 
             CombatVfxManager.Instance?.SpawnBridgeExplosion(c);
             CombatVfxManager.Instance?.SpawnBurst(c + Vector3.up * 2f, Palette.EnergyAccent, Mathf.RoundToInt(10 + radius), radius * 1.4f, 1.2f + radius * 0.04f);
-            SynthAudioManager.Instance?.PlayExplosion(Mathf.Clamp01(0.5f + radius / 30f));
+            SynthAudioManager.Instance?.PlayExplosion(Mathf.Clamp01(0.5f + radius / 30f), c);
             if (radius >= 10f) StrategicCameraController.Instance?.TriggerShake(Mathf.Clamp(radius / 8f, 1f, 3f));
             RecordShot(source.UnitId, c, WeaponKind.Explosion, radius / 10f, true);
 

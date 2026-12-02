@@ -219,7 +219,8 @@ namespace OutbreakCommander.Gameplay
         {
             int pid = Mathf.Clamp(cmd.PlayerId, 0, MaxCoopPlayers - 1);
             var fac = GetPlayerFaction(pid);
-            var type = (UnitArchetype)cmd.ParamInt;
+            var type = (UnitArchetype)(cmd.ParamInt & 0xFFFF);
+            int autoTier = type == UnitArchetype.AlloyExtractor ? Mathf.Clamp((cmd.ParamInt >> 16) & 0xF, 0, 3) : 0;
             if (!UnitDefinitions.IsEngineerBuildable(type)) return; // only buildings and experimentals from engineers
             var excl = UnitDefinitions.GetExclusiveFaction(type);
             if (excl.HasValue && excl.Value != fac.Id)
@@ -228,7 +229,7 @@ namespace OutbreakCommander.Gameplay
                 return;
             }
             var stats = UnitDefinitions.Get(type);
-            int neededBuilderTier = stats.IsExperimental ? 3 : stats.TechTier;
+            int neededBuilderTier = Mathf.Max(stats.IsExperimental ? 3 : stats.TechTier, autoTier);
 
             // Collect assigned builders with sufficient Tech Tier!
             var builders = new List<UnitActor>();
@@ -301,6 +302,8 @@ namespace OutbreakCommander.Gameplay
             var blueprint = SpawnUnit(pid, type, buildPos, constructed: false, fac);
             blueprint.ClaimedDeposit = deposit;
             blueprint.SetPlanned(true);
+            // Direkt T2/T3: nach dem Bau rüstet der Extraktor sich selbst auf (Techniker in der Nähe helfen mit)
+            if (autoTier > 1) blueprint.AutoUpgradeToTier = autoTier;
 
             for (int i = 0; i < builders.Count; i++)
                 builders[i].QueueBlueprint(blueprint, append: cmd.QueueShift);
@@ -328,7 +331,8 @@ namespace OutbreakCommander.Gameplay
             if (cmd.TargetIds != null && cmd.TargetIds.Length > 0)
             {
                 var c = FindUnitById(cmd.TargetIds[0]);
-                if (c != null && c.PlayerId == pid && UnitDefinitions.CanFactoryProduce(c.Archetype, type) && c.IsConstructed && c.UpgradeTier >= stats.TechTier)
+                // Ausdrücklich gewählte Fabrik darf auch noch im Bau sein: die Aufträge starten, sobald sie fertig ist
+                if (c != null && c.IsAlive && c.PlayerId == pid && UnitDefinitions.CanFactoryProduce(c.Archetype, type) && c.UpgradeTier >= stats.TechTier)
                     factory = c;
             }
             if (factory == null)
@@ -358,6 +362,8 @@ namespace OutbreakCommander.Gameplay
             }
             factory.ProductionQueue.Enqueue(type);
             if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayUiClick();
+            if (!factory.IsConstructed && factory.ProductionQueue.Count == 1)
+                NotifyPlayer(pid, "Auftrag vorgemerkt: startet, sobald die Fabrik fertig ist.", Palette.CivilianAccent);
         }
 
         private void ExecuteUpgradeStructureCommand(GameCommand cmd)
@@ -478,7 +484,8 @@ namespace OutbreakCommander.Gameplay
             if (pid == LocalPlayerId) OverchargeCooldown = 6f;
             ProjectileVfx.Instance?.Spawn(WeaponKind.Overcharge, cmdr.GetMuzzlePosition(), targetPos + Vector3.up * 2f, 0f, true, fac.AccentColor);
             RecordShot(cmdr.UnitId, targetPos + Vector3.up * 2f, WeaponKind.Overcharge, 0f, true);
-            SynthAudioManager.Instance?.PlayExplosion(0.95f);
+            if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayExplosion(0.95f);
+            else SynthAudioManager.Instance?.PlayExplosion(0.95f, targetPos);
             if (pid == LocalPlayerId) StrategicCameraController.Instance?.TriggerShake(1.6f);
 
             HordeManager?.ApplySplashDamage(targetPos, 15f, cmdr.AcuHasHeavyWeapon ? 620f : 420f, EvolutionManager, Units, cmdr);

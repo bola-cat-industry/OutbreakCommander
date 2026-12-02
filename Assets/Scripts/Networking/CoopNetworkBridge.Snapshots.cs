@@ -237,7 +237,7 @@ namespace OutbreakCommander.Networking
                 shooter.AimAndRecordFire(impact);
                 Color? tint = kind == WeaponKind.Overcharge || shooter.Stats.IsExperimental ? shooter.Faction.AccentColor : (Color?)null;
                 vfx.Spawn(kind, shooter.GetMuzzlePosition(), impact, flight, hit, tint);
-                if (sounds++ < 6) SynthAudioManager.Instance?.PlayShot(shooter.Stats.TechTier >= 3 || kind == WeaponKind.Artillery);
+                if (sounds < 6 && SynthAudioManager.IsAudibleAt(shooter.transform.position)) { sounds++; SynthAudioManager.Instance?.PlayShot(shooter.Stats.TechTier >= 3 || kind == WeaponKind.Artillery); }
             }
         }
 

@@ -242,7 +242,7 @@ namespace OutbreakCommander.Units
             RallyPoint = position + new Vector3(14f, 0f, 0f);
             _bobPhase = Random.Range(0f, Mathf.PI * 2f);
 
-            var built = UnitMeshFactory.BuildUnitVisuals(transform, archetype, faction);
+            var built = UnitMeshFactory.BuildUnitVisuals(transform, archetype, faction, ShowTeamColors ? playerId : -1);
             _modelRoot = built.ModelRoot;
             _turretRoot = built.TurretRoot;
             _shieldVisual = built.ShieldVisual;

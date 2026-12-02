@@ -112,7 +112,8 @@ namespace OutbreakCommander.Units
             }
 
             CombatVfxManager.Instance?.SpawnBurst(transform.position + Vector3.up * 1.5f, Palette.AlloyAccent, 18, 11f, 1.1f);
-            SynthAudioManager.Instance?.PlayExplosion(Archetype == UnitArchetype.Commander || Stats.IsExperimental ? 1f : 0.45f);
+            if (Archetype == UnitArchetype.Commander || Stats.IsExperimental) SynthAudioManager.Instance?.PlayExplosion(1f); // wichtig: überall hörbar
+            else SynthAudioManager.Instance?.PlayExplosion(0.45f, transform.position);
 
             // Energie-Gebäude explodieren wie in Supreme Commander (nicht beim Abriss)
             if (!_scuttled && IsConstructed && TryGetDeathExplosion(out float radius, out float damage))

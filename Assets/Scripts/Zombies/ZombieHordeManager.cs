@@ -588,7 +588,7 @@ namespace OutbreakCommander.Zombies
                 dropPos + Vector3.up,
                 Palette.ZombieMutant, 0.9f, 0.45f);
             CombatVfxManager.Instance?.SpawnBridgeExplosion(dropPos);
-            SynthAudioManager.Instance?.PlayExplosion(0.75f);
+            SynthAudioManager.Instance?.PlayExplosion(0.75f, dropPos);
 
             for (int k = 0; k < 4; k++)
             {

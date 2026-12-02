@@ -19,17 +19,59 @@ namespace OutbreakCommander.Units
             public Transform HealthBarFill;
         }
 
-        public static BuiltVisuals BuildUnitVisuals(Transform parent, UnitArchetype archetype, FactionConfig faction)
+        /// <param name="teamPlayerId">Im Koop: Spieler, dessen Teamfarbe das Modell bekommt (-1 = Fraktionsfarben).
+        /// So sehen auch zwei Spieler mit derselben Fraktion völlig verschieden aus.</param>
+        /// <summary>Teamfarben-Materialien eines Spielers (Haupt-, Zweit- und Leuchtfarbe).</summary>
+        public static void GetTeamMaterials(int playerId, out Material primary, out Material secondary, out Material glow)
+        {
+            Color t = Palette.TeamColor(playerId);
+            Color sec = Color.Lerp(t, Color.black, 0.45f);
+            Color gl = Color.Lerp(t, Color.white, 0.35f);
+            primary = MaterialLibrary.GetLit($"Fac_Team{playerId}_Pri", t, 0.45f, 0.35f);
+            secondary = MaterialLibrary.GetLit($"Fac_Team{playerId}_Sec", sec, 0.38f, 0.25f);
+            glow = MaterialLibrary.GetLit($"Fac_Team{playerId}_Glow", gl, 0.6f, 0.1f, gl, 2.1f);
+        }
+
+        /// <summary>Modell nach Besitzerwechsel (Teilen im Koop) in die Teamfarbe des neuen Besitzers umfärben.</summary>
+        public static void RecolorTeam(Transform root, int oldPlayerId, int newPlayerId)
+        {
+            if (root == null) return;
+            GetTeamMaterials(oldPlayerId, out var op, out var os, out var og);
+            GetTeamMaterials(newPlayerId, out var np, out var ns, out var ng);
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                bool changed = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == op) { mats[i] = np; changed = true; }
+                    else if (mats[i] == os) { mats[i] = ns; changed = true; }
+                    else if (mats[i] == og) { mats[i] = ng; changed = true; }
+                }
+                if (changed) r.sharedMaterials = mats;
+            }
+        }
+
+        public static BuiltVisuals BuildUnitVisuals(Transform parent, UnitArchetype archetype, FactionConfig faction, int teamPlayerId = -1)
         {
             var stats = UnitDefinitions.Get(archetype);
             var modelRoot = new GameObject("ModelRoot").transform;
             modelRoot.SetParent(parent, false);
 
             string fk = faction.Id.ToString();
-            var primary = MaterialLibrary.GetLit($"Fac_{fk}_Pri", faction.PrimaryColor, 0.45f, 0.35f);
-            var secondary = MaterialLibrary.GetLit($"Fac_{fk}_Sec", faction.SecondaryColor, 0.38f, 0.25f);
+            Color priCol = faction.PrimaryColor, secCol = faction.SecondaryColor, glowCol = faction.AccentColor;
+            Material primary, secondary, accentGlow;
+            if (teamPlayerId >= 0)
+            {
+                GetTeamMaterials(teamPlayerId, out primary, out secondary, out accentGlow);
+            }
+            else
+            {
+                primary = MaterialLibrary.GetLit($"Fac_{fk}_Pri", priCol, 0.45f, 0.35f);
+                secondary = MaterialLibrary.GetLit($"Fac_{fk}_Sec", secCol, 0.38f, 0.25f);
+                accentGlow = MaterialLibrary.GetLit($"Fac_{fk}_Glow", glowCol, 0.6f, 0.1f, glowCol, 2.1f);
+            }
             var dark = MaterialLibrary.GetLit("PlayerDark", Palette.PlayerDark, 0.3f, 0.45f);
-            var accentGlow = MaterialLibrary.GetLit($"Fac_{fk}_Glow", faction.AccentColor, 0.6f, 0.1f, faction.AccentColor, 2.1f);
             var energyGlow = MaterialLibrary.GetLit("EnergyGlow", Palette.EnergyAccent, 0.55f, 0.1f, Palette.EnergyAccent, 2.2f);
             var alloyGlow = MaterialLibrary.GetLit("AlloyGlow", Palette.AlloyAccent, 0.55f, 0.2f, Palette.AlloyAccent, 2.0f);
 

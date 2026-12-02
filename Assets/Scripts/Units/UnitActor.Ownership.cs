@@ -107,6 +107,7 @@ namespace OutbreakCommander.Units
         public void TransferOwnership(int newPlayerId, bool clearOrders = true)
         {
             if (newPlayerId == PlayerId) return;
+            if (ShowTeamColors) UnitMeshFactory.RecolorTeam(_modelRoot, PlayerId, newPlayerId);
             PlayerId = newPlayerId;
             if (clearOrders && !Stats.IsBuilding) StopAllOrders();
             if (IsSelected) SetSelected(false);

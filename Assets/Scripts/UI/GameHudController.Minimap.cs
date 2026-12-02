@@ -182,9 +182,10 @@ namespace OutbreakCommander.UI
             {
                 var u = sim.Units[i];
                 if (u == null || !u.IsAlive || !u.IsVisibleToLocalPlayer) continue;
-                Color32 c = u.Archetype == UnitArchetype.Commander ? (Color32)Palette.EnergyAccent
-                    : (UnitActor.ShowTeamColors ? (Color32)Palette.TeamColor(u.PlayerId) : cPlayer);
-                Dot(u.transform.position, c, u.Stats.IsExperimental ? 3 : 2);
+                // Im Koop auch der ACU in Teamfarbe (sonst sehen beide Kommandanten gleich aus), dafür größer
+                Color32 c = UnitActor.ShowTeamColors ? (Color32)Palette.TeamColor(u.PlayerId)
+                    : (u.Archetype == UnitArchetype.Commander ? (Color32)Palette.EnergyAccent : cPlayer);
+                Dot(u.transform.position, c, u.Stats.IsExperimental || u.Archetype == UnitArchetype.Commander ? 3 : 2);
             }
 
             Color32 cZombie = Palette.ZombieRunner;
