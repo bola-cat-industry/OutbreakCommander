@@ -65,7 +65,7 @@ namespace OutbreakCommander.Units
             Archetype == UnitArchetype.PowerGenerator ||
             Archetype == UnitArchetype.PowerGeneratorT2 ||
             Archetype == UnitArchetype.PowerGeneratorT3 ||
-            Archetype == UnitArchetype.SolarParagonCore;
+            Archetype == UnitArchetype.SolarSunCore;
 
         public bool IsMassFabricator =>
             Archetype == UnitArchetype.MassFabricatorT1 ||
@@ -296,8 +296,8 @@ namespace OutbreakCommander.Units
             Archetype == UnitArchetype.HeavyArtilleryT3 ||
             Archetype == UnitArchetype.TacticalMissileLauncher ||
             Archetype == UnitArchetype.ExpArtillery ||
-            Archetype == UnitArchetype.ExpScathisArty ||
-            Archetype == UnitArchetype.ExpNovaxCenter;
+            Archetype == UnitArchetype.ExpHailstormArty ||
+            Archetype == UnitArchetype.ExpOrbitalLance;
 
         public bool IsDefenseTurret =>
             Archetype == UnitArchetype.DefenseTurret ||
@@ -313,8 +313,8 @@ namespace OutbreakCommander.Units
             Archetype == UnitArchetype.RavagerBunker ||
             Archetype == UnitArchetype.SolarAegisTower ||
             Archetype == UnitArchetype.ExpArtillery ||
-            Archetype == UnitArchetype.ExpNovaxCenter ||
-            Archetype == UnitArchetype.ExpScathisArty;
+            Archetype == UnitArchetype.ExpOrbitalLance ||
+            Archetype == UnitArchetype.ExpHailstormArty;
 
         public float EffectiveEnergyIncome
         {

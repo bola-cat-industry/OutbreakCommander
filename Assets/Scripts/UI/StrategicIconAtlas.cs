@@ -87,7 +87,7 @@ namespace OutbreakCommander.UI
                     shape = StrategicShape.BuildingSquare;
                     role = StrategicRole.Energy;
                     break;
-                case UnitArchetype.SolarParagonCore:
+                case UnitArchetype.SolarSunCore:
                     shape = StrategicShape.HeroDiamond;
                     role = StrategicRole.Energy;
                     clampedTier = 4;
@@ -168,12 +168,12 @@ namespace OutbreakCommander.UI
                     role = StrategicRole.AntiNuke;
                     break;
                 case UnitArchetype.ExpArtillery:
-                case UnitArchetype.ExpScathisArty:
+                case UnitArchetype.ExpHailstormArty:
                     shape = StrategicShape.HeroDiamond;
                     role = StrategicRole.Artillery;
                     clampedTier = 4;
                     break;
-                case UnitArchetype.ExpNovaxCenter:
+                case UnitArchetype.ExpOrbitalLance:
                     shape = StrategicShape.HeroDiamond;
                     role = StrategicRole.Nuke;
                     clampedTier = 4;

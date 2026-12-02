@@ -87,7 +87,7 @@ namespace OutbreakCommander.Units
                 case UnitArchetype.PowerGenerator: radius = 7f; damage = 300f; return true;
                 case UnitArchetype.PowerGeneratorT2: radius = 11f; damage = 1500f; return true;
                 case UnitArchetype.PowerGeneratorT3: radius = 16f; damage = 6000f; return true;
-                case UnitArchetype.SolarParagonCore: radius = 30f; damage = 20000f; return true;
+                case UnitArchetype.SolarSunCore: radius = 30f; damage = 20000f; return true;
                 case UnitArchetype.EnergyStorage: radius = 8f; damage = 800f; return true;
                 case UnitArchetype.MassFabricatorT2: radius = 7f; damage = 450f; return true;
                 case UnitArchetype.MassFabricatorT3: radius = 12f; damage = 3000f; return true;

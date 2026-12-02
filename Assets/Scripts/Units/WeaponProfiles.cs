@@ -95,7 +95,7 @@ namespace OutbreakCommander.Units
                 case UnitArchetype.ExpArtillery:
                 case UnitArchetype.BattleshipT3:   // schwere Schiffsgranaten im Bogen
                 case UnitArchetype.BattleCruiser:
-                case UnitArchetype.ExpScathisArty:
+                case UnitArchetype.ExpHailstormArty:
                 case UnitArchetype.ExpHellfire:
                     return WeaponKind.Artillery;
 
@@ -115,7 +115,7 @@ namespace OutbreakCommander.Units
                     return WeaponKind.Flak;
 
                 case UnitArchetype.SniperBotT3:
-                case UnitArchetype.ExpNovaxCenter:
+                case UnitArchetype.ExpOrbitalLance:
                 case UnitArchetype.PrismHoverTank:
                 case UnitArchetype.SolarAegisTower:
                 case UnitArchetype.SupportCommander:

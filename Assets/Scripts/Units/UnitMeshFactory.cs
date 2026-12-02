@@ -550,9 +550,9 @@ namespace OutbreakCommander.Units
                     Part(PrimitiveType.Cube, turretRoot, new Vector3(0.8f, 0f, 1.8f), new Vector3(0.55f, 0.45f, 2.8f), alloyGlow);
                     break;
 
-                case UnitArchetype.PercivalTank:
+                case UnitArchetype.ColossusTankT3:
                     Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 0.75f, 0f), new Vector3(3.4f, 1.2f, 4.4f), dark);
-                    turretRoot = new GameObject("PercivalTurret").transform;
+                    turretRoot = new GameObject("KolossTurret").transform;
                     turretRoot.SetParent(modelRoot, false);
                     turretRoot.localPosition = new Vector3(0f, 1.65f, 0f);
                     Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(2.5f, 1.1f, 2.8f), primary);
@@ -595,7 +595,7 @@ namespace OutbreakCommander.Units
                     Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0.1f, 1.3f), new Vector3(0.4f, 0.4f, 2.2f), secondary);
                     break;
 
-                case UnitArchetype.SolarParagonCore:
+                case UnitArchetype.SolarSunCore:
                     Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.7f, 0f), new Vector3(8.6f, 0.7f, 8.6f), dark);
                     Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 1.5f, 0f), new Vector3(6.2f, 0.45f, 6.2f), primary);
                     Part(PrimitiveType.Sphere, modelRoot, new Vector3(0f, 4.8f, 0f), Vector3.one * 4.4f, energyGlow);
@@ -793,10 +793,10 @@ namespace OutbreakCommander.Units
                     Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0f, 1.2f), new Vector3(0.45f, 0.45f, 2.1f), accentGlow);
                     break;
 
-                case UnitArchetype.BrickAssaultBot:
+                case UnitArchetype.HeavyAssaultBotT3:
                     Part(PrimitiveType.Cube, modelRoot, new Vector3(-1.0f, 1.1f, 0f), new Vector3(0.9f, 2.2f, 1.3f), dark);
                     Part(PrimitiveType.Cube, modelRoot, new Vector3(1.0f, 1.1f, 0f), new Vector3(0.9f, 2.2f, 1.3f), dark);
-                    turretRoot = new GameObject("BrickTorso").transform;
+                    turretRoot = new GameObject("AssaultTorso").transform;
                     turretRoot.SetParent(modelRoot, false);
                     turretRoot.localPosition = new Vector3(0f, 2.55f, 0f);
                     Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(2.8f, 1.6f, 2.4f), primary);
@@ -804,11 +804,11 @@ namespace OutbreakCommander.Units
                     Part(PrimitiveType.Cube, turretRoot, new Vector3(1.55f, 0f, 1.3f), new Vector3(0.55f, 0.55f, 2.8f), accentGlow);
                     break;
 
-                case UnitArchetype.HarbingerHoverBot:
+                case UnitArchetype.HeraldHoverBotT3:
                     Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.3f, 0f), new Vector3(3.4f, 0.25f, 3.4f), accentGlow);
                     Part(PrimitiveType.Cube, modelRoot, new Vector3(-0.75f, 1.2f, 0f), new Vector3(0.65f, 1.6f, 0.9f), secondary);
                     Part(PrimitiveType.Cube, modelRoot, new Vector3(0.75f, 1.2f, 0f), new Vector3(0.65f, 1.6f, 0.9f), secondary);
-                    turretRoot = new GameObject("HarbingerTorso").transform;
+                    turretRoot = new GameObject("HeroldTorso").transform;
                     turretRoot.SetParent(modelRoot, false);
                     turretRoot.localPosition = new Vector3(0f, 2.3f, 0f);
                     Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(2.2f, 1.35f, 2.0f), primary);
@@ -816,20 +816,20 @@ namespace OutbreakCommander.Units
                     Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0.1f, 2.0f), new Vector3(0.45f, 0.45f, 2.3f), accentGlow);
                     break;
 
-                case UnitArchetype.ExpNovaxCenter:
+                case UnitArchetype.ExpOrbitalLance:
                     Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.7f, 0f), new Vector3(8.2f, 0.7f, 8.2f), dark);
                     Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 2.4f, 0f), new Vector3(4.8f, 2.6f, 4.8f), primary);
                     Part(PrimitiveType.Cube, modelRoot, new Vector3(0f, 5.2f, 0f), new Vector3(1.2f, 3.8f, 1.2f), secondary);
-                    turretRoot = new GameObject("NovaxRelay").transform;
+                    turretRoot = new GameObject("Orbital-LanzeRelay").transform;
                     turretRoot.SetParent(modelRoot, false);
                     turretRoot.localPosition = new Vector3(0f, 7.6f, 0f);
                     Part(PrimitiveType.Sphere, turretRoot, Vector3.zero, Vector3.one * 2.2f, energyGlow);
                     Part(PrimitiveType.Cube, turretRoot, new Vector3(0f, 0f, 0f), new Vector3(6.8f, 0.35f, 1.4f), accentGlow);
                     break;
 
-                case UnitArchetype.ExpScathisArty:
+                case UnitArchetype.ExpHailstormArty:
                     Part(PrimitiveType.Cylinder, modelRoot, new Vector3(0f, 0.65f, 0f), new Vector3(7.6f, 0.65f, 7.6f), dark);
-                    turretRoot = new GameObject("ScathisBarrel").transform;
+                    turretRoot = new GameObject("HagelsturmBarrel").transform;
                     turretRoot.SetParent(modelRoot, false);
                     turretRoot.localPosition = new Vector3(0f, 2.6f, 0f);
                     Part(PrimitiveType.Cube, turretRoot, Vector3.zero, new Vector3(4.2f, 1.9f, 4.4f), primary);

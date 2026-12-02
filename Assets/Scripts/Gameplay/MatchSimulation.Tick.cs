@@ -218,7 +218,7 @@ namespace OutbreakCommander.Gameplay
                             energyDiscount += 0.0625f;
                         else if (o.Archetype == UnitArchetype.PowerGeneratorT2)
                             energyDiscount += 0.125f;
-                        else if (o.Archetype == UnitArchetype.PowerGeneratorT3 || o.Archetype == UnitArchetype.SolarParagonCore)
+                        else if (o.Archetype == UnitArchetype.PowerGeneratorT3 || o.Archetype == UnitArchetype.SolarSunCore)
                             energyDiscount += 0.25f;
                     }
 
@@ -240,7 +240,7 @@ namespace OutbreakCommander.Gameplay
                     {
                         if (o.Archetype == UnitArchetype.PowerGenerator) artilleryPower += 0.15f;
                         else if (o.Archetype == UnitArchetype.PowerGeneratorT2) artilleryPower += 0.30f;
-                        else if (o.Archetype == UnitArchetype.PowerGeneratorT3 || o.Archetype == UnitArchetype.SolarParagonCore) artilleryPower += 0.60f;
+                        else if (o.Archetype == UnitArchetype.PowerGeneratorT3 || o.Archetype == UnitArchetype.SolarSunCore) artilleryPower += 0.60f;
                         else if (o.Archetype == UnitArchetype.EnergyStorage) artilleryPower += 0.08f;
                     }
                 }

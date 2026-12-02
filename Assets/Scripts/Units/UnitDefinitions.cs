@@ -104,11 +104,11 @@ namespace OutbreakCommander.Units
 
         // Faction-Exclusive Units & Buildings (2 per Faction!)
         RavagerBunker,     // Directorate T2 Bldg: Thermobar-Bunker (800 Schild, 54m)
-        PercivalTank,      // Directorate T3 Land: Belagerungs-Koloss
+        ColossusTankT3,      // Directorate T3 Land: Belagerungs-Koloss
         NanoHiveStation,   // Helix T2 Bldg: Autonome Nano-Drohnen-Station (25 BP / 36m)
         ViperSpiderBot,    // Helix T2 Amphibious: Cyber-Stalker Spinne
         PrismHoverTank,    // Solaris T2 Hover: Solar-Prisma-Panzer
-        SolarParagonCore,  // Solaris T4 Bldg: Paragon-Kern (+6000 E/s, +150 M/s)
+        SolarSunCore,  // Solaris T4 Bldg: Sonnenkern (+6000 E/s, +150 M/s)
 
         // Experimental Units (T4 — built directly on terrain by T3 Engineers / T3 ACU / SACU!)
         ExpTitanAegis,
@@ -122,35 +122,35 @@ namespace OutbreakCommander.Units
         MassFabricatorT1,  // T1 Masse-Konverter (-18 E/s -> +1.2 M/s)
         FlakTurretT2,      // T2 Flak-Batterie (AOE Luftabwehr)
         TorpedoDefenseT2,  // T2 Schwere Torpedo-Plattform (WaterOnly)
-        HeavyArtilleryT3,  // T3 Schwere Artillerie (Duke / Disruptor)
+        HeavyArtilleryT3,  // T3 Schwere Artillerie
         OmniRadarT3,       // T3 Omni-Sensor-Array (BioScanner + +10% Turm-Feuerrate 90m)
 
         // Shared Land Units
         LandScoutT1,       // T1 Aufklärungs-Buggy
-        HeavyTankT2,       // T2 Kampfpanzer (Pillar / Obsidian)
-        GatlingBotT2,      // T2 Sturm-Mech (Mongoose / Hoplite)
-        AmphibiousTankT2,  // T2 Amphibien-Panzer (Riptide / Wagner / Blaze)
+        HeavyTankT2,       // T2 Kampfpanzer
+        GatlingBotT2,      // T2 Sturm-Mech
+        AmphibiousTankT2,  // T2 Amphibien-Panzer
         MobileFlakT2,      // T2 Mobiles Flak
         MobileSamT3,       // T3 Mobiler SAM-Starter
 
         // Shared Air Units
         AirScoutT1,        // T1 Luftaufklärer
-        FighterBomberT2,   // T2 Jagdbomber (Janus / Corsair)
-        TorpedoBomberT2,   // T2 Torpedobomber (Stork / Cormorant)
-        HeavyGunshipT3,    // T3 Schweres Gunship (Broadsword / Wailer / Restorer)
+        FighterBomberT2,   // T2 Jagdbomber
+        TorpedoBomberT2,   // T2 Torpedobomber
+        HeavyGunshipT3,    // T3 Schweres Gunship
 
         // Shared Naval Units
-        ShieldBoatT2,      // T2 Schild-Boot (Bulwark, 24m Schildkuppel)
+        ShieldBoatT2,      // T2 Schild-Boot
         CruiserT2,         // T2 Luftabwehr-Kreuzer
-        BattleshipT3,      // T3 Schlachtschiff (Summit / Galaxy / Omen)
+        BattleshipT3,      // T3 Schlachtschiff
         MissileSubT3,      // T3 Raketen-U-Boot
 
         // Symmetric Faction Exclusives (4 per Faction + legacy T2 Helix/Solaris hover/spider)
         SolarAegisTower,   // Solaris T2 Bldg: Aegis-Schildturm
-        BrickAssaultBot,   // Helix T3 Land: The Brick (amphibischer Belagerungs-Bot)
-        HarbingerHoverBot, // Solaris T3 Land: Harbinger Mark IV (Hover-Kampfbot)
-        ExpNovaxCenter,    // Directorate T4 Bldg: Novax-Orbital-Zentrum (460m Orbitalschlag)
-        ExpScathisArty,    // Helix T4 Bldg: Scathis Schnellfeuer-Artillerie (380m)
+        HeavyAssaultBotT3,   // Helix T3 Land: Sturmbrecher (amphibischer Belagerungs-Bot)
+        HeraldHoverBotT3, // Solaris T3 Land: Herold (Hover-Kampfbot)
+        ExpOrbitalLance,    // Directorate T4 Bldg: Orbital-Lanze (460m Orbitalschlag)
+        ExpHailstormArty,    // Helix T4 Bldg: Hagelsturm Schnellfeuer-Artillerie (380m)
         TacticalMissileDefense // T2 Taktische Raketenabwehr (fängt Sporenraketen ab) – immer hinten anhängen
     }
 
@@ -585,8 +585,8 @@ namespace OutbreakCommander.Units
                 3400f, 800f, 0f, 54f, 120f, 0.48f, 7.5f, 0f,
                 175f, 6400f, 720f, 0f, 0f, 30f, 3.0f),
 
-            [UnitArchetype.PercivalTank] = new UnitStats(
-                UnitArchetype.PercivalTank, "♦ T3 Belagerungs-Koloss", 3, 0, 0f, UnitDomain.Land,
+            [UnitArchetype.ColossusTankT3] = new UnitStats(
+                UnitArchetype.ColossusTankT3, "♦ T3 Belagerungs-Koloss", 3, 0, 0f, UnitDomain.Land,
                 false, false, false, false,
                 3300f, 900f, 8.6f, 48f, 235f, 0.95f, 4.2f, 0f,
                 245f, 6800f, 840f, 0f, 0f, 0f, 2.2f),
@@ -609,8 +609,8 @@ namespace OutbreakCommander.Units
                 760f, 550f, 14.5f, 56f, 130f, 1.15f, 4.5f, 0f,
                 125f, 3100f, 340f, 0f, 0f, 0f, 1.8f),
 
-            [UnitArchetype.SolarParagonCore] = new UnitStats(
-                UnitArchetype.SolarParagonCore, "♦ T4 Paragon-Kern", 4, 0, 0f, UnitDomain.Land,
+            [UnitArchetype.SolarSunCore] = new UnitStats(
+                UnitArchetype.SolarSunCore, "♦ T4 Sonnenkern", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 5200f, 2500f, 0f, 0f, 0f, 99f, 0f, 0f,
                 950f, 220000f, 16000f, 2400f, 65f, 0f, 4.5f),
@@ -741,26 +741,26 @@ namespace OutbreakCommander.Units
                 1350f, 1800f, 0f, 42f, 72f, 0.65f, 2.0f, 0f,
                 72f, 2800f, 340f, 0f, 0f, 14f, 1.9f),
 
-            [UnitArchetype.BrickAssaultBot] = new UnitStats(
-                UnitArchetype.BrickAssaultBot, "♦ T3 The Brick", 3, 0, 0f, UnitDomain.Amphibious,
+            [UnitArchetype.HeavyAssaultBotT3] = new UnitStats(
+                UnitArchetype.HeavyAssaultBotT3, "♦ T3 Sturmbrecher", 3, 0, 0f, UnitDomain.Amphibious,
                 false, false, false, false,
                 3400f, 0f, 10.5f, 34f, 210f, 0.72f, 2.5f, 0f,
                 145f, 6200f, 740f, 0f, 0f, 0f, 2.05f),
 
-            [UnitArchetype.HarbingerHoverBot] = new UnitStats(
-                UnitArchetype.HarbingerHoverBot, "♦ T3 Harbinger", 3, 0, 0f, UnitDomain.Amphibious,
+            [UnitArchetype.HeraldHoverBotT3] = new UnitStats(
+                UnitArchetype.HeraldHoverBotT3, "♦ T3 Herold", 3, 0, 0f, UnitDomain.Amphibious,
                 false, false, false, false,
                 2450f, 1150f, 12.8f, 38f, 235f, 0.85f, 2.8f, 0f,
                 140f, 6400f, 720f, 0f, 0f, 0f, 1.95f),
 
-            [UnitArchetype.ExpNovaxCenter] = new UnitStats(
-                UnitArchetype.ExpNovaxCenter, "♦ T4 Novax-Orbital", 4, 0, 0f, UnitDomain.Land,
+            [UnitArchetype.ExpOrbitalLance] = new UnitStats(
+                UnitArchetype.ExpOrbitalLance, "♦ T4 Orbital-Lanze", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 6200f, 2200f, 0f, 460f, 1450f, 5.2f, 12.0f, 950f,
                 720f, 145000f, 11500f, 0f, 0f, 120f, 4.2f),
 
-            [UnitArchetype.ExpScathisArty] = new UnitStats(
-                UnitArchetype.ExpScathisArty, "♦ T4 Scathis-Arty", 4, 0, 0f, UnitDomain.Land,
+            [UnitArchetype.ExpHailstormArty] = new UnitStats(
+                UnitArchetype.ExpHailstormArty, "♦ T4 Hagelsturm-Arty", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
                 5400f, 1400f, 0f, 380f, 460f, 1.15f, 9.5f, 380f,
                 680f, 135000f, 11000f, 0f, 0f, 90f, 4.0f)
@@ -828,19 +828,19 @@ namespace OutbreakCommander.Units
             return a switch
             {
                 UnitArchetype.RavagerBunker => Core.FactionId.Directorate,
-                UnitArchetype.PercivalTank => Core.FactionId.Directorate,
+                UnitArchetype.ColossusTankT3 => Core.FactionId.Directorate,
                 UnitArchetype.ExpTitanAegis => Core.FactionId.Directorate,
-                UnitArchetype.ExpNovaxCenter => Core.FactionId.Directorate,
+                UnitArchetype.ExpOrbitalLance => Core.FactionId.Directorate,
                 UnitArchetype.NanoHiveStation => Core.FactionId.Helix,
                 UnitArchetype.ViperSpiderBot => Core.FactionId.Helix,
-                UnitArchetype.BrickAssaultBot => Core.FactionId.Helix,
+                UnitArchetype.HeavyAssaultBotT3 => Core.FactionId.Helix,
                 UnitArchetype.ExpArachnoKraken => Core.FactionId.Helix,
-                UnitArchetype.ExpScathisArty => Core.FactionId.Helix,
+                UnitArchetype.ExpHailstormArty => Core.FactionId.Helix,
                 UnitArchetype.SolarAegisTower => Core.FactionId.Solaris,
                 UnitArchetype.PrismHoverTank => Core.FactionId.Solaris,
-                UnitArchetype.HarbingerHoverBot => Core.FactionId.Solaris,
+                UnitArchetype.HeraldHoverBotT3 => Core.FactionId.Solaris,
                 UnitArchetype.ExpValkyrie => Core.FactionId.Solaris,
-                UnitArchetype.SolarParagonCore => Core.FactionId.Solaris,
+                UnitArchetype.SolarSunCore => Core.FactionId.Solaris,
                 _ => null
             };
         }
@@ -890,14 +890,14 @@ namespace OutbreakCommander.Units
                 UnitArchetype.MobileMissileT2 => WeaponTargetMask.Ground,
                 UnitArchetype.MobileArtillery => WeaponTargetMask.Ground,
                 UnitArchetype.SniperBotT3 => WeaponTargetMask.Ground,
-                UnitArchetype.PercivalTank => WeaponTargetMask.Ground,
-                UnitArchetype.BrickAssaultBot => WeaponTargetMask.Ground,
-                UnitArchetype.HarbingerHoverBot => WeaponTargetMask.Ground,
+                UnitArchetype.ColossusTankT3 => WeaponTargetMask.Ground,
+                UnitArchetype.HeavyAssaultBotT3 => WeaponTargetMask.Ground,
+                UnitArchetype.HeraldHoverBotT3 => WeaponTargetMask.Ground,
                 UnitArchetype.T1Bomber => WeaponTargetMask.Ground,
                 UnitArchetype.ExpHellfire => WeaponTargetMask.Ground,
                 UnitArchetype.ExpArtillery => WeaponTargetMask.Ground,
-                UnitArchetype.ExpNovaxCenter => WeaponTargetMask.Ground,
-                UnitArchetype.ExpScathisArty => WeaponTargetMask.Ground,
+                UnitArchetype.ExpOrbitalLance => WeaponTargetMask.Ground,
+                UnitArchetype.ExpHailstormArty => WeaponTargetMask.Ground,
                 UnitArchetype.Commander => WeaponTargetMask.All,
                 UnitArchetype.SupportCommander => WeaponTargetMask.All,
                 UnitArchetype.PatrolBoat => WeaponTargetMask.All,

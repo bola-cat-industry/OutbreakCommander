@@ -62,7 +62,7 @@ namespace OutbreakCommander.UI
                     break;
 
                 case UnitArchetype.PowerGeneratorT3:
-                case UnitArchetype.SolarParagonCore:
+                case UnitArchetype.SolarSunCore:
                     DrawDisc(pixels, N, 32f, 32f, 20f, mid);
                     DrawDisc(pixels, N, 32f, 32f, 14f, dark);
                     DrawDisc(pixels, N, 32f, 32f, 8f, hi);
@@ -181,13 +181,13 @@ namespace OutbreakCommander.UI
                 case UnitArchetype.NukeSilo:
                 case UnitArchetype.TacticalMissileLauncher:
                 case UnitArchetype.MobileMissileT2:
-                case UnitArchetype.ExpNovaxCenter:
+                case UnitArchetype.ExpOrbitalLance:
                     FillRect(pixels, N, 12, 12, 52, 24, dark);
                     FillRect(pixels, N, 26, 20, 38, 46, hi); // Warhead body
                     DrawTriangle(pixels, N, 32, 56, 25, 45, 39, 45, hi); // Nose cone
                     FillRect(pixels, N, 18, 16, 26, 28, mid);
                     FillRect(pixels, N, 38, 16, 46, 28, mid);
-                    if (arch == UnitArchetype.ExpNovaxCenter) DrawArc(pixels, N, 32f, 36f, 22f, 2.5f, hi);
+                    if (arch == UnitArchetype.ExpOrbitalLance) DrawArc(pixels, N, 32f, 36f, 22f, 2.5f, hi);
                     break;
 
                 case UnitArchetype.AntiNukeDefense:
@@ -232,11 +232,11 @@ namespace OutbreakCommander.UI
                 case UnitArchetype.AmphibiousTankT2:
                 case UnitArchetype.FlameTank:
                 case UnitArchetype.PrismHoverTank:
-                case UnitArchetype.PercivalTank:
+                case UnitArchetype.ColossusTankT3:
                     FillRect(pixels, N, 12, 16, 46, 28, mid);
                     FillRect(pixels, N, 20, 28, 38, 38, hi);
                     FillRect(pixels, N, 36, 31, 55, 35, hi);
-                    if (arch == UnitArchetype.PercivalTank || arch == UnitArchetype.HeavyTankT2) FillRect(pixels, N, 36, 25, 53, 29, mid);
+                    if (arch == UnitArchetype.ColossusTankT3 || arch == UnitArchetype.HeavyTankT2) FillRect(pixels, N, 36, 25, 53, 29, mid);
                     if (arch == UnitArchetype.AmphibiousTankT2) DrawArc(pixels, N, 32f, 14f, 18f, 2f, hi);
                     break;
 
@@ -245,14 +245,14 @@ namespace OutbreakCommander.UI
                 case UnitArchetype.ExpTitanAegis:
                 case UnitArchetype.ExpArachnoKraken:
                 case UnitArchetype.ViperSpiderBot:
-                case UnitArchetype.BrickAssaultBot:
-                case UnitArchetype.HarbingerHoverBot:
+                case UnitArchetype.HeavyAssaultBotT3:
+                case UnitArchetype.HeraldHoverBotT3:
                     FillRect(pixels, N, 18, 12, 26, 28, mid);
                     FillRect(pixels, N, 38, 12, 46, 28, mid);
                     FillRect(pixels, N, 18, 28, 46, 46, hi);
                     FillRect(pixels, N, 44, 34, 56, 39, hi);
                     FillRect(pixels, N, 8, 34, 20, 39, hi);
-                    if (arch == UnitArchetype.HarbingerHoverBot) DrawArc(pixels, N, 32f, 14f, 18f, 2.5f, hi);
+                    if (arch == UnitArchetype.HeraldHoverBotT3) DrawArc(pixels, N, 32f, 14f, 18f, 2.5f, hi);
                     break;
 
                 case UnitArchetype.MobileArtillery:
@@ -262,11 +262,11 @@ namespace OutbreakCommander.UI
                 case UnitArchetype.SniperBotT3:
                 case UnitArchetype.ExpHellfire:
                 case UnitArchetype.ExpArtillery:
-                case UnitArchetype.ExpScathisArty:
+                case UnitArchetype.ExpHailstormArty:
                     FillRect(pixels, N, 14, 14, 48, 24, mid);
                     FillRect(pixels, N, 20, 24, 36, 36, hi);
                     DrawThickLine(pixels, N, 26, 32, 54, 52, 4, hi);
-                    if (arch == UnitArchetype.ExpScathisArty) DrawThickLine(pixels, N, 18, 36, 46, 54, 3, mid);
+                    if (arch == UnitArchetype.ExpHailstormArty) DrawThickLine(pixels, N, 18, 36, 46, 54, 3, mid);
                     break;
 
                 case UnitArchetype.ScoutDrone:

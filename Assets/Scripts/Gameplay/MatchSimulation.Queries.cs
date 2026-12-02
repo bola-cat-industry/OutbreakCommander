@@ -58,7 +58,7 @@ namespace OutbreakCommander.Gameplay
         public static bool HasAdjacencySynergy(UnitArchetype placing, UnitActor neighbor)
         {
             if (neighbor == null || !neighbor.Stats.IsBuilding) return false;
-            bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3 || placing == UnitArchetype.SolarParagonCore;
+            bool placingPower = placing == UnitArchetype.PowerGenerator || placing == UnitArchetype.PowerGeneratorT2 || placing == UnitArchetype.PowerGeneratorT3 || placing == UnitArchetype.SolarSunCore;
             bool placingFab = placing == UnitArchetype.MassFabricatorT1 || placing == UnitArchetype.MassFabricatorT2 || placing == UnitArchetype.MassFabricatorT3;
             bool placingFactory = placing == UnitArchetype.LandFactory || placing == UnitArchetype.AirFactory || placing == UnitArchetype.NavalShipyard || placing == UnitArchetype.SupportCommandGate;
             bool placingShield = placing == UnitArchetype.ShieldGenerator || placing == UnitArchetype.ShieldGeneratorT3 || placing == UnitArchetype.SolarAegisTower;
@@ -66,7 +66,7 @@ namespace OutbreakCommander.Gameplay
                 || placing == UnitArchetype.HeavyDefenseT2 || placing == UnitArchetype.FlakTurretT2 || placing == UnitArchetype.TorpedoDefenseT2
                 || placing == UnitArchetype.ArtilleryT2 || placing == UnitArchetype.HeavyArtilleryT3 || placing == UnitArchetype.TacticalMissileLauncher
                 || placing == UnitArchetype.SamLauncherT3 || placing == UnitArchetype.RavagerBunker || placing == UnitArchetype.SolarAegisTower
-                || placing == UnitArchetype.ExpArtillery || placing == UnitArchetype.ExpNovaxCenter || placing == UnitArchetype.ExpScathisArty;
+                || placing == UnitArchetype.ExpArtillery || placing == UnitArchetype.ExpOrbitalLance || placing == UnitArchetype.ExpHailstormArty;
 
             if (placing == UnitArchetype.MassStorage && (neighbor.Archetype == UnitArchetype.AlloyExtractor || neighbor.IsFactory || neighbor.IsMassFabricator)) return true;
             if (placing == UnitArchetype.EnergyStorage && (neighbor.IsPowerGenerator || neighbor.IsFactory || neighbor.IsAreaShieldGenerator || neighbor.IsMassFabricator)) return true;

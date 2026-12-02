@@ -209,7 +209,7 @@ namespace OutbreakCommander.UI
                 else if (u.IsAreaShieldGenerator && !u.Stats.IsBuilding)
                     extra = $"MOBILER SCHILD-DOM: {u.AreaShieldRadius:0}m Flächenschutz (-{u.EffectiveEnergyUpkeep:0} E/s)";
                 else if (u.IsPowerGenerator)
-                    extra = u.Archetype == UnitArchetype.SolarParagonCore
+                    extra = u.Archetype == UnitArchetype.SolarSunCore
                         ? $"PARAGON-KERN: +{u.EffectiveEnergyIncome:0} E/s · +{u.EffectiveMassIncome:0.0} M/s"
                         : $"ERTRAG: +{u.EffectiveEnergyIncome:0} E/s (+{Mathf.Min(4, u.AdjacentEnergyStorages) * 12.5f:0.0}% Adj · {u.AdjacentEnergyStorages}/4 Speicher)";
                 else if (u.IsFactory)

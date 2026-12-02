@@ -226,11 +226,11 @@ namespace OutbreakCommander.UI
                     AddBuildCard("T4 HELLFIRE", "115m · 3.8kM", UnitArchetype.ExpHellfire, Palette.PlayerDark, Palette.AlloyAccent, 4);
                     AddBuildCard("T4 SONNENBR.", "550m · 14kM", UnitArchetype.ExpArtillery, Palette.PlayerDark, Palette.UiDanger, 4);
                     if (sim.LocalFaction.Id == FactionId.Directorate)
-                        AddBuildCard("♦ NOVAX-ORBITAL", "460m Laser · 11.5kM", UnitArchetype.ExpNovaxCenter, Palette.EnergyAccent, Palette.ShadowDeep, 4);
+                        AddBuildCard("♦ ORBITAL-LANZE", "460m Laser · 11.5kM", UnitArchetype.ExpOrbitalLance, Palette.EnergyAccent, Palette.ShadowDeep, 4);
                     else if (sim.LocalFaction.Id == FactionId.Helix)
-                        AddBuildCard("♦ SCATHIS-ARTY", "380m Rapid · 11kM", UnitArchetype.ExpScathisArty, Palette.EnergyAccent, Palette.ShadowDeep, 4);
+                        AddBuildCard("♦ HAGELSTURM", "380m Rapid · 11kM", UnitArchetype.ExpHailstormArty, Palette.EnergyAccent, Palette.ShadowDeep, 4);
                     else if (sim.LocalFaction.Id == FactionId.Solaris)
-                        AddBuildCard("♦ PARAGON-KERN", "+2.4kE/+65M · 16kM", UnitArchetype.SolarParagonCore, Palette.EnergyAccent, Palette.ShadowDeep, 4);
+                        AddBuildCard("♦ SONNENKERN", "+2.4kE/+65M · 16kM", UnitArchetype.SolarSunCore, Palette.EnergyAccent, Palette.ShadowDeep, 4);
                 }
             }
             else if (_activeTechTab == 5 && hasAcu && sim.LocalCommander != null)
@@ -298,7 +298,7 @@ namespace OutbreakCommander.UI
                     else if (_activeTechTab == 2)
                     {
                         AddProdCard("T2 TECHNIKER", "Baut T2 · 130M", UnitArchetype.EngineerT2, Palette.PlayerDark, Palette.AlloyAccent, 2);
-                        AddProdCard("T2 KAMPFPANZER", "Pillar · 195M", UnitArchetype.HeavyTankT2, Palette.PlayerDark, Palette.PlayerPrimary, 2);
+                        AddProdCard("T2 KAMPFPANZER", "Schwer · 195M", UnitArchetype.HeavyTankT2, Palette.PlayerDark, Palette.PlayerPrimary, 2);
                         AddProdCard("T2 GATLING-BOT", "Rapid · 155M", UnitArchetype.GatlingBotT2, Palette.PlayerDark, Palette.PlayerSecondary, 2);
                         AddProdCard("T2 AMPHIBIEN-PZ.", "Land/See · 220M", UnitArchetype.AmphibiousTankT2, Palette.PlayerDark, Palette.BuildingGlass, 2);
                         AddProdCard("T2 HORDEN-BRECH.", "260M · 1.4kE", UnitArchetype.FlameTank, Palette.PlayerDark, Palette.AlloyAccent, 2);
@@ -318,11 +318,11 @@ namespace OutbreakCommander.UI
                         AddProdCard("T3 RAIL-SNIPER", "74m Präzis. · 780M", UnitArchetype.SniperBotT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
                         AddProdCard("T3 MOBILER SAM", "Luft 84m · 420M", UnitArchetype.MobileSamT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
                         if (sim.LocalFaction.Id == FactionId.Directorate)
-                            AddProdCard("♦ BELAGER.-KOLOSS", "900S · 980M", UnitArchetype.PercivalTank, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
+                            AddProdCard("♦ BELAGER.-KOLOSS", "900S · 980M", UnitArchetype.ColossusTankT3, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
                         else if (sim.LocalFaction.Id == FactionId.Helix)
-                            AddProdCard("♦ THE BRICK", "Amphib. 3.4kHP · 740M", UnitArchetype.BrickAssaultBot, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
+                            AddProdCard("♦ STURMBRECHER", "Amphib. 3.4kHP · 740M", UnitArchetype.HeavyAssaultBotT3, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
                         else if (sim.LocalFaction.Id == FactionId.Solaris)
-                            AddProdCard("♦ HARBINGER", "Hover+1.15kS · 720M", UnitArchetype.HarbingerHoverBot, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
+                            AddProdCard("♦ HEROLD", "Hover+1.15kS · 720M", UnitArchetype.HeraldHoverBotT3, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
                     }
                 }
                 else if (f.Archetype == UnitArchetype.AirFactory)
