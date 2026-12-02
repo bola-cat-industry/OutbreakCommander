@@ -5,7 +5,7 @@ namespace OutbreakCommander.World
     /// <summary>
     /// Wählbare Startplätze: jeder auf einer eigenen Landmasse, jeder mit 4 eigenen Start-Masse-Punkten.
     /// Im Koop darf jeder Platz nur von einem Spieler belegt werden.
-    /// Alle Positionen und Masse-Punkte sind auf festem Land geprüft (01.12.2026).
+    /// Die Plätze kommen aus der gewählten Karte (<see cref="MapLibrary"/>); jede Karte wird beim Bau geprüft.
     /// </summary>
     public static class StartLocations
     {
@@ -26,14 +26,8 @@ namespace OutbreakCommander.World
             }
         }
 
-        public static readonly StartLocation[] All =
-        {
-            new StartLocation("Kommando-Kontinent", "Südwest", new Vector2(-315f, -300f), 0),
-            new StartLocation("Nord-Hafen", "Nordwest", new Vector2(-280f, 330f), 2),
-            new StartLocation("Süd-Hygiene-Park", "Südost", new Vector2(320f, -330f), 3),
-            new StartLocation("Ost-Quarantäne", "Nordost", new Vector2(340f, 320f), 4),
-            new StartLocation("Neo-Zentrum", "Mitte", new Vector2(-70f, 60f), 1)
-        };
+        /// <summary>Startplätze der aktuell gewählten Karte.</summary>
+        public static StartLocation[] All => MapLibrary.Current.Starts;
 
         public static int Count => All.Length;
 

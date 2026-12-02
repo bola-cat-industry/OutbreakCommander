@@ -104,3 +104,12 @@ Player.log auf dem Mac: `~/Library/Logs/DefaultCompany/Outbreak Commander 2120/P
 | Host verlässt | Client zeigt „Der Host hat das Spiel beendet.“ |
 
 Nicht getestet: echte zweite Maschine, 3–4 Spieler, Windows-Build im Mehrspieler.
+
+## Karte und Lobby (ab v9.1)
+
+- `NetMapIndex` (NetworkVariable): Karte, die der Host in der Lobby wählt. Clients rufen bei Änderung
+  `BattlefieldBootstrap.LoadMap` auf; der Weltaufbau ist deterministisch (gleiche Bäume, Masse-Punkte, Brücken, IDs).
+  `StartMatchClientRpc` schickt den Kartenindex zusätzlich mit.
+- Lobby-Wünsche (Name, Fraktion, Startpunkt), die vor dem Connect-Callback ankommen, puffert der Host und wendet sie
+  beim Anlegen des Platzes an.
+- Die Lobby fasst so viele Spieler, wie die Karte Startplätze hat (höchstens 4).

@@ -1,0 +1,32 @@
+namespace OutbreakCommander.Core
+{
+    /// <summary>Versionsverlauf für den Startbildschirm (neueste zuerst). Bei jeder Version oben ergänzen.</summary>
+    public static class Changelog
+    {
+        public const string CurrentVersion = "v9.1";
+
+        public static readonly (string version, string date, string text)[] Entries =
+        {
+            ("v9.1", "02.12.2026", "Neues Hauptmenü (Einzelspieler, Mehrspieler, Einstellungen), Lobby wie in Supreme Commander mit Kartenvorschau, 10 Karten, Fraktionswappen und echte Commander-Bilder, Versionsverlauf."),
+            ("v9.0", "02.12.2026", "Spielbeender der Breed: Sporen-Silos mit eigenen Nukes und die Sporen-Kanone (520 m). Neue Geschoss-Optik für jede Waffenart."),
+            ("v8.9", "02.12.2026", "Landbrücken-Karte, Nest-Festung der Breed, SupCom-Balance (Experimentals, Schiffsreichweiten, T3-Fabrik), freie Techniker oben rechts."),
+            ("v8.8", "02.12.2026", "Baupläne als durchsichtige Umrisse, alle Bauaufträge auf einmal abbrechen."),
+            ("v8.7", "02.12.2026", "Eskalierende Breed, 19 neue Mutationen, Zwischenfälle, Teilen im Koop, taktische Raketen."),
+            ("v8.6", "02.12.2026", "Breed baut Gebäude, Bomber-Anflüge, Bereichs-Bergen, Generator-Explosionen, mehr Musik, Sprachansagen."),
+            ("v8.5", "01.12.2026", "Baupläne, Teamfarben, Reichweiten-Ringe, sichtbare Geschosse, 5 Schwierigkeitsstufen, SupCom-Bauzeiten, Städte zurückerobern."),
+            ("v8.4", "01.12.2026", "Koop-Client sieht Bau-Anzeigen, Formationen, Techniker aus jeder Fabrik."),
+            ("v8.3", "01.12.2026", "Hintergrundmusik als Melodie."),
+            ("v8.2", "01.12.2026", "Code aufgeteilt, aufgeräumt und optimiert."),
+            ("v8.1", "01.12.2026", "Wählbare Startpunkte für Solo und Koop."),
+            ("v8.0", "01.12.2026", "Online-Koop für bis zu 4 Spieler (Raum-Code über Unity Relay oder LAN)."),
+            ("v7.1", "01.12.2026", "Komplette SupCom-Einheitenliste (85 Typen), ausgeglichene Fraktionen."),
+            ("v7.0", "01.12.2026", "Volles SupCom-Arsenal: Fabrikatoren, Quantentor, SACU, Mauern, Artillerie, TML, SAM, U-Boote."),
+            ("v6.x", "01.12.2026", "Strategische Icons, Nukes und Anti-Nukes, Abriss und Bergung, SupCom-Steuerung, kompakte Befehlsleiste."),
+            ("v5.0", "30.11.2026", "3-m-Bauraster, Schildkuppeln, Tech-Reiter T1–T4, Reichweiten-Vorschau."),
+            ("v4.x", "30.11.2026", "1000-m-Kontinente, Bauketten mit Shift, Nachbarschafts-Boni, lebende Zivilisten."),
+            ("v3.0", "30.11.2026", "3D-Gelände mit Wäldern, T1–T3 Techniker, Fabrik-Upgrades, Brücken."),
+            ("v2.0", "30.11.2026", "Drei Fraktionen, Land/Luft/See."),
+            ("v1.0", "30.11.2026", "Erste spielbare Version.")
+        };
+    }
+}

@@ -47,8 +47,9 @@ namespace OutbreakCommander.UI
             _radioNameText.text = $"{fac.CommanderName.ToUpper()} ({fac.Name})";
             _radioNameText.color = fac.AccentColor;
             _radioQuoteText.text = $"„{quote}“";
-            var sp = Resources.Load<Sprite>(fac.PortraitResourcePath);
-            _radioPortrait.sprite = sp != null ? sp : _whiteSprite;
+            // Commander so, wie er im Spiel aussieht (sonst das Fraktionswappen)
+            _radioPortrait.sprite = FactionVisuals.GetPortrait(fac.Id) ?? FactionVisuals.GetEmblem(fac.Id);
+            _radioPortrait.color = Color.white;
             _radioPanel.SetActive(true);
             _radioTimer = 8.5f;
         }

@@ -46,6 +46,14 @@ namespace OutbreakCommander.World
                 _headMat = MaterialLibrary.GetLit("CitizenHead", Palette.UiTextLight, 0.25f, 0f);
         }
 
+        /// <summary>Alle Bürger entfernen (Kartenwechsel).</summary>
+        public void ClearAll()
+        {
+            for (int i = 0; i < _citizens.Count; i++)
+                if (_citizens[i].Root != null) Destroy(_citizens[i].Root.gameObject);
+            _citizens.Clear();
+        }
+
         public void SpawnCitizensForDistrict(CityDistrict district, MapGrid grid, int count = 14)
         {
             if (district == null || grid == null) return;

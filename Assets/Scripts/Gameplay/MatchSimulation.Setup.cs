@@ -91,6 +91,25 @@ namespace OutbreakCommander.Gameplay
             Notice?.Invoke($"KOOP-EINSATZ ({ActivePlayerCount} COMMANDER) AUF {OutbreakIslandName.ToUpper()}!", LocalFaction.AccentColor);
         }
 
+        /// <summary>
+        /// Kartenwechsel im Titel/in der Lobby: Einheiten, Breed-Gebäude, Zombies, Bürger und alle Weltlisten leeren.
+        /// Die GameObjects der Welt selbst zerstört der Bootstrap (gemeinsamer World-Knoten).
+        /// </summary>
+        public void ClearWorldForMapChange()
+        {
+            ClearAllPlayerUnits();
+            for (int i = 0; i < BreedStructures.Count; i++)
+                if (BreedStructures[i] != null) Destroy(BreedStructures[i].gameObject);
+            BreedStructures.Clear();
+            HordeManager?.ClearAllZombies();
+            CivilianCrowd?.ClearAll();
+            Bridges.Clear();
+            Districts.Clear();
+            AlloyDeposits.Clear();
+            Hives.Clear();
+            Reclaimables.Clear();
+        }
+
         private void ClearAllPlayerUnits()
         {
             for (int i = 0; i < Units.Count; i++)

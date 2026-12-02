@@ -17,6 +17,11 @@ namespace OutbreakCommander.Networking
     /// <summary>Lobby: Plätze vergeben, Fraktion und Startpunkt wählen, Match starten.</summary>
     public partial class CoopNetworkBridge
     {
+        // Wünsche, die ein Client schickt, bevor sein Lobby-Platz existiert (RPC kommt vor dem Connect-Callback)
+        private readonly Dictionary<ulong, FixedString32Bytes> _pendingNames = new Dictionary<ulong, FixedString32Bytes>();
+        private readonly Dictionary<ulong, byte> _pendingFactions = new Dictionary<ulong, byte>();
+        private readonly Dictionary<ulong, byte> _pendingSpots = new Dictionary<ulong, byte>();
+
         private void OnClientConnected(ulong clientId)
         {
             if (!IsServer) return;
@@ -25,9 +30,9 @@ namespace OutbreakCommander.Networking
 
             // Lobby voll oder Match läuft schon: Client sauber abweisen, statt ihn ohne Slot
             // verbunden zu lassen (er würde sonst als Spieler 0 = Host Befehle senden).
-            if (LobbySlots.Count >= MatchSimulation.MaxCoopPlayers || NetMatchPhase.Value != 0)
+            if (LobbySlots.Count >= LobbyCapacity || NetMatchPhase.Value != 0)
             {
-                string reason = NetMatchPhase.Value != 0 ? "Das Match läuft bereits." : "Die Lobby ist voll (4/4).";
+                string reason = NetMatchPhase.Value != 0 ? "Das Match läuft bereits." : $"Die Lobby ist voll ({LobbyCapacity}/{LobbyCapacity}).";
                 NetworkManager.Singleton.DisconnectClient(clientId, reason);
                 return;
             }
@@ -37,6 +42,9 @@ namespace OutbreakCommander.Networking
         private void OnClientDisconnected(ulong clientId)
         {
             if (!IsServer) return;
+            _pendingNames.Remove(clientId);
+            _pendingFactions.Remove(clientId);
+            _pendingSpots.Remove(clientId);
             for (int i = LobbySlots.Count - 1; i >= 0; i--)
             {
                 if (LobbySlots[i].ClientId == clientId)
@@ -60,13 +68,20 @@ namespace OutbreakCommander.Networking
 
             // Host bekommt seinen Wunsch-Startplatz, Gäste den ersten freien (wechselbar in der Lobby).
             int spot = isHost ? StartLocations.Clamp(StartLocations.SelectedIndex) : FirstFreeStartSpot();
+            if (_pendingSpots.TryGetValue(clientId, out var wantedSpot) && wantedSpot < StartLocations.Count && GetSlotIndexAtStartSpot(wantedSpot) < 0) spot = wantedSpot;
+            if (_pendingFactions.TryGetValue(clientId, out var wantedFaction)) factionId = (byte)Mathf.Clamp(wantedFaction, 0, 2);
+            var name = new FixedString32Bytes(isHost && GameSettings.HasCustomName ? GameSettings.PlayerName : $"Commander {nextPid + 1}");
+            if (_pendingNames.TryGetValue(clientId, out var wantedName)) name = wantedName;
+            _pendingSpots.Remove(clientId);
+            _pendingFactions.Remove(clientId);
+            _pendingNames.Remove(clientId);
 
             LobbySlots.Add(new LobbySlot
             {
                 ClientId = clientId,
                 PlayerId = nextPid,
                 FactionId = factionId,
-                PlayerName = new FixedString32Bytes($"Commander {nextPid + 1}"),
+                PlayerName = name,
                 IsHost = isHost,
                 StartSpot = (byte)spot
             });
@@ -120,9 +135,10 @@ namespace OutbreakCommander.Networking
                     var slot = LobbySlots[i];
                     slot.StartSpot = (byte)wanted;
                     LobbySlots[i] = slot;
-                    break;
+                    return;
                 }
             }
+            _pendingSpots[sender] = (byte)wanted;
         }
 
         public int GetPlayerIdForClient(ulong clientId)
@@ -152,10 +168,52 @@ namespace OutbreakCommander.Networking
                     var slot = LobbySlots[i];
                     slot.FactionId = clamped;
                     LobbySlots[i] = slot;
-                    break;
+                    return;
                 }
             }
+            _pendingFactions[sender] = clamped;
         }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void RequestNameServerRpc(FixedString32Bytes name, RpcParams rpcParams = default)
+        {
+            ulong sender = rpcParams.Receive.SenderClientId;
+            string clean = name.ToString().Trim();
+            if (string.IsNullOrEmpty(clean)) return;
+            var fixedName = new FixedString32Bytes(clean.Length > 24 ? clean.Substring(0, 24) : clean);
+            for (int i = 0; i < LobbySlots.Count; i++)
+            {
+                if (LobbySlots[i].ClientId != sender) continue;
+                var slot = LobbySlots[i];
+                slot.PlayerName = fixedName;
+                LobbySlots[i] = slot;
+                return;
+            }
+            _pendingNames[sender] = fixedName;
+        }
+
+        /// <summary>Host wählt die Karte: Welt lokal neu bauen, Clients folgen über NetMapIndex. Startplätze werden neu verteilt.</summary>
+        public void SetLobbyMap(int index)
+        {
+            if (!IsServer || !IsSpawned || NetMatchPhase.Value != 0) return;
+            index = Mathf.Clamp(index, 0, MapLibrary.Count - 1);
+            BattlefieldBootstrap.Instance?.LoadMap(index);
+            NetMapIndex.Value = index;
+            // Startplätze: gültig und eindeutig halten
+            var used = new HashSet<int>();
+            for (int i = 0; i < LobbySlots.Count; i++)
+            {
+                var slot = LobbySlots[i];
+                int spot = slot.StartSpot < StartLocations.Count ? slot.StartSpot : 0;
+                if (used.Contains(spot))
+                    for (int s = 0; s < StartLocations.Count; s++) if (!used.Contains(s)) { spot = s; break; }
+                used.Add(spot);
+                if (spot != slot.StartSpot) { slot.StartSpot = (byte)spot; LobbySlots[i] = slot; }
+            }
+        }
+
+        /// <summary>Lobby voll bei so vielen Spielern, wie die Karte Startplätze hat (max. 4).</summary>
+        public int LobbyCapacity => Mathf.Min(MatchSimulation.MaxCoopPlayers, MapLibrary.Current.MaxPlayers);
 
         public void SetLobbyDifficulty(Difficulty level)
         {
@@ -173,7 +231,6 @@ namespace OutbreakCommander.Networking
                 if (LobbySlots[i].PlayerId == i) continue;
                 var slot = LobbySlots[i];
                 slot.PlayerId = i;
-                slot.PlayerName = new FixedString32Bytes($"Commander {i + 1}");
                 LobbySlots[i] = slot;
             }
 
@@ -206,13 +263,14 @@ namespace OutbreakCommander.Networking
 
             // Zuordnung Spieler-ID → Client direkt mitschicken: die Lobby-Liste (NetworkList) kann beim
             // Client erst nach diesem RPC ankommen.
-            StartMatchClientRpc(regionIdx, count, factionBytes, spotBytes, clientIds, (int)DifficultySettings.Selected);
+            StartMatchClientRpc(regionIdx, count, factionBytes, spotBytes, clientIds, (int)DifficultySettings.Selected, MapLibrary.CurrentIndex);
         }
 
         [Rpc(SendTo.NotServer)]
-        private void StartMatchClientRpc(int regionIdx, int playerCount, byte[] factionBytes, byte[] spotBytes, ulong[] clientIds, int difficulty)
+        private void StartMatchClientRpc(int regionIdx, int playerCount, byte[] factionBytes, byte[] spotBytes, ulong[] clientIds, int difficulty, int mapIndex)
         {
             DifficultySettings.Selected = (Difficulty)difficulty;
+            if (mapIndex != MapLibrary.CurrentIndex) BattlefieldBootstrap.Instance?.LoadMap(mapIndex);
             var factions = new FactionId[MatchSimulation.MaxCoopPlayers];
             var spots = new int[MatchSimulation.MaxCoopPlayers];
             for (int i = 0; i < factions.Length && i < factionBytes.Length; i++)

@@ -56,6 +56,8 @@ namespace OutbreakCommander.Networking
         public readonly NetworkVariable<int> NetMatchPhase = new NetworkVariable<int>(0);
         public readonly NetworkVariable<int> NetDifficulty = new NetworkVariable<int>((int)Difficulty.Normal);
         public readonly NetworkVariable<int> NetOutbreakRegionIndex = new NetworkVariable<int>(4);
+        /// <summary>Vom Host gewählte Karte (Index in MapLibrary). Clients bauen die Welt bei Änderung neu.</summary>
+        public readonly NetworkVariable<int> NetMapIndex = new NetworkVariable<int>(0);
         public readonly NetworkVariable<float> NetMatchElapsed = new NetworkVariable<float>(0f);
         public readonly NetworkVariable<int> NetZombiesKilled = new NetworkVariable<int>(0);
         public readonly NetworkVariable<FixedString128Bytes> NetEndReason = new NetworkVariable<FixedString128Bytes>();
@@ -90,11 +92,14 @@ namespace OutbreakCommander.Networking
             if (GameLoop.Instance != null)
                 GameLoop.Instance.StateChanged += HandleServerGameStateChanged;
 
+            NetMapIndex.OnValueChanged += OnNetMapChanged;
+
             if (IsServer)
             {
                 MatchSimulation.Instance.IsNetworkClientOnly = false;
                 NetMatchPhase.Value = 0;
                 NetDifficulty.Value = (int)DifficultySettings.Selected;
+                NetMapIndex.Value = MapLibrary.CurrentIndex;
                 LobbySlots.Clear();
                 AddSlotForClient(NetworkManager.Singleton.LocalClientId, (byte)FactionDefinitions.SelectedFaction, isHost: true);
 
@@ -104,13 +109,21 @@ namespace OutbreakCommander.Networking
             else if (IsClient)
             {
                 MatchSimulation.Instance.IsNetworkClientOnly = true;
+                if (NetMapIndex.Value != MapLibrary.CurrentIndex) BattlefieldBootstrap.Instance?.LoadMap(NetMapIndex.Value);
                 RequestFactionServerRpc((byte)FactionDefinitions.SelectedFaction);
+                if (GameSettings.HasCustomName) RequestNameServerRpc(new FixedString32Bytes(GameSettings.PlayerName));
                 RequestStartSpotServerRpc((byte)StartLocations.Clamp(StartLocations.SelectedIndex));
             }
         }
 
+        private void OnNetMapChanged(int previous, int current)
+        {
+            if (!IsServer && current != MapLibrary.CurrentIndex) BattlefieldBootstrap.Instance?.LoadMap(current);
+        }
+
         public override void OnNetworkDespawn()
         {
+            NetMapIndex.OnValueChanged -= OnNetMapChanged;
             if (MatchSimulation.Instance != null)
             {
                 MatchSimulation.Instance.NetworkCommandSubmitted -= HandleLocalNetworkCommand;

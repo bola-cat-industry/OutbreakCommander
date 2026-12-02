@@ -59,6 +59,9 @@ Wo was liegt in `Assets/Scripts`. Mehrspieler-Details stehen in [NETWORKING.md](
 | Landbrücken | `World/TerrainBuilder2120.cs` (`LandCorridors`) | Landring zwischen den äußeren Kontinenten; Binnenmeer + Seebrücken bleiben |
 | Spielbeender der Breed | `Gameplay/MatchSimulation.BreedGameEnders.cs` | Sporen-Silos (eigene Nukes, 60-s-Warnung) und Sporen-Kanone (520 m Artillerie); Freischaltung nach Zeit/Schwierigkeit |
 | Geschoss-Optik | `VFX/ProjectileVfx.cs`, `VFX/CombatVfxManager.cs` | eigenes Aussehen je Waffenart: Mündungsfeuer, Leuchtspur, Rauchfahne, Laserkern, Flammenstrahl, Kielwasser, Einschläge |
+| Karten | `World/MapLibrary.cs`, `World/TerrainBuilder2120.cs` | 10 Karten als Daten (Grundland, Lappen, Seen/Flüsse, Regionen, Landbrücken, Brücken, Starts); `BattlefieldBootstrap.LoadMap` baut die Welt unter einem World-Knoten neu |
+| Titel & Lobby | `UI/GameHudController.TitleLobby.cs` | Seiten Hauptmenü (mit Versionsverlauf aus `Core/Changelog.cs`), Einzelspieler, Mehrspieler, Lobby, Einstellungen (`Core/GameSettings.cs`) |
+| Fraktionsbilder | `UI/FactionVisuals.cs` | gezeichnete Wappen und per Kamera gerenderte ACU-Modelle statt Personen-Porträts |
 | Städte | `World/CityDistrict.cs`, `MatchSimulation.WorldEvents.cs` | Gefallene Städte stärken die Breed und werden zu kleinen Nestern; 20 s halten ohne Zombies = zurückerobert |
 | Breed-Gebäude | `World/BreedStructure.cs`, `MatchSimulation.Breed.cs` | Brutstätte, Sporen-Flak, Säureturm, Anti-Nuke-Knoten; Bauabstand und Höchstzahl je Schwierigkeit |
 | Bergen | `MatchSimulation.Reclaim.cs`, `UnitActor.Orders.cs` | IDs für Gelände-Objekte/Wracks, Wracks verschwinden nach 4 min, Bereichs-Bergen, Patrouille sammelt mit |

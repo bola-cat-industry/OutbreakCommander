@@ -143,7 +143,7 @@ namespace OutbreakCommander.Audio
         /// <summary>Sprachansage abspielen (z. B. "nuke_detected"). Gleiche Ansage nicht doppelt einreihen.</summary>
         public void PlayVoice(string id)
         {
-            if (string.IsNullOrEmpty(id) || _voiceQueue.Contains(id) || _voiceQueue.Count > 3) return;
+            if (string.IsNullOrEmpty(id) || !Core.GameSettings.VoiceEnabled || _voiceQueue.Contains(id) || _voiceQueue.Count > 3) return;
             _voiceQueue.Enqueue(id);
         }
 

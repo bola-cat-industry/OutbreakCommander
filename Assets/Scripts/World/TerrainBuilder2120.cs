@@ -33,7 +33,7 @@ namespace OutbreakCommander.World
             }
         }
 
-        private readonly struct ContinentLobe
+        public readonly struct ContinentLobe
         {
             public readonly Vector2 Center;
             public readonly float Radius;
@@ -47,62 +47,10 @@ namespace OutbreakCommander.World
             }
         }
 
-        // Major Continental Regions (1000m x 1000m Seton's-Clutch-inspired Continental Map!)
-        public static readonly IslandRegion[] Regions =
-        {
-            // Fixed Safe Player Start Continent (Huge Southwest Mainland!)
-            new IslandRegion("Kommando-Kontinent", new Vector2(-315f, -300f), 175f, false, 0),
-            // Huge Central Heartland Metropolis
-            new IslandRegion("Neo-Zentrum 2120", new Vector2(-15f, -10f), 160f, false, 160),
-            // Large North Peninsula
-            new IslandRegion("Nord-Hafen Arkologie", new Vector2(-245f, 290f), 150f, true, 110),
-            // Large South-East Peninsula
-            new IslandRegion("Süd-Hygiene-Park", new Vector2(265f, -285f), 150f, true, 105),
-            // Huge Northeast Quarantine Continent (>= 560m safe distance from player!)
-            new IslandRegion("Ost-Quarantäne-Kontinent", new Vector2(290f, 275f), 170f, true, 120),
-            // Strategic East Ocean Naval/Air Atoll
-            new IslandRegion("Solaris-Außenatoll", new Vector2(405f, -15f), 82f, true, 75)
-        };
-
-        // Secondary overlapping landmass lobes to sculpt authentic broad continents, bays, and peninsulas
-        private static readonly ContinentLobe[] ExtraLobes =
-        {
-            // Southwest Player Continent broad plains & headland
-            new ContinentLobe(new Vector2(-375f, -150f), 115f, 1.0f),
-            new ContinentLobe(new Vector2(-160f, -355f), 118f, 0.8f),
-            new ContinentLobe(new Vector2(-235f, -210f), 96f, 0.4f),
-            // Central Heartland extensions
-            new ContinentLobe(new Vector2(-110f, 75f), 95f, 1.2f),
-            new ContinentLobe(new Vector2(105f, -100f), 98f, 1.0f),
-            // North Peninsula extension
-            new ContinentLobe(new Vector2(-105f, 330f), 112f, 1.1f),
-            // South-East Peninsula extension
-            new ContinentLobe(new Vector2(340f, -155f), 110f, 1.0f),
-            // Northeast Quarantine Continent broad mainland
-            new ContinentLobe(new Vector2(150f, 340f), 118f, 1.2f),
-            new ContinentLobe(new Vector2(370f, 145f), 115f, 1.1f)
-        };
-
-        /// <summary>
-        /// Landbrücken (v8.9, SupCom-Stil): breite Landstreifen verbinden die äußeren Kontinente zu einem Ring.
-        /// Truppen können über Land vorrücken; das Binnenmeer um Neo-Zentrum bleibt für Flotten und wird
-        /// weiter von den Seebrücken überspannt. Jeder Eintrag ist eine Strecke von A nach B mit halber Breite.
-        /// </summary>
-        public static readonly (Vector2 a, Vector2 b, float halfWidth)[] LandCorridors =
-        {
-            // West: Kommando-Kontinent ↔ Nord-Hafen
-            (new Vector2(-390f, -150f), new Vector2(-412f, 40f), 44f),
-            (new Vector2(-412f, 40f), new Vector2(-300f, 250f), 44f),
-            // Süd: Kommando-Kontinent ↔ Süd-Hygiene-Park
-            (new Vector2(-170f, -378f), new Vector2(40f, -405f), 42f),
-            (new Vector2(40f, -405f), new Vector2(230f, -320f), 42f),
-            // Nord: Nord-Hafen ↔ Ost-Quarantäne
-            (new Vector2(-120f, 360f), new Vector2(40f, 408f), 42f),
-            (new Vector2(40f, 408f), new Vector2(170f, 360f), 42f),
-            // Ost: Süd-Hygiene-Park ↔ Solaris-Atoll ↔ Ost-Quarantäne
-            (new Vector2(330f, -175f), new Vector2(405f, -60f), 40f),
-            (new Vector2(405f, 40f), new Vector2(375f, 160f), 40f)
-        };
+        /// <summary>Regionen, Lappen und Landbrücken der aktuell gewählten Karte (siehe <see cref="MapLibrary"/>).</summary>
+        public static IslandRegion[] Regions => MapLibrary.Current.Regions;
+        private static ContinentLobe[] ExtraLobes => MapLibrary.Current.Lobes;
+        public static (Vector2 a, Vector2 b, float halfWidth)[] LandCorridors => MapLibrary.Current.Corridors;
 
         public static Terrain BuildArchipelagoTerrain(Transform parent, MapGrid grid, List<ReclaimableProp> reclaimOut)
         {
@@ -202,16 +150,49 @@ namespace OutbreakCommander.World
             return terrain;
         }
 
-        private static float EvaluateHeight(float wx, float wz)
+        private static float EvaluateHeight(float wx, float wz) => EvaluateHeight(MapLibrary.Current, wx, wz);
+
+        /// <summary>Geländehöhe einer Karte an (wx, wz): Grund → Lappen → Seen/Flüsse schneiden → Regionen/Landbrücken.</summary>
+        public static float EvaluateHeight(MapDefinition map, float wx, float wz)
         {
-            float maxIsland = 1.2f; // deep seafloor
             float n1 = Mathf.PerlinNoise((wx + 1200f) * 0.0085f, (wz + 1200f) * 0.0085f);
             float n2 = Mathf.PerlinNoise((wx + 2800f) * 0.022f, (wz + 2800f) * 0.022f);
+            Vector2 p = new Vector2(wx, wz);
 
-            for (int i = 0; i < Regions.Length; i++)
+            // 1. Grund: Meeresboden oder (BaseLand) welliges Land
+            float h = map.BaseLand ? WaterLevel + 2.7f + n2 * 4.4f + n1 * 2.6f : 1.2f;
+
+            // 2. Kontinent-Lappen
+            for (int i = 0; i < map.Lobes.Length; i++)
             {
-                var r = Regions[i];
-                float d = Vector2.Distance(new Vector2(wx, wz), r.Center);
+                var lobe = map.Lobes[i];
+                float d = Vector2.Distance(p, lobe.Center);
+                float warpedRadius = lobe.Radius * (0.86f + n1 * 0.26f);
+                if (d < warpedRadius * 1.2f)
+                {
+                    float t = Mathf.Clamp01(1f - (d / warpedRadius));
+                    float plateau = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 2.5f));
+                    float baseElev = WaterLevel + (2.7f + lobe.HeightBoost) * plateau;
+                    float hills = (n2 * 5.2f + n1 * 3.0f) * plateau;
+                    float lh = Mathf.Lerp(1.5f, baseElev + hills, Mathf.SmoothStep(0f, 1f, t * 3.0f));
+                    if (lh > h) h = lh;
+                }
+            }
+
+            // 3. Seen und Flüsse schneiden Wasser hinein (weiche Ufer)
+            for (int i = 0; i < map.Lakes.Length; i++)
+                h = Carve(h, Vector2.Distance(p, map.Lakes[i].center), map.Lakes[i].radius * (0.86f + n1 * 0.28f));
+            for (int i = 0; i < map.Rivers.Length; i++)
+            {
+                var r = map.Rivers[i];
+                h = Carve(h, SegmentDistance(p, r.a, r.b), r.halfWidth * (0.85f + n1 * 0.3f));
+            }
+
+            // 4. Regionen (Städte, Starts, Inseln) und Landbrücken setzen wieder Land
+            for (int i = 0; i < map.Regions.Length; i++)
+            {
+                var r = map.Regions[i];
+                float d = Vector2.Distance(p, r.Center);
                 float warpedRadius = r.Radius * (0.88f + n1 * 0.24f);
                 if (d < warpedRadius * 1.2f)
                 {
@@ -220,34 +201,15 @@ namespace OutbreakCommander.World
                     float baseElev = WaterLevel + 2.8f * plateau;
                     float hillFactor = Mathf.SmoothStep(0.22f, 0.72f, d / r.Radius) * plateau;
                     float hills = (n2 * 6.8f + n1 * 3.8f) * hillFactor;
-                    float h = Mathf.Lerp(1.5f, baseElev + hills, Mathf.SmoothStep(0f, 1f, t * 3.0f));
-                    if (h > maxIsland) maxIsland = h;
+                    float rh = Mathf.Lerp(1.5f, baseElev + hills, Mathf.SmoothStep(0f, 1f, t * 3.0f));
+                    if (rh > h) h = rh;
                 }
             }
 
-            for (int i = 0; i < ExtraLobes.Length; i++)
+            for (int i = 0; i < map.Corridors.Length; i++)
             {
-                var lobe = ExtraLobes[i];
-                float d = Vector2.Distance(new Vector2(wx, wz), lobe.Center);
-                float warpedRadius = lobe.Radius * (0.86f + n1 * 0.26f);
-                if (d < warpedRadius * 1.2f)
-                {
-                    float t = Mathf.Clamp01(1f - (d / warpedRadius));
-                    float plateau = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 2.5f));
-                    float baseElev = WaterLevel + (2.7f + lobe.HeightBoost) * plateau;
-                    float hills = (n2 * 5.2f + n1 * 3.0f) * plateau;
-                    float h = Mathf.Lerp(1.5f, baseElev + hills, Mathf.SmoothStep(0f, 1f, t * 3.0f));
-                    if (h > maxIsland) maxIsland = h;
-                }
-            }
-
-            for (int i = 0; i < LandCorridors.Length; i++)
-            {
-                var c = LandCorridors[i];
-                Vector2 p = new Vector2(wx, wz);
-                Vector2 ab = c.b - c.a;
-                float t01 = Mathf.Clamp01(Vector2.Dot(p - c.a, ab) / Mathf.Max(1f, ab.sqrMagnitude));
-                float d = Vector2.Distance(p, c.a + ab * t01);
+                var c = map.Corridors[i];
+                float d = SegmentDistance(p, c.a, c.b);
                 float warped = c.halfWidth * (0.80f + n1 * 0.40f);
                 if (d < warped * 1.2f)
                 {
@@ -255,12 +217,27 @@ namespace OutbreakCommander.World
                     float plateau = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t * 2.4f));
                     float baseElev = WaterLevel + 2.9f * plateau;
                     float hills = (n2 * 4.6f + n1 * 2.6f) * plateau;
-                    float h = Mathf.Lerp(1.5f, baseElev + hills, Mathf.SmoothStep(0f, 1f, t * 3.0f));
-                    if (h > maxIsland) maxIsland = h;
+                    float ch = Mathf.Lerp(1.5f, baseElev + hills, Mathf.SmoothStep(0f, 1f, t * 3.0f));
+                    if (ch > h) h = ch;
                 }
             }
 
-            return maxIsland;
+            return h;
+        }
+
+        private static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float t01 = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(1f, ab.sqrMagnitude));
+            return Vector2.Distance(p, a + ab * t01);
+        }
+
+        /// <summary>Wasser bis Radius r, weicher Übergang bis 1,35 r.</summary>
+        private static float Carve(float h, float d, float r)
+        {
+            if (d >= r * 1.35f) return h;
+            float t = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((d - r * 0.9f) / (r * 0.45f)));
+            return Mathf.Min(h, Mathf.Lerp(1.2f, h, t));
         }
 
         private static bool IsNearCityCenter(float wx, float wz)
