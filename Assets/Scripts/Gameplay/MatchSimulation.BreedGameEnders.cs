@@ -11,13 +11,16 @@ namespace OutbreakCommander.Gameplay
     /// Spielbeender der Breed (nur Host):
     /// - Sporen-Silo: lädt eine eigene Sporen-Nuke (Leicht 330 s … Apokalypse 210 s), warnt 60 s vorher,
     ///   startet dann vom Silo. Mehrere Silos = mehrere Nukes. Gegenmittel: Strategische Raketenabwehr.
-    /// - Sporen-Kanone: schwere Säure-Artillerie mit 520 m Reichweite, beschießt bevorzugt Gebäude.
+    /// - Sporen-Kanone: schwere Säure-Artillerie, erreicht die ganze Karte, beschießt bevorzugt Gebäude.
     /// Beide brauchen 100/120 s zum Wachsen und werden laut angekündigt – genug Zeit für einen Gegenschlag.
     /// Freischaltung und Anzahl hängen von Spielzeit, Schwierigkeit und Bedrohungsstufe ab.
     /// </summary>
     public partial class MatchSimulation
     {
         private float _kanoneAnnounceCooldown;
+
+        /// <summary>Fluggeschwindigkeit der Spielbeender-Granaten (m/s): quer über die Karte etwa 10 s.</summary>
+        private const float GameEnderShellSpeed = 140f;
 
         private static float SiloChargeSeconds => 330f - 30f * (int)DifficultySettings.Selected;
         private static float SiloUnlockSeconds => 1080f - 120f * (int)DifficultySettings.Selected;   // Leicht 18 min … Apokalypse 10 min
@@ -91,7 +94,7 @@ namespace OutbreakCommander.Gameplay
             Vector2 scatter = Random.insideUnitCircle * (dist * 0.02f);
             Vector3 aim = target.transform.position + new Vector3(scatter.x, 0f, scatter.y);
             aim.y = MapGrid.SampleSurfaceY(aim, MapGrid.IsNavigableWater(aim)) + 0.5f;
-            float flight = Mathf.Max(2.5f, dist / 90f);
+            float flight = Mathf.Max(2.5f, dist / GameEnderShellSpeed);
 
             _pendingBreedHits.Add(new PendingHit
             {
@@ -107,7 +110,7 @@ namespace OutbreakCommander.Gameplay
             if (_kanoneAnnounceCooldown <= 0f)
             {
                 _kanoneAnnounceCooldown = 90f;
-                AnnounceToAll($"Die SPOREN-KANONE beschießt die Basis von Commander {target.PlayerId + 1}! (Reichweite {BreedStructure.KanoneRange:0} m)", Palette.UiDanger);
+                AnnounceToAll($"Die SPOREN-KANONE beschießt die Basis von Commander {target.PlayerId + 1}! Sie erreicht die ganze Karte – zerstört sie!", Palette.UiDanger);
             }
         }
 

@@ -115,7 +115,7 @@ namespace OutbreakCommander.Units
         ExpArachnoKraken,
         ExpValkyrie,
         ExpHellfire,
-        ExpArtillery,      // T4 Sonnenbrecher (550m Spielbeender-Artillerie!)
+        ExpArtillery,      // T4 Sonnenbrecher (kartenweite Spielbeender-Artillerie)
 
         // v7.1 SupCom Complete Unit List Expansion (+24 Archetypes)
         // Shared Structures
@@ -149,8 +149,8 @@ namespace OutbreakCommander.Units
         SolarAegisTower,   // Solaris T2 Bldg: Aegis-Schildturm
         HeavyAssaultBotT3,   // Helix T3 Land: Sturmbrecher (amphibischer Belagerungs-Bot)
         HeraldHoverBotT3, // Solaris T3 Land: Herold (Hover-Kampfbot)
-        ExpOrbitalLance,    // Directorate T4 Bldg: Orbital-Lanze (460m Orbitalschlag)
-        ExpHailstormArty,    // Helix T4 Bldg: Hagelsturm Schnellfeuer-Artillerie (380m)
+        ExpOrbitalLance,    // Directorate T4 Bldg: Orbital-Lanze (kartenweiter Orbitalschlag)
+        ExpHailstormArty,    // Helix T4 Bldg: Hagelsturm Schnellfeuer-Artillerie (kartenweit)
         TacticalMissileDefense // T2 Taktische Raketenabwehr (fängt Sporenraketen ab) – immer hinten anhängen
     }
 
@@ -466,7 +466,7 @@ namespace OutbreakCommander.Units
             [UnitArchetype.ExpArtillery] = new UnitStats(
                 UnitArchetype.ExpArtillery, "T4 Sonnenbrecher Arty", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
-                4800f, 0f, 0f, 550f, 1800f, 8.0f, 18.0f, 2000f,
+                4800f, 0f, 0f, GameEnderRange, 1800f, 8.0f, 18.0f, 2000f,
                 900f, 220000f, 14000f, 0f, 0f, 80f, 4.5f),
 
             // --- v7.0 SupCom Roster Extensions ---
@@ -756,17 +756,27 @@ namespace OutbreakCommander.Units
             [UnitArchetype.ExpOrbitalLance] = new UnitStats(
                 UnitArchetype.ExpOrbitalLance, "♦ T4 Orbital-Lanze", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
-                6200f, 2200f, 0f, 460f, 1450f, 5.2f, 12.0f, 950f,
+                6200f, 2200f, 0f, GameEnderRange, 1450f, 5.2f, 12.0f, 950f,
                 720f, 145000f, 11500f, 0f, 0f, 120f, 4.2f),
 
             [UnitArchetype.ExpHailstormArty] = new UnitStats(
                 UnitArchetype.ExpHailstormArty, "♦ T4 Hagelsturm-Arty", 4, 0, 0f, UnitDomain.Land,
                 true, false, false, false,
-                5400f, 1400f, 0f, 380f, 460f, 1.15f, 9.5f, 380f,
+                5400f, 1400f, 0f, GameEnderRange, 460f, 1.15f, 9.5f, 380f,
                 680f, 135000f, 11000f, 0f, 0f, 90f, 4.0f)
         };
 
         public static UnitStats Get(UnitArchetype archetype) => Table[archetype];
+
+        /// <summary>
+        /// Reichweite der Spielbeender (stationäre T4-Artillerie der Spieler und Sporen-Kanone der Breed):
+        /// die Karte ist 1000 × 1000 m, die Diagonale gut 1414 m. 1500 m erreichen von überall jeden Punkt.
+        /// </summary>
+        public const float GameEnderRange = 1500f;
+
+        /// <summary>Stationäre T4-Artillerie der Spieler: kartenweit, zielt zuerst auf Breed-Bauten und Nester.</summary>
+        public static bool IsGameEnder(UnitArchetype a) =>
+            a == UnitArchetype.ExpArtillery || a == UnitArchetype.ExpOrbitalLance || a == UnitArchetype.ExpHailstormArty;
 
         /// <summary>True for archetypes that exist in the table (guards values received over the network).</summary>
         public static bool IsKnown(UnitArchetype archetype) => Table.ContainsKey(archetype);

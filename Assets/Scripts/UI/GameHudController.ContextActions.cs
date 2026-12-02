@@ -224,11 +224,11 @@ namespace OutbreakCommander.UI
                     var sigExp = sim.LocalFaction.SignatureExperimental;
                     AddBuildCard($"♦ {sim.LocalFaction.ExperimentalName}", "Fraktions-T4", sigExp, Palette.PlayerDark, sim.LocalFaction.AccentColor, 4);
                     AddBuildCard("T4 HELLFIRE", "115m · 3.8kM", UnitArchetype.ExpHellfire, Palette.PlayerDark, Palette.AlloyAccent, 4);
-                    AddBuildCard("T4 SONNENBR.", "550m · 14kM", UnitArchetype.ExpArtillery, Palette.PlayerDark, Palette.UiDanger, 4);
+                    AddBuildCard("T4 SONNENBR.", "KARTENWEIT · 14kM", UnitArchetype.ExpArtillery, Palette.PlayerDark, Palette.UiDanger, 4);
                     if (sim.LocalFaction.Id == FactionId.Directorate)
-                        AddBuildCard("♦ ORBITAL-LANZE", "460m Laser · 11.5kM", UnitArchetype.ExpOrbitalLance, Palette.EnergyAccent, Palette.ShadowDeep, 4);
+                        AddBuildCard("♦ ORBITAL-LANZE", "Laser kartenweit · 11.5kM", UnitArchetype.ExpOrbitalLance, Palette.EnergyAccent, Palette.ShadowDeep, 4);
                     else if (sim.LocalFaction.Id == FactionId.Helix)
-                        AddBuildCard("♦ HAGELSTURM", "380m Rapid · 11kM", UnitArchetype.ExpHailstormArty, Palette.EnergyAccent, Palette.ShadowDeep, 4);
+                        AddBuildCard("♦ HAGELSTURM", "Schnellfeuer kartenweit · 11kM", UnitArchetype.ExpHailstormArty, Palette.EnergyAccent, Palette.ShadowDeep, 4);
                     else if (sim.LocalFaction.Id == FactionId.Solaris)
                         AddBuildCard("♦ SONNENKERN", "+2.4kE/+65M · 16kM", UnitArchetype.SolarSunCore, Palette.EnergyAccent, Palette.ShadowDeep, 4);
                 }

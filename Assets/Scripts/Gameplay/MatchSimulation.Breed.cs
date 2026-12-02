@@ -204,7 +204,7 @@ namespace OutbreakCommander.Gameplay
                 SpawnBreedStructure(_nextBreedId++, type, pos, startComplete: false);
                 if (BreedStructure.IsGameEnder(type))
                 {
-                    string what = type == BreedStructureType.SporenSilo ? "ein SPOREN-SILO (eigene Nukes)" : $"eine SPOREN-KANONE ({BreedStructure.KanoneRange:0} m Reichweite)";
+                    string what = type == BreedStructureType.SporenSilo ? "ein SPOREN-SILO (eigene Nukes)" : "eine SPOREN-KANONE (erreicht die ganze Karte)";
                     BannerToAll($"SPIELBEENDER! Die Breed baut {what} — zerstört es in {BreedStructure.GrowSecondsFor(type):0} s!", Palette.UiDanger);
                     PlayVoiceToAll("game_ender");
                 }

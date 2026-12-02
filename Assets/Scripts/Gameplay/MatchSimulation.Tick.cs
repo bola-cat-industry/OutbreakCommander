@@ -348,12 +348,25 @@ namespace OutbreakCommander.Gameplay
             // Bomber werfen nur ab, wenn das Ziel fast direkt unter ihnen ist (Überflug)
             if (u.IsBomberAircraft) range = UnitActor.BombDropRadius;
             var mask = UnitDefinitions.GetTargetMask(u.Archetype);
-            var zombieTarget = HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid);
-            OriginHive hiveTarget = (zombieTarget == null && (mask & WeaponTargetMask.Ground) != 0)
-                ? FindNearestHive(u.transform.position, range + 6f) : null;
-
-            BreedStructure structureTarget = (zombieTarget == null && hiveTarget == null && (mask & WeaponTargetMask.Ground) != 0)
-                ? FindNearestBreedStructure(u.transform.position, range + 4f) : null;
+            ZombieEntity zombieTarget = null;
+            OriginHive hiveTarget = null;
+            BreedStructure structureTarget = null;
+            bool ground = (mask & WeaponTargetMask.Ground) != 0;
+            if (UnitDefinitions.IsGameEnder(u.Archetype))
+            {
+                // Spielbeender: zuerst Breed-Bauten (Silos, Kanonen …), dann Nester, erst dann Zombies
+                structureTarget = ground ? FindNearestBreedStructure(u.transform.position, range + 4f) : null;
+                hiveTarget = structureTarget == null && ground ? FindNearestHive(u.transform.position, range + 6f) : null;
+                zombieTarget = structureTarget == null && hiveTarget == null
+                    ? HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid) : null;
+            }
+            else
+            {
+                zombieTarget = HordeManager?.FindNearestZombie(u.transform.position, range, mask, MapGrid);
+                hiveTarget = zombieTarget == null && ground ? FindNearestHive(u.transform.position, range + 6f) : null;
+                structureTarget = zombieTarget == null && hiveTarget == null && ground
+                    ? FindNearestBreedStructure(u.transform.position, range + 4f) : null;
+            }
             if (zombieTarget == null && hiveTarget == null && structureTarget == null) return;
             int pid = Mathf.Clamp(u.PlayerId, 0, MaxCoopPlayers - 1);
             var eco = Economies[pid];
