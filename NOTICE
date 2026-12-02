@@ -1,0 +1,25 @@
+Outbreak Commander 2120
+Copyright 2026 Aaron Penalver Höfler
+
+Der Quellcode steht unter der Apache License 2.0 (siehe LICENSE).
+
+Ausgenommen von der Lizenz sind der Name „Outbreak Commander 2120“ und das
+Spiel-Logo (Assets/Resources/Art/Outbreak2120_Icon.png), auch dort, wo sie in
+docs/screenshots/ zu sehen sind. Alle Rechte daran bleiben vorbehalten (siehe
+auch Abschnitt 6 der Lizenz). Wer den Code weitergibt oder ein eigenes Spiel
+daraus macht, muss Name und Logo durch eigene ersetzen.
+
+Bestandteile von Dritten:
+
+- LiberationSans (Assets/TextMesh Pro/Fonts/): SIL Open Font License 1.1,
+  Lizenztext liegt daneben.
+- TextMesh Pro Shader und Materialien (Assets/TextMesh Pro/): Unity
+  Technologies, Unity Companion License.
+- Unity-Pakete (Packages/manifest.json) werden beim Öffnen des Projekts aus
+  der Unity Registry geladen und stehen unter den Lizenzen von Unity.
+- Sprachansagen (Assets/Resources/Audio/Voice/): mit der macOS-Stimme „Anna“
+  erzeugt. Die Nutzung ist auf nicht-kommerzielle Zwecke beschränkt.
+
+Das Spiel ist von klassischen Echtzeitstrategie-Spielen wie Supreme Commander
+inspiriert. Es ist ein eigenständiges Fan-Projekt und steht in keiner
+Verbindung zu Supreme Commander oder dessen Rechteinhabern.
