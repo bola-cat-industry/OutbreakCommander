@@ -223,7 +223,7 @@ namespace OutbreakCommander.UI
                 {
                     var sigExp = sim.LocalFaction.SignatureExperimental;
                     AddBuildCard($"♦ {sim.LocalFaction.ExperimentalName}", "Fraktions-T4", sigExp, Palette.PlayerDark, sim.LocalFaction.AccentColor, 4);
-                    AddBuildCard("T4 HELLFIRE", "140m · 7.6kM", UnitArchetype.ExpHellfire, Palette.PlayerDark, Palette.AlloyAccent, 4);
+                    AddBuildCard("T4 HÖLLENFEUER", "140m · 7.6kM", UnitArchetype.ExpHellfire, Palette.PlayerDark, Palette.AlloyAccent, 4);
                     AddBuildCard("T4 SONNENBR.", "KARTENWEIT · 14kM", UnitArchetype.ExpArtillery, Palette.PlayerDark, Palette.UiDanger, 4);
                     if (sim.LocalFaction.Id == FactionId.Directorate)
                         AddBuildCard("♦ ORBITAL-LANZE", "Laser kartenweit · 11.5kM", UnitArchetype.ExpOrbitalLance, Palette.EnergyAccent, Palette.ShadowDeep, 4);
@@ -370,7 +370,7 @@ namespace OutbreakCommander.UI
                         AddProdCard("T3 TECHNIKER", "Amphib. · 310M", UnitArchetype.EngineerT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
                         AddProdCard("T3 SCHLACHTSCH.", "175m 600D · 2.6kM", UnitArchetype.BattleshipT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
                         AddProdCard("T3 RAKETEN-UB", "190m 410D · 1.85kM", UnitArchetype.MissileSubT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
-                        AddProdCard("T3 KREUZER", "1450M · 11.5kE", UnitArchetype.BattleCruiser, Palette.PlayerDark, Palette.EnergyAccent, 3);
+                        AddProdCard("T3 SCHLACHTKR.", "140m · 1.45kM", UnitArchetype.BattleCruiser, Palette.PlayerDark, Palette.EnergyAccent, 3);
                     }
                 }
                 else if (f.Archetype == UnitArchetype.SupportCommandGate)

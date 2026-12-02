@@ -101,8 +101,8 @@ namespace OutbreakCommander.Core
                 "Pflichtbewusst • Liebt Stempel & Thermobar-Desinfektion",
                 "Art/Portrait_Directorate",
                 "+10% Panzerung • +10% Schilde • +12% Turm-Schaden",
-                "Exklusiv: T2 Thermobar • T3 Koloss • T4 Purifier • T4 Orbital-Lanze",
-                "EXP Purifier Colossus",
+                "Exklusiv: T2 Thermobar • T3 Koloss • T4 Reiniger-Titan • T4 Orbital-Lanze",
+                "T4 Reiniger-Titan",
                 UnitArchetype.ExpTitanAegis,
                 Palette.FactionDirectoratePrimary,
                 Palette.FactionDirectorateSecondary,
@@ -113,7 +113,7 @@ namespace OutbreakCommander.Core
                 "Formular 2120-B abgestempelt! Aufklärung starten – finden wir heraus, wo die Breed steckt.",
                 "Brücke ordnungsgemäß gesprengt. 99,99 % keimfreie Wasserbarriere hergestellt!",
                 "Neue Mutation im Bio-Scanner! Schilde hochfahren und schwere Geschütze ausrichten!",
-                "Purifier Colossus einsatzbereit. Zeit für thermische Tiefenreinigung!"),
+                "Reiniger-Titan einsatzbereit. Zeit für thermische Tiefenreinigung!"),
 
             new FactionConfig(
                 FactionId.Helix,
@@ -124,7 +124,7 @@ namespace OutbreakCommander.Core
                 "Art/Portrait_Helix",
                 "+12% Bau-Tempo • +8% Speed • Auto-Nano-Regeneration",
                 "Exklusiv: T2 Nano-Station • T3 Sturmbrecher • T4 Arachno • T4 Hagelsturm",
-                "EXP Arachno-Kraken",
+                "T4 Arachno-Kraken",
                 UnitArchetype.ExpArachnoKraken,
                 Palette.FactionHelixPrimary,
                 Palette.FactionHelixSecondary,
@@ -146,7 +146,7 @@ namespace OutbreakCommander.Core
                 "Art/Portrait_Solaris",
                 "Hover über Wasser • +10% Energie • +6% Reichweite • 1.35× Stadt",
                 "Exklusiv: T2 Aegis-Turm • T3 Herold • T4 Halo • T4 Sonnenkern",
-                "EXP Celestial Halo",
+                "T4 Sternen-Halo",
                 UnitArchetype.ExpValkyrie,
                 Palette.FactionSolarisPrimary,
                 Palette.FactionSolarisSecondary,
@@ -157,7 +157,7 @@ namespace OutbreakCommander.Core
                 "Willkommen im Jahr 2120. Bitte halten Sie die Biomasse von unseren Marmor-Promenaden fern.",
                 "Brücke elegant entfernt. Unsere Hover-Flotte benötigt derlei primitive Übergänge ohnehin nicht.",
                 "Wie unkultiviert – eine neue Breed-Evolution. Aktivieren Sie die fokussierten Solar-Linsen.",
-                "Celestial Halo im Luftraum. Beginne elegante Dekontamination aus der Stratosphäre.")
+                "Sternen-Halo im Luftraum. Beginne elegante Dekontamination aus der Stratosphäre.")
         };
 
         public static FactionConfig Get(FactionId id) => All[(int)id];
