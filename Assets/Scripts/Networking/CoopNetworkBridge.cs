@@ -23,6 +23,8 @@ namespace OutbreakCommander.Networking
         public bool IsHost;
         /// <summary>Gewählter Startplatz (Index in StartLocations.All), pro Lobby nur einmal vergeben.</summary>
         public byte StartSpot;
+        /// <summary>Gast hat auf BEREIT gedrückt. Der Host ist immer bereit.</summary>
+        public bool IsReady;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -32,6 +34,7 @@ namespace OutbreakCommander.Networking
             serializer.SerializeValue(ref PlayerName);
             serializer.SerializeValue(ref IsHost);
             serializer.SerializeValue(ref StartSpot);
+            serializer.SerializeValue(ref IsReady);
         }
 
         public bool Equals(LobbySlot other)
@@ -41,7 +44,8 @@ namespace OutbreakCommander.Networking
                 && FactionId == other.FactionId
                 && StartSpot == other.StartSpot
                 && PlayerName.Equals(other.PlayerName)
-                && IsHost == other.IsHost;
+                && IsHost == other.IsHost
+                && IsReady == other.IsReady;
         }
     }
 

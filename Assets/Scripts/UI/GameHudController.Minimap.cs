@@ -41,7 +41,7 @@ namespace OutbreakCommander.UI
             finderPanel.anchorMin = new Vector2(1f, 0f);
             finderPanel.anchorMax = new Vector2(1f, 0f);
             finderPanel.pivot = new Vector2(1f, 0f);
-            finderPanel.anchoredPosition = new Vector2(-14f, 450f);
+            finderPanel.anchoredPosition = new Vector2(-14f, DeckTop + 256f);
             finderPanel.sizeDelta = new Vector2(236f, 38f);
 
             var acuBtn = CreateButton(finderPanel, "FindAcuBtn", "ACU [,]", Palette.PlayerDark, Palette.PlayerPrimary, () => RtsPlayerController.Instance?.SelectCommander());
@@ -77,7 +77,7 @@ namespace OutbreakCommander.UI
             mapPanel.anchorMin = new Vector2(1f, 0f);
             mapPanel.anchorMax = new Vector2(1f, 0f);
             mapPanel.pivot = new Vector2(1f, 0f);
-            mapPanel.anchoredPosition = new Vector2(-14f, 200f);
+            mapPanel.anchoredPosition = new Vector2(-14f, DeckTop + 6f);
             mapPanel.sizeDelta = new Vector2(236f, 244f);
 
             CreateLabel(mapPanel, "MapTitle", new Vector2(8f, -4f), new Vector2(220f, 20f), "1000m KONTINENT-RADAR (KLICK)", 11, Palette.UiTextMuted, TextAlignmentOptions.Center);

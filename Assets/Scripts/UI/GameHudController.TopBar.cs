@@ -359,7 +359,7 @@ namespace OutbreakCommander.UI
             _noticePanel.anchorMin = new Vector2(0.5f, 0f);
             _noticePanel.anchorMax = new Vector2(0.5f, 0f);
             _noticePanel.pivot = new Vector2(0.5f, 0f);
-            _noticePanel.anchoredPosition = new Vector2(0f, 196f);
+            _noticePanel.anchoredPosition = new Vector2(0f, DeckTop + 6f);
             _noticePanel.sizeDelta = new Vector2(820f, 30f);
             _noticeText = CreateLabel(_noticePanel, "NoticeText", Vector2.zero, Vector2.zero, "", 14, Palette.UiTextLight, TextAlignmentOptions.Center);
             Stretch(_noticeText.rectTransform);

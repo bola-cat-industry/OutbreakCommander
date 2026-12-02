@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Text;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using OutbreakCommander.Audio;
 using OutbreakCommander.CameraSystem;
@@ -48,7 +50,9 @@ namespace OutbreakCommander.UI
         // Lobby
         private TextMeshProUGUI _lobbyCodeText;
         private Button _lobbyStartMatchBtn;
-        private GameObject _lobbyClientWaitLabel;
+        private TextMeshProUGUI _lobbyStartMatchLabel;
+        private Button _lobbyReadyBtn;
+        private TextMeshProUGUI _lobbyReadyLabel;
         private readonly List<GameObject> _lobbyRows = new List<GameObject>();
         private string _lobbyRowsSig = string.Empty;
         private RectTransform _lobbyRowsRoot;
@@ -228,13 +232,18 @@ namespace OutbreakCommander.UI
             // Kartenvorschau in der Mitte, Startpunkte zum Anklicken
             var mid = CreatePanel("MapPreviewPanel", page, Palette.UiTitleCard, Palette.UiBorder);
             TopLeft(mid, new Vector2(450f, -150f), new Vector2(PreviewSize + 32f, 800f));
-            CreateLabel(mid, "PreviewTitle", new Vector2(16f, -10f), new Vector2(560f, 30f), "STARTPUNKT  <size=13><color=#8A97A8>(auf die Karte klicken)</color></size>", 19, Palette.EnergyAccent, TextAlignmentOptions.Left).fontStyle = FontStyles.Bold;
+            CreateLabel(mid, "PreviewTitle", new Vector2(16f, -10f), new Vector2(560f, 30f), "STARTPUNKT  <size=13><color=#8A97A8>(auf die Karte klicken: nächster Startpunkt)</color></size>", 19, Palette.EnergyAccent, TextAlignmentOptions.Left).fontStyle = FontStyles.Bold;
             var pvGo = new GameObject("MapPreview");
             _mapPreviewRect = pvGo.AddComponent<RectTransform>();
             _mapPreviewRect.SetParent(mid, false);
             TopLeft(_mapPreviewRect, new Vector2(16f, -48f), new Vector2(PreviewSize, PreviewSize));
             _mapPreview = pvGo.AddComponent<RawImage>();
-            _mapPreview.raycastTarget = false;
+            _mapPreview.raycastTarget = true;
+            // Klick irgendwo auf die Karte: nächstgelegenen Startpunkt wählen
+            var pvTrigger = pvGo.AddComponent<EventTrigger>();
+            var pvClick = new EventTrigger.Entry { eventID = EventTriggerType.PointerClick };
+            pvClick.callback.AddListener(ev => OnMapPreviewClicked(ev as PointerEventData));
+            pvTrigger.triggers.Add(pvClick);
             _mapDescription = CreateLabel(mid, "MapDescription", new Vector2(16f, -620f), new Vector2(PreviewSize, 170f), string.Empty, 15, Palette.UiTextLight, TextAlignmentOptions.TopLeft);
             _mapDescription.textWrappingMode = TextWrappingModes.Normal;
 
@@ -264,11 +273,7 @@ namespace OutbreakCommander.UI
             Stretch(sbR);
             var back = CreateButton(sbR, "SoloBack", "ZURÜCK", Palette.UiPanelAlt, Palette.UiTextLight, () => ShowTitlePage(TitlePage.Main));
             PlaceButton(back, new Vector2(16f, 16f), new Vector2(200f, 64f));
-            var start = CreateButton(sbR, "SoloStart", "SPIEL STARTEN", Palette.PlayerPrimary, Palette.ShadowDeep, () =>
-            {
-                SynthAudioManager.Instance?.PlayConfirmBlip();
-                MatchSimulation.Instance?.SelectFactionAndDeploy(FactionDefinitions.SelectedFaction);
-            });
+            var start = CreateButton(sbR, "SoloStart", "SPIEL STARTEN", Palette.PlayerPrimary, Palette.ShadowDeep, StartSoloGame);
             PlaceButton(start, new Vector2(512f, 16f), new Vector2(320f, 64f));
             start.GetComponentInChildren<TextMeshProUGUI>().fontSize = 22;
 
@@ -283,19 +288,22 @@ namespace OutbreakCommander.UI
                 ShowTitlePage(TitlePage.Multi);
             });
             PlaceButton(leave, new Vector2(16f, 16f), new Vector2(240f, 64f));
-            _lobbyStartMatchBtn = CreateButton(lbR, "LobbyStart", "MATCH STARTEN", Palette.CivilianAccent, Palette.ShadowDeep, () =>
+            // Host: KOOP-MATCH STARTEN (erst wenn alle Gäste bereit sind)
+            _lobbyStartMatchBtn = CreateButton(lbR, "LobbyStart", "KOOP-MATCH STARTEN", Palette.CivilianAccent, Palette.ShadowDeep, HostStartCoopMatch);
+            PlaceButton(_lobbyStartMatchBtn, new Vector2(432f, 16f), new Vector2(400f, 64f));
+            _lobbyStartMatchLabel = _lobbyStartMatchBtn.GetComponentInChildren<TextMeshProUGUI>();
+            _lobbyStartMatchLabel.enableAutoSizing = true; _lobbyStartMatchLabel.fontSizeMin = 12f; _lobbyStartMatchLabel.fontSizeMax = 20f;
+            // Gast: BEREIT umschalten, der Host startet dann für alle
+            _lobbyReadyBtn = CreateButton(lbR, "LobbyReady", "BEREIT", Palette.CivilianAccent, Palette.ShadowDeep, () =>
             {
+                var bridge = CoopNetworkBridge.Instance;
+                if (bridge == null) return;
                 SynthAudioManager.Instance?.PlayConfirmBlip();
-                CoopNetworkBridge.Instance?.HostStartMatch();
+                bridge.RequestLocalReady(!bridge.IsLocalReady());
             });
-            PlaceButton(_lobbyStartMatchBtn, new Vector2(512f, 16f), new Vector2(320f, 64f));
-            _lobbyStartMatchBtn.GetComponentInChildren<TextMeshProUGUI>().fontSize = 22;
-            var waitGo = CreateLabel(lbR, "LobbyWait", Vector2.zero, new Vector2(320f, 64f), "WARTE AUF HOST …", 18, Palette.EnergyAccent, TextAlignmentOptions.Center);
-            waitGo.fontStyle = FontStyles.Bold;
-            var wr = waitGo.rectTransform;
-            wr.anchorMin = Vector2.zero; wr.anchorMax = Vector2.zero; wr.pivot = Vector2.zero;
-            wr.anchoredPosition = new Vector2(512f, 16f);
-            _lobbyClientWaitLabel = waitGo.gameObject;
+            PlaceButton(_lobbyReadyBtn, new Vector2(432f, 16f), new Vector2(400f, 64f));
+            _lobbyReadyLabel = _lobbyReadyBtn.GetComponentInChildren<TextMeshProUGUI>();
+            _lobbyReadyLabel.enableAutoSizing = true; _lobbyReadyLabel.fontSizeMin = 12f; _lobbyReadyLabel.fontSizeMax = 20f;
 
             return page.gameObject;
         }
@@ -351,7 +359,7 @@ namespace OutbreakCommander.UI
             TopLeft(_lobbyRowsRoot, new Vector2(16f, -58f), new Vector2(816f, 440f));
 
             CreateLabel(lb, "LobbyHint", new Vector2(16f, -474f), new Vector2(816f, 40f),
-                "Fraktion: auf ein Wappen in deiner Zeile klicken  •  Startpunkt: auf der Karte klicken  •  Karte und Schwierigkeit wählt der Host",
+                "Fraktion: auf ein Wappen in deiner Zeile klicken  •  Startpunkt: auf der Karte klicken  •  Gäste drücken BEREIT, dann startet der Host  •  Karte und Schwierigkeit wählt der Host",
                 12, Palette.UiTextMuted, TextAlignmentOptions.TopLeft).textWrappingMode = TextWrappingModes.Normal;
         }
 
@@ -363,7 +371,7 @@ namespace OutbreakCommander.UI
             for (int i = 0; i < n; i++)
             {
                 var s = bridge.LobbySlots[i];
-                sb.Append(s.ClientId).Append(':').Append(s.FactionId).Append(':').Append(s.StartSpot).Append(':').Append(s.PlayerName).Append('|');
+                sb.Append(s.ClientId).Append(':').Append(s.FactionId).Append(':').Append(s.StartSpot).Append(':').Append(s.IsReady).Append(':').Append(s.PlayerName).Append('|');
             }
             sb.Append(FactionVisuals.HasPortraits).Append(MapLibrary.CurrentIndex);
             string sig = sb.ToString();
@@ -400,6 +408,10 @@ namespace OutbreakCommander.UI
                 nameLbl.fontStyle = FontStyles.Bold;
                 CreateLabel(row, "Faction", new Vector2(116f, -42f), new Vector2(300f, 24f), fac.Name, 14, fac.PrimaryColor, TextAlignmentOptions.Left);
                 CreateLabel(row, "Spot", new Vector2(116f, -66f), new Vector2(300f, 24f), $"Start: {StartLocations.Get(slot.StartSpot).Name}", 13, Palette.UiTextMuted, TextAlignmentOptions.Left);
+                var readyLbl = CreateLabel(row, "Ready", new Vector2(420f, -30f), new Vector2(130f, 36f),
+                    slot.IsHost ? "HOST" : (slot.IsReady ? "BEREIT" : "NICHT BEREIT"), 15,
+                    slot.IsHost ? Palette.CivilianAccent : (slot.IsReady ? Palette.CivilianAccent : Palette.UiWarning), TextAlignmentOptions.Center);
+                readyLbl.fontStyle = FontStyles.Bold;
 
                 // Fraktionswahl: drei Wappen, nur in der eigenen Zeile anklickbar
                 for (int f = 0; f < 3; f++)
@@ -720,6 +732,8 @@ namespace OutbreakCommander.UI
             if (inLobby && _titlePage != TitlePage.Lobby) ShowTitlePage(TitlePage.Lobby);
             else if (!inLobby && _titlePage == TitlePage.Lobby) ShowTitlePage(TitlePage.Multi);
 
+            HandleTitleKeyboard(sess, bridge);
+
             if (_titlePage == TitlePage.Solo || _titlePage == TitlePage.Lobby)
             {
                 UpdateMapList(inLobby && bridge != null && !bridge.IsServer);
@@ -731,8 +745,7 @@ namespace OutbreakCommander.UI
             if (_titlePage == TitlePage.Lobby && sess != null)
             {
                 if (_lobbyCodeText != null) _lobbyCodeText.text = string.IsNullOrEmpty(sess.JoinCode) ? "LAN-LOBBY" : $"CODE: {sess.JoinCode}";
-                if (_lobbyStartMatchBtn != null) _lobbyStartMatchBtn.gameObject.SetActive(sess.IsHost);
-                if (_lobbyClientWaitLabel != null) _lobbyClientWaitLabel.SetActive(!sess.IsHost);
+                UpdateLobbyButtons(sess.IsHost, bridge);
                 RebuildLobbyRows(bridge);
             }
 
@@ -841,6 +854,85 @@ namespace OutbreakCommander.UI
                 _difficultyLabels[i].text = $"{p.Name}\n<size=10>{p.Summary}</size>";
                 _difficultyLabels[i].color = on ? (i >= 3 ? Palette.UiDanger : Palette.EnergyAccent) : Palette.UiTextLight;
             }
+        }
+
+        // ------------------------------------------------------------------ Start (Solo / Koop)
+
+        /// <summary>Solo-Spiel starten. Nie aus einer Mehrspieler-Sitzung heraus, sonst landet man allein im Spiel.</summary>
+        private void StartSoloGame()
+        {
+            var sess = MultiplayerSessionManager.Instance;
+            if (sess != null && sess.IsConnectedOrInLobby) return;
+            SynthAudioManager.Instance?.PlayConfirmBlip();
+            MatchSimulation.Instance?.SelectFactionAndDeploy(FactionDefinitions.SelectedFaction);
+        }
+
+        private void HostStartCoopMatch()
+        {
+            var bridge = CoopNetworkBridge.Instance;
+            if (bridge == null || !bridge.IsServer) return;
+            if (!bridge.AllReady)
+            {
+                ShowNotice($"Noch nicht alle bereit ({bridge.ReadyCount}/{bridge.LobbySlots.Count}).", Palette.UiWarning);
+                return;
+            }
+            SynthAudioManager.Instance?.PlayConfirmBlip();
+            bridge.HostStartMatch();
+        }
+
+        /// <summary>Enter: Solo-Seite startet das Solo-Spiel, in der Lobby startet nur der Host das Koop-Match.
+        /// Nie während in ein Textfeld getippt wird.</summary>
+        private void HandleTitleKeyboard(MultiplayerSessionManager sess, CoopNetworkBridge bridge)
+        {
+            var kb = Keyboard.current;
+            if (kb == null || !(kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)) return;
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected != null && selected.GetComponent<TMP_InputField>() != null) return;
+
+            if (_titlePage == TitlePage.Solo) StartSoloGame();
+            else if (_titlePage == TitlePage.Lobby && sess != null && sess.IsHost) HostStartCoopMatch();
+        }
+
+        private void UpdateLobbyButtons(bool isHost, CoopNetworkBridge bridge)
+        {
+            if (_lobbyStartMatchBtn != null) _lobbyStartMatchBtn.gameObject.SetActive(isHost);
+            if (_lobbyReadyBtn != null) _lobbyReadyBtn.gameObject.SetActive(!isHost);
+            if (bridge == null || !bridge.IsSpawned) return;
+
+            if (isHost && _lobbyStartMatchLabel != null)
+            {
+                int total = bridge.LobbySlots.Count;
+                bool all = bridge.AllReady;
+                _lobbyStartMatchLabel.text = all
+                    ? $"KOOP-MATCH STARTEN ({total} SPIELER)"
+                    : $"WARTE AUF BEREIT ({bridge.ReadyCount}/{total})";
+                _lobbyStartMatchBtn.GetComponent<Image>().color = all ? Palette.CivilianAccent : Palette.UiPanelAlt;
+                _lobbyStartMatchLabel.color = all ? Palette.ShadowDeep : Palette.UiTextMuted;
+            }
+            else if (!isHost && _lobbyReadyLabel != null)
+            {
+                bool ready = bridge.IsLocalReady();
+                _lobbyReadyLabel.text = ready ? "BEREIT – WARTE AUF HOST" : "BEREIT";
+                _lobbyReadyBtn.GetComponent<Image>().color = ready ? Palette.PlayerDark : Palette.CivilianAccent;
+                _lobbyReadyLabel.color = ready ? Palette.CivilianAccent : Palette.ShadowDeep;
+            }
+        }
+
+        /// <summary>Klick auf die Kartenvorschau: den Startpunkt wählen, der dem Klick am nächsten liegt.</summary>
+        private void OnMapPreviewClicked(PointerEventData pe)
+        {
+            if (pe == null || _mapPreviewRect == null || StartLocations.Count == 0) return;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_mapPreviewRect, pe.position, pe.pressEventCamera, out var local)) return;
+            // Vorschau ist 1:1 die Karte, Mittelpunkt = Weltursprung (wie die Startpunkt-Marker)
+            Vector2 world = (local - _mapPreviewRect.rect.center) / PreviewSize * TerrainBuilder2120.MapSize;
+            int best = 0;
+            float bestDist = float.MaxValue;
+            for (int s = 0; s < StartLocations.Count; s++)
+            {
+                float d = (StartLocations.Get(s).Position - world).sqrMagnitude;
+                if (d < bestDist) { bestDist = d; best = s; }
+            }
+            SelectStartSpot(best);
         }
 
         // ------------------------------------------------------------------ Hilfen
