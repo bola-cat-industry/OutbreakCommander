@@ -36,7 +36,7 @@ namespace OutbreakCommander.Core
 
         private void Update()
         {
-            if (State == GameState.Playing)
+            if (IsSimulating)
             {
                 MatchElapsedSeconds += Time.deltaTime;
             }
@@ -74,22 +74,28 @@ namespace OutbreakCommander.Core
             else if (State == GameState.Paused) SetPaused(false);
         }
 
+        /// <summary>
+        /// Läuft die Welt? Im Koop öffnet ESC nur das Menü: dann ist der Status „pausiert“,
+        /// die Simulation, Snapshots, Timer und Sieg/Niederlage laufen aber weiter.
+        /// </summary>
+        public bool IsSimulating => State == GameState.Playing || (State == GameState.Paused && IsNetworkedMatch);
+
         public void RegisterZombieKill()
         {
-            if (State == GameState.Playing)
+            if (IsSimulating)
                 ZombiesKilled++;
         }
 
         public void TriggerVictory(string reason)
         {
-            if (State != GameState.Playing) return;
+            if (!IsSimulating) return;
             EndReason = reason;
             SetState(GameState.Won);
         }
 
         public void TriggerDefeat(string reason)
         {
-            if (State != GameState.Playing) return;
+            if (!IsSimulating) return;
             EndReason = reason;
             SetState(GameState.Lost);
         }

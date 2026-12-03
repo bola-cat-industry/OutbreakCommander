@@ -345,6 +345,11 @@ namespace OutbreakCommander.Gameplay
             {
                 var u = FindUnitById(cmd.TargetIds[i]);
                 if (u == null || !u.IsAlive || u.PlayerId != pid || u.Stats.AttackDamage <= 0f) continue;
+                // Nur wer das Ziel auch treffen kann (Panzer jagen keine Flieger, Flak greift keine Nester an)
+                var mask = UnitDefinitions.GetTargetMask(u.Archetype);
+                bool canHit = zombie != null ? Zombies.ZombieHordeManager.MaskHits(zombie, mask, MapGrid)
+                                             : (mask & WeaponTargetMask.Ground) != 0;
+                if (!canHit) continue;
                 u.SetForcedTarget(zombie, structure);
             }
         }
@@ -524,7 +529,16 @@ namespace OutbreakCommander.Gameplay
             var eco = Economies[pid];
             var fac = GetPlayerFaction(pid);
 
-            if (cmdr == null || !cmdr.IsAlive || OverchargeCooldown > 0f) return;
+            if (cmdr == null || !cmdr.IsAlive || _overchargeCooldowns[pid] > 0f) return;
+            // Nur in Reichweite des Commanders (plus etwas Spielraum für den Klick)
+            float reach = cmdr.EffectiveAttackRange + 15f;
+            Vector3 toTarget = targetPos - cmdr.transform.position;
+            toTarget.y = 0f;
+            if (toTarget.sqrMagnitude > reach * reach)
+            {
+                NotifyPlayer(pid, $"Overcharge: Ziel außer Reichweite ({reach:0} m)!", Palette.UiWarning);
+                return;
+            }
             float eCost = cmdr.AcuHasHeavyWeapon ? 1200f : 2000f;
             if (!eco.TrySpendInstant(eCost, 0f))
             {
@@ -532,7 +546,7 @@ namespace OutbreakCommander.Gameplay
                 return;
             }
 
-            if (pid == LocalPlayerId) OverchargeCooldown = 6f;
+            _overchargeCooldowns[pid] = 6f;
             ProjectileVfx.Instance?.Spawn(WeaponKind.Overcharge, cmdr.GetMuzzlePosition(), targetPos + Vector3.up * 2f, 0f, true, fac.AccentColor);
             RecordShot(cmdr.UnitId, targetPos + Vector3.up * 2f, WeaponKind.Overcharge, 0f, true);
             if (pid == LocalPlayerId) SynthAudioManager.Instance?.PlayExplosion(0.95f);
@@ -553,6 +567,8 @@ namespace OutbreakCommander.Gameplay
             {
                 if (Districts[i].DistrictId == districtId)
                 {
+                    // Erst prüfen, dann bezahlen: evakuierte oder gefallene Bezirke kosten nichts
+                    if (Districts[i].IsEvacuated || Districts[i].CiviliansAlive <= 0) return;
                     if (!eco.TrySpendInstant(1200f, 220f))
                     {
                         NotifyPlayer(pid, "Evakuierung benötigt 1200 Energie & 220 Masse!", Palette.UiWarning);

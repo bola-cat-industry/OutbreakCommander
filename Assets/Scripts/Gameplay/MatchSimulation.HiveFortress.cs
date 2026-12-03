@@ -24,7 +24,7 @@ namespace OutbreakCommander.Gameplay
         {
             var hive = OriginHive.Primary;
             if (hive == null || !hive.IsAlive) return;
-            if (GameLoop.Instance == null || GameLoop.Instance.State != GameState.Playing) return;
+            if (GameLoop.Instance == null || !GameLoop.Instance.IsSimulating) return;
 
             if (_fortressHive != hive)
             {
