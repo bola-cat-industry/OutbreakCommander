@@ -198,7 +198,7 @@ namespace OutbreakCommander.UI
                 showUnitBars = true;
                 int dispTier = u.Archetype == UnitArchetype.Commander ? u.AcuEngineeringTier : u.UpgradeTier;
                 string vet = u.VeteranRank > 0 ? $" Vet.{u.VeteranRank}" : "";
-                _selectionTitleText.text = $"{u.Stats.DisplayName}{vet}";
+                _selectionTitleText.text = $"{u.TieredName}{vet}";
                 _selectionTierBadgeText.text = $"T{dispTier}";
                 _selectionTierBadgeText.color = dispTier >= 4 ? Palette.AlloyAccent : (dispTier == 3 ? Palette.PlayerPrimary : (dispTier == 2 ? Palette.EnergyAccent : Palette.CivilianAccent));
 

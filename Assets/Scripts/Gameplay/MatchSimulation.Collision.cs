@@ -67,6 +67,34 @@ namespace OutbreakCommander.Gameplay
             }
         }
 
+        /// <summary>
+        /// Steht beim Schritt nach <paramref name="to"/> eine eigene Bodeneinheit im Weg (Zombies laufen nicht hindurch)?
+        /// Nutzt das Raster aus <see cref="SeparateGroundUnits"/> vom selben Frame.
+        /// </summary>
+        public bool IsBlockedByGroundUnit(Vector3 from, Vector3 to, float r)
+        {
+            long key = SepKey(to);
+            int cx = (int)(key >> 32), cz = (int)(uint)key;
+            for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    if (!_sepBuckets.TryGetValue(((long)(cx + dx) << 32) ^ (uint)(cz + dz), out var list)) continue;
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        var u = list[i];
+                        if (u == null || !u.IsAlive || u.Stats.IsNaval) continue;
+                        Vector3 up = u.transform.position;
+                        float min = r + u.BodyRadius;
+                        float dTo = (new Vector2(to.x - up.x, to.z - up.z)).sqrMagnitude;
+                        if (dTo >= min * min) continue;
+                        // schon überlappend: wegbewegen erlaubt, näher heran nicht
+                        float dFrom = (new Vector2(from.x - up.x, from.z - up.z)).sqrMagnitude;
+                        if (dTo < dFrom) return true;
+                    }
+                }
+            return false;
+        }
+
         private static long SepKey(Vector3 p) =>
             ((long)Mathf.FloorToInt(p.x / SeparationCell) << 32) ^ (uint)Mathf.FloorToInt(p.z / SeparationCell);
     }

@@ -88,7 +88,7 @@ namespace OutbreakCommander.Gameplay
             Color? tint = u.Stats.IsExperimental ? u.Faction.AccentColor : (Color?)null;
             ProjectileVfx.Instance?.Spawn(kind, muzzle, impact, flight, hit, tint);
             RecordShot(u.UnitId, impact, kind, flight, hit);
-            SynthAudioManager.Instance?.PlayShot(u.Stats.TechTier >= 3 || kind == WeaponKind.Artillery);
+            SynthAudioManager.Instance?.PlayShot(u.Stats.TechTier >= 3 || kind == WeaponKind.Artillery, u.transform.position);
         }
 
         public void RecordShot(int shooterId, Vector3 impact, WeaponKind kind, float flight, bool hit)

@@ -149,6 +149,7 @@ namespace OutbreakCommander.Gameplay
             HandleMouse(mouse, kb);
             UpdatePlacementGhost(mouse);
             UpdateHover(mouse);
+            UpdateAttackMarkers();
         }
     }
 }

@@ -406,6 +406,7 @@ namespace OutbreakCommander.UI
         {
             if (_sharePanel == null) return;
             _sharePanel.SetActive(!_sharePanel.activeSelf);
+            if (_sharePanel.activeSelf) _sharePanel.transform.SetAsLastSibling(); // immer obenauf
             SynthAudioManager.Instance?.PlayUiClick();
         }
 
@@ -416,7 +417,8 @@ namespace OutbreakCommander.UI
             panel.anchorMin = new Vector2(1f, 1f);
             panel.anchorMax = new Vector2(1f, 1f);
             panel.pivot = new Vector2(1f, 1f);
-            panel.anchoredPosition = new Vector2(-14f, -92f);
+            // Unter der Anzeige „Techniker/Fabriken frei“ (die liegt bei -98 und ist 66 hoch), damit nichts verdeckt wird
+            panel.anchoredPosition = new Vector2(-14f, -172f);
             panel.sizeDelta = new Vector2(640f, 40f + 46f * (MatchSimulation.MaxCoopPlayers - 1) + 30f);
             _sharePanel = panel.gameObject;
 

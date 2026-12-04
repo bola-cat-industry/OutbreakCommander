@@ -166,6 +166,7 @@ namespace OutbreakCommander.Gameplay
                     newlyProduced.Add((pid, producedType, u.transform.position + offset, u.RallyPoint));
                 }
 
+                if (u.HasForcedTarget) TickForcedTarget(u);
                 if (u.IsReadyToFire) TryUnitFire(u);
             }
 
@@ -341,6 +342,29 @@ namespace OutbreakCommander.Gameplay
             return true;
         }
 
+        /// <summary>Position und Größe des befohlenen Ziels; false, wenn es nicht mehr existiert.</summary>
+        private bool TryGetForcedTarget(UnitActor u, out Vector3 pos, out float radius)
+        {
+            pos = default; radius = 0f;
+            if (u.ForcedZombie != null)
+            {
+                if (u.ForcedZombie.Hp <= 0f) return false;
+                pos = u.ForcedZombie.Position; radius = u.ForcedZombie.Radius;
+                return true;
+            }
+            if (u.ForcedStructure is OriginHive h && h != null && h.IsAlive) { pos = h.transform.position; radius = 6f; return true; }
+            if (u.ForcedStructure is BreedStructure s && s != null && s.IsAlive) { pos = s.transform.position; radius = s.Radius; return true; }
+            return false;
+        }
+
+        /// <summary>Einheit mit Angriffsbefehl fährt in Reichweite und bleibt dort; Ziel tot → Befehl erledigt.</summary>
+        private void TickForcedTarget(UnitActor u)
+        {
+            if (!TryGetForcedTarget(u, out Vector3 pos, out float radius)) { u.ClearForcedTarget(); return; }
+            if (u.IsBomberAircraft) return; // Bomber fliegen ihre Anflüge selbst
+            u.ChaseForcedTarget(pos, Mathf.Max(3f, u.EffectiveAttackRange * 0.9f + radius));
+        }
+
         private void TryUnitFire(UnitActor u)
         {
             if (u.IsTacticalLauncher || u.IsTacticalDefense) return; // eigene Logik (MatchSimulation.Tactical)
@@ -356,7 +380,16 @@ namespace OutbreakCommander.Gameplay
             bool fog = FogOfWar.Active;
             // Radar reicht zum Beschießen (wichtig für Artillerie), Sicht ist für Einzelheiten
             System.Func<Vector3, bool> visible = fog ? FogOfWar.IsDetected : (System.Func<Vector3, bool>)null;
-            if (UnitDefinitions.IsGameEnder(u.Archetype))
+            // Befohlenes Ziel (Rechtsklick) hat Vorrang, sobald es in Reichweite ist
+            if (u.HasForcedTarget && TryGetForcedTarget(u, out Vector3 fPos, out float fRad)
+                && new Vector2(fPos.x - u.transform.position.x, fPos.z - u.transform.position.z).magnitude <= range + fRad + 1f)
+            {
+                if (u.ForcedZombie != null) { if (ZombieHordeManager.MaskHits(u.ForcedZombie, mask, MapGrid)) zombieTarget = u.ForcedZombie; }
+                else if (u.ForcedStructure is OriginHive fh) { if (ground) hiveTarget = fh; }
+                else if (u.ForcedStructure is BreedStructure fs) { if (ground) structureTarget = fs; }
+            }
+            if (zombieTarget != null || hiveTarget != null || structureTarget != null) { }
+            else if (UnitDefinitions.IsGameEnder(u.Archetype))
             {
                 // Spielbeender: zuerst Breed-Bauten (Silos, Kanonen …), dann Nester, erst dann Zombies
                 structureTarget = ground
@@ -381,9 +414,15 @@ namespace OutbreakCommander.Gameplay
             if (u.Stats.ShotEnergyCost > 0f && !eco.TrySpendInstant(u.Stats.ShotEnergyCost, 0f))
                 return;
 
-            Vector3 targetPos = zombieTarget != null ? zombieTarget.Position + Vector3.up * 1.1f
+            Vector3 targetPos = zombieTarget != null ? zombieTarget.Position + Vector3.up * (zombieTarget.IsAir ? 7.5f : 1.1f)
                 : hiveTarget != null ? hiveTarget.transform.position + Vector3.up * 3.5f
                 : structureTarget.transform.position + Vector3.up * 3f;
+            // Einschlag auf der Außenseite des Modells statt in dessen Mitte (Hitbox = Körpergröße)
+            float hitRadius = zombieTarget != null ? zombieTarget.Radius * 0.7f : hiveTarget != null ? 5f : structureTarget.Radius * 0.85f;
+            Vector3 fromShooter = targetPos - u.transform.position;
+            fromShooter.y = 0f;
+            if (fromShooter.sqrMagnitude > hitRadius * hitRadius * 4f)
+                targetPos -= fromShooter.normalized * hitRadius;
             u.AimAndRecordFire(targetPos);
 
             // Geschoss mit Flugzeit und Trefferchance (Schaden beim Einschlag, siehe MatchSimulation.Projectiles)

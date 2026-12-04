@@ -177,6 +177,8 @@ namespace OutbreakCommander.UI
                 }
                 else
                 {
+                    // Masse-Extraktor direkt als T2: wird gebaut und rüstet sich gleich selbst auf (36M + 450M)
+                    AddSlot("T2 MASSE-EXTR.", "Direkt T2 · 486M", Palette.PlayerDark, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.AlloyExtractor, 2), BuildCardIconAtlas.GetArchetypeIcon(UnitArchetype.AlloyExtractor));
                     AddBuildCard("T2 KRAFTWERK", "6×6m · +260E · 620M", UnitArchetype.PowerGeneratorT2, Palette.PlayerDark, Palette.EnergyAccent, 2);
                     AddBuildCard("T2 MASSE-FAB", "+3.0M / -150E · 260M", UnitArchetype.MassFabricatorT2, Palette.PlayerDark, Palette.CivilianAccent, 2);
                     AddBuildCard("T2 SCHILD", "26m Kuppel · 480M", UnitArchetype.ShieldGenerator, Palette.PlayerDark, Palette.SelectionRing, 2);
@@ -202,6 +204,7 @@ namespace OutbreakCommander.UI
                 }
                 else
                 {
+                    AddSlot("T3 MASSE-EXTR.", "Direkt T3 · 2.7kM", Palette.PlayerDark, Palette.CivilianAccent, () => ctrl.BeginBuildPlacement(UnitArchetype.AlloyExtractor, 3), BuildCardIconAtlas.GetArchetypeIcon(UnitArchetype.AlloyExtractor));
                     AddBuildCard("T3 FUSION", "12×12m · +1.2kE", UnitArchetype.PowerGeneratorT3, Palette.PlayerDark, Palette.EnergyAccent, 3);
                     AddBuildCard("T3 MASSE-REPL.", "+18M / -950E · 1.6kM", UnitArchetype.MassFabricatorT3, Palette.PlayerDark, Palette.CivilianAccent, 3);
                     AddBuildCard("T3 SCHILD", "42m Kuppel · 1.65kM", UnitArchetype.ShieldGeneratorT3, Palette.PlayerDark, Palette.PlayerPrimary, 3);
@@ -257,10 +260,10 @@ namespace OutbreakCommander.UI
             if (_activeTechTab == 4) _activeTechTab = f.UpgradeTier;
             RefreshTechTabVisuals(maxTier: f.UpgradeTier, showT4: false, showUpgrades: true);
 
-            _contextHeaderText.text = $"{f.Stats.DisplayName.ToUpper()} T{f.UpgradeTier} · BP {f.EffectiveBuildPower:0}";
+            _contextHeaderText.text = $"{f.TieredName.ToUpper()} · BP {f.EffectiveBuildPower:0}";
 
-            if (f.IsUpgrading)
-                AddSlot("ABBRECHEN", "Upgrade stoppen", Palette.UiDanger, Palette.UiTextLight, () => ctrl.CancelSelectedUpgrades(), BuildCardIconAtlas.GetActionIcon("cancel"));
+            // Upgrade immer als erste Karte, in jedem Reiter
+            AddUpgradeSlotFirst(ctrl, f);
 
             void AddProdCard(string title, string sub, UnitArchetype unitArch, Color bg, Color accent, int tier)
             {
@@ -269,11 +272,6 @@ namespace OutbreakCommander.UI
 
             if (_activeTechTab == 5)
             {
-                if (f.CanUpgradeTier())
-                {
-                    f.GetTierUpgradeCosts(out float e, out float m, out _);
-                    AddSlot($"FAB → T{f.UpgradeTier + 1} [U]", $"{m:0}M · {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures(), BuildCardIconAtlas.GetActionIcon("upgrade"));
-                }
                 AddSlot(f.RepeatProduction ? "REPEAT: AN [R]" : "REPEAT: AUS [R]", "Endlosschleife", f.RepeatProduction ? Palette.CivilianAccent : Palette.UiPanel, f.RepeatProduction ? Palette.ShadowDeep : Palette.UiTextLight, () => ctrl.ToggleFactoryRepeat(), BuildCardIconAtlas.GetActionIcon("repeat"));
                 AddSlot(f.IsPaused ? "WEITER [Z]" : "PAUSE [Z]", "Produktion pausieren", f.IsPaused ? Palette.UiWarning : Palette.UiPanel, f.IsPaused ? Palette.ShadowDeep : Palette.EnergyAccent, () => ctrl.TogglePauseSelectedUnits(), BuildCardIconAtlas.GetActionIcon("pause"));
                 AddSlot("ABRISS [STRG+K]", "60% Masse zurück", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits(), BuildCardIconAtlas.GetActionIcon("demolish"));
@@ -378,11 +376,6 @@ namespace OutbreakCommander.UI
                     AddProdCard("T3 SUB-COMM. (SACU)", "30 BP · 3.2kM", UnitArchetype.SupportCommander, Palette.PlayerPrimary, Palette.ShadowDeep, 3);
                 }
 
-                if (f.CanUpgradeTier())
-                {
-                    f.GetTierUpgradeCosts(out float e, out float m, out _);
-                    AddSlot($"FAB → T{f.UpgradeTier + 1} [U]", $"{m:0}M · {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures(), BuildCardIconAtlas.GetActionIcon("upgrade"));
-                }
                 AddSlot(f.RepeatProduction ? "REPEAT: AN [R]" : "REPEAT: AUS [R]", "Endlos-Schleife", f.RepeatProduction ? Palette.CivilianAccent : Palette.UiPanel, f.RepeatProduction ? Palette.ShadowDeep : Palette.UiTextLight, () => ctrl.ToggleFactoryRepeat(), BuildCardIconAtlas.GetActionIcon("repeat"));
                 AddSlot(f.IsPaused ? "WEITER [Z]" : "PAUSE [Z]", "Fabrik anhalten", f.IsPaused ? Palette.UiWarning : Palette.UiPanel, f.IsPaused ? Palette.ShadowDeep : Palette.EnergyAccent, () => ctrl.TogglePauseSelectedUnits(), BuildCardIconAtlas.GetActionIcon("pause"));
             }
@@ -418,19 +411,29 @@ namespace OutbreakCommander.UI
             AddSlot("ABRISS [STRG+K]", "60% Masse zurück", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits(), BuildCardIconAtlas.GetActionIcon("demolish"));
         }
 
+        /// <summary>
+        /// Upgrade-Karte: immer an erster Stelle, dunkel mit goldenem Rand (statt der großen blauen Fläche).
+        /// Läuft schon ein Upgrade, steht dort „Upgrade stoppen“.
+        /// </summary>
+        private void AddUpgradeSlotFirst(RtsPlayerController ctrl, UnitActor u)
+        {
+            if (u.IsUpgrading)
+            {
+                AddSlot($"STOPP T{u.UpgradeTier + 1}", "Upgrade abbrechen", Palette.UiPanel, Palette.UiDanger, () => ctrl.CancelSelectedUpgrades(), BuildCardIconAtlas.GetActionIcon("cancel"));
+                return;
+            }
+            if (!u.CanUpgradeTier()) return;
+            u.GetTierUpgradeCosts(out float e, out float m, out _);
+            AddSlot($"UPGRADE T{u.UpgradeTier + 1} [U]", $"{m:0}M · {e:0}E", Palette.UiPanel, Palette.AlloyAccent, () => ctrl.UpgradeSelectedStructures(), BuildCardIconAtlas.GetActionIcon("upgrade"));
+        }
+
         /// <summary>Sonstiges Gebäude ausgewählt: Upgrade, Abbrechen, Abriss.</summary>
         private void BuildStructureActions(RtsPlayerController ctrl, MatchSimulation sim)
         {
             SetHeaderPos(false);
             var u = ctrl.SelectedUnits[0];
-            _contextHeaderText.text = $"{u.Stats.DisplayName.ToUpper()} (TECH {u.UpgradeTier})";
-            if (u.IsUpgrading)
-                AddSlot("ABBRECHEN", "Upgrade stoppen", Palette.UiDanger, Palette.UiTextLight, () => ctrl.CancelSelectedUpgrades(), BuildCardIconAtlas.GetActionIcon("cancel"));
-            else if (u.CanUpgradeTier())
-            {
-                u.GetTierUpgradeCosts(out float e, out float m, out _);
-                AddSlot($"AUF T{u.UpgradeTier + 1} [U]", $"{m:0}M · {e:0}E", Palette.PlayerPrimary, Palette.ShadowDeep, () => ctrl.UpgradeSelectedStructures(), BuildCardIconAtlas.GetActionIcon("upgrade"));
-            }
+            _contextHeaderText.text = $"{u.TieredName.ToUpper()} (TECH {u.UpgradeTier})";
+            AddUpgradeSlotFirst(ctrl, u);
             if (u.IsUpgrading || u.IsFactory || u.IsMissileBuilding)
                 AddSlot(u.IsPaused ? "WEITER [Z]" : "PAUSE [Z]", "Upgrade / Bau pausieren", u.IsPaused ? Palette.UiWarning : Palette.UiPanel, u.IsPaused ? Palette.ShadowDeep : Palette.EnergyAccent, () => ctrl.TogglePauseSelectedUnits(), BuildCardIconAtlas.GetActionIcon("pause"));
             AddSlot("ABRISS [STRG+K]", "60% Masse zurück", Palette.UiDanger, Palette.UiTextLight, () => ctrl.ScuttleSelectedUnits(), BuildCardIconAtlas.GetActionIcon("demolish"));

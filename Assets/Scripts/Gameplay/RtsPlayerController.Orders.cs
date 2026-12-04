@@ -136,10 +136,19 @@ namespace OutbreakCommander.Gameplay
             });
         }
 
-        public void BeginBuildPlacement(UnitArchetype archetype)
+        /// <summary>Gewünschte Endstufe beim Platzieren (z. B. Masse-Extraktor direkt als T2/T3). 0 = normal.</summary>
+        public int PendingBuildTier { get; private set; }
+
+        /// <summary>Bauplan, der gerade verschoben wird (Shift + Klick darauf).</summary>
+        private UnitActor _movingBlueprint;
+
+        public void BeginBuildPlacement(UnitArchetype archetype) => BeginBuildPlacement(archetype, 0);
+
+        public void BeginBuildPlacement(UnitArchetype archetype, int autoTier)
         {
             CancelModes();
             PendingBuildArchetype = archetype;
+            PendingBuildTier = autoTier;
             _placedInBuildChain = false;
             SynthAudioManager.Instance?.PlayUiClick();
         }
@@ -301,6 +310,8 @@ namespace OutbreakCommander.Gameplay
         public void CancelModes()
         {
             PendingBuildArchetype = null;
+            PendingBuildTier = 0;
+            _movingBlueprint = null;
             _placedInBuildChain = false;
             IsOverchargeTargeting = false;
             IsNukeTargeting = false;
