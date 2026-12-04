@@ -40,7 +40,9 @@ namespace OutbreakCommander.Gameplay
         public FactionConfig LocalFaction => GetPlayerFaction(LocalPlayerId);
         public UnitActor LocalCommander => Commanders[Mathf.Clamp(LocalPlayerId, 0, MaxCoopPlayers - 1)];
 
-        public float OverchargeCooldown { get; private set; }
+        // Overcharge-Abklingzeit je Spieler (der Host darf Gäste nicht mitblockieren)
+        private readonly float[] _overchargeCooldowns = new float[MaxCoopPlayers];
+        public float OverchargeCooldown => _overchargeCooldowns[Mathf.Clamp(LocalPlayerId, 0, MaxCoopPlayers - 1)];
         public string OutbreakIslandName { get; set; } = "Unbekannte Insel";
         public Vector3 PlayerSpawnPoint { get; set; } = new Vector3(-185f, 8.6f, -165f);
 
@@ -244,10 +246,11 @@ namespace OutbreakCommander.Gameplay
                 return;
             }
 
-            if (loop.State != GameState.Playing) return;
+            if (!loop.IsSimulating) return;
 
             float dt = Time.deltaTime;
-            if (OverchargeCooldown > 0f) OverchargeCooldown = Mathf.Max(0f, OverchargeCooldown - dt);
+            for (int p = 0; p < _overchargeCooldowns.Length; p++)
+                if (_overchargeCooldowns[p] > 0f) _overchargeCooldowns[p] = Mathf.Max(0f, _overchargeCooldowns[p] - dt);
 
             ApplyEvolutionGlobals();
 

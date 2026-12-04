@@ -122,7 +122,7 @@ namespace OutbreakCommander.Gameplay
             if (_markKind == MatchSimulation.AttackKindZombie)
             {
                 var z = sim.HordeManager?.FindZombieById(_markId);
-                if (z == null || z.Hp <= 0f) return false;
+                if (z == null || z.Hp <= 0f || !FogOfWar.IsDetected(z.Position)) return false;
                 pos = z.Position + (z.IsAir ? Vector3.up * 7.5f : Vector3.zero); radius = Mathf.Max(1.2f, z.Radius * 1.4f);
                 return true;
             }

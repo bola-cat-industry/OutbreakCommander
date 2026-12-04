@@ -31,7 +31,7 @@ namespace OutbreakCommander.Networking
             if (!IsSpawned || !IsServer || MatchSimulation.Instance == null || GameLoop.Instance == null)
                 return;
 
-            if (GameLoop.Instance.State != GameState.Playing)
+            if (!GameLoop.Instance.IsSimulating)
                 return;
 
             if (NetworkManager.Singleton.ConnectedClientsIds.Count <= 1)

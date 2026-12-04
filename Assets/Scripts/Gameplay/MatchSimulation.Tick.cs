@@ -349,6 +349,8 @@ namespace OutbreakCommander.Gameplay
             if (u.ForcedZombie != null)
             {
                 if (u.ForcedZombie.Hp <= 0f) return false;
+                // Im Nebel verschwunden: Ziel aufgeben statt blind hinterherzujagen
+                if (FogOfWar.Active && !FogOfWar.IsDetected(u.ForcedZombie.Position)) return false;
                 pos = u.ForcedZombie.Position; radius = u.ForcedZombie.Radius;
                 return true;
             }
